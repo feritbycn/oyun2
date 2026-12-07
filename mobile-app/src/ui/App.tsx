@@ -9,6 +9,7 @@ import { online, serverUrl, setServerUrl } from "../net";
 import { ConfirmBtn, HireSheet, SheetHead, Staff } from "./hire";
 import { Icon } from "./icons";
 import { BankSheet } from "./bankui";
+import { DailySheet, useDaily } from "./daily";
 import { applyBankCfg } from "../engine/bank";
 import { Gold, ProfileSheet, ShopSheet } from "./profile";
 import { BuyWizard, CityDetail, CityPickBanner, MapTab } from "./map";
@@ -80,6 +81,7 @@ export default function App() {
   }, [say, burst]);
 
   useSync(s, setS as any, say);
+  const daily = useDaily();
   useEffect(() => { if (online()) fetch(serverUrl() + "/v1/config/bank").then((r) => r.json()).then((c) => applyBankCfg(c)).catch(() => {}); }, []);
 
   // Android geri tuşu / tarayıcı geri: açık pencereyi kapatır (uygulamadan çıkmaz)
@@ -112,6 +114,7 @@ export default function App() {
             <div className="chip-top" title={`Net servet ${tl(worth)}`}><LeagueBadge name={lg.name} color={lg.color} size={22} /> {lg.name}</div>
             <div className="chip-top">Sv {lvl}<div className="lvbar"><i style={{ width: `${Math.min(100, ((s.xp - curXp) / (nxtXp - curXp)) * 100)}%` }} /></div></div>
             <div className="chip-top" title="Altın"><Gold n={s.diamonds} /></div>
+            {online() && daily.d && <button className="iconbtn" onClick={() => daily.setOpen(true)} aria-label="Günlük ödül" style={{ position: "relative" }}>🎁{!daily.d.claimed && <i style={{ position: "absolute", top: 4, right: 4, width: 9, height: 9, borderRadius: 9, background: "var(--red)" }} />}</button>}
             <button className="iconbtn" onClick={() => setSheet({ k: "bank" })} aria-label="Banka"><Icon n="bank" size={20} /></button>
             <button className="iconbtn" onClick={() => setSheet({ k: "shop" })} aria-label="Mağaza"><Icon n="shop" size={20} /></button>
             <button className="iconbtn" onClick={() => setSheet({ k: "profile" })} aria-label="Profil"><Icon n="user" size={20} /></button>
@@ -131,6 +134,7 @@ export default function App() {
         </div>
       </div>
 
+      {daily.open && daily.d && s && <DailySheet s={s} d={daily.d} setD={daily.setD} close={() => daily.setOpen(false)} setS={setS as any} say={say} />}
       {sheet?.k === "bank" && <BankSheet s={s} close={() => setSheet(null)} act={act} setS={setS} init={sheet.amount ? { amount: sheet.amount } : undefined} />}
       {sheet?.k === "shop" && <ShopSheet s={s} close={() => setSheet(null)} act={act} />}
       {sheet?.k === "profile" && <ProfileSheet s={s} close={() => setSheet(null)} act={act} />}

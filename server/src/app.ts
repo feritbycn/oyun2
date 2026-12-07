@@ -15,7 +15,7 @@ declare module "fastify" {
   interface FastifyInstance { db: Db; authUser: (req: FastifyRequest, rep: FastifyReply) => Promise<void>; authAdmin: (req: FastifyRequest, rep: FastifyReply) => Promise<void>; }
 }
 
-export interface AppOptions { db: Db; jwtSecret: string; adminPassword: string; adminDir?: string; logger?: boolean; guestRateMax?: number }
+export interface AppOptions { db: Db; jwtSecret: string; adminPassword: string; adminDir?: string; logger?: boolean; guestRateMax?: number; now?: () => Date }
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: opts.logger ?? false });
@@ -189,6 +189,30 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     await db.query("update users set flagged=false, flag_reason=null where id=$1", [id.data]);
     await db.query("insert into admin_audit(actor, action, target) values ('admin','unflag',$1)", [id.data]);
     return { ok: true };
+  });
+  // ---------- günlük giriş ödülü (gün/saat sunucudan) ----------
+  const nowFn = opts.now ?? (() => new Date());
+  const dayKey = (d: Date) => new Date(d.getTime() + 3 * 3600_000).toISOString().slice(0, 10);
+  const DAILY = [{ gold: 2, cashDays: 2 }, { gold: 3, cashDays: 3 }, { gold: 3, cashDays: 4 }, { gold: 5, cashDays: 5 }, { gold: 5, cashDays: 7 }, { gold: 8, cashDays: 10 }, { gold: 15, cashDays: 20 }];
+  const dailyInfo = async (uid: string) => {
+    const now = nowFn(), today = dayKey(now), yest = dayKey(new Date(now.getTime() - 86_400_000));
+    const r = (await db.query("select last_day, streak from daily_login where user_id=$1", [uid])).rows[0] as { last_day: string; streak: number } | undefined;
+    const claimed = r?.last_day === today;
+    const cur = !r ? 0 : claimed || r.last_day === yest ? r.streak : 0;       // zincir sürüyor mu
+    const nextStreak = claimed ? cur : cur + 1;
+    const next = new Date(new Date(today + "T00:00:00Z").getTime() + 86_400_000 - 3 * 3600_000);
+    return { today, claimed, streak: cur, day_index: (nextStreak - 1) % 7, rewards: DAILY, server_time: now.toISOString(), seconds_to_next: Math.max(0, Math.round((next.getTime() - now.getTime()) / 1000)) };
+  };
+  app.get("/v1/daily", { preHandler: app.authUser }, async (req) => dailyInfo((req.user as { sub: string }).sub));
+  app.post("/v1/daily/claim", { preHandler: app.authUser }, async (req, rep) => {
+    const uid = (req.user as { sub: string }).sub, now = nowFn(), today = dayKey(now), yest = dayKey(new Date(now.getTime() - 86_400_000));
+    const prev = (await db.query("select last_day, streak from daily_login where user_id=$1", [uid])).rows[0] as { last_day: string; streak: number } | undefined;
+    const streak = prev && prev.last_day === yest ? prev.streak + 1 : 1;
+    const r = await db.query(
+      "insert into daily_login(user_id, last_day, streak) values ($1,$2,$3) on conflict (user_id) do update set last_day=$2, streak=$3, total=daily_login.total+1, updated_at=now() where daily_login.last_day <> $2 returning streak",
+      [uid, today, streak]);
+    if (r.rows.length === 0) return rep.code(409).send({ error: "already_claimed" });
+    return { ...DAILY[(streak - 1) % 7], streak, day_index: (streak - 1) % 7 };
   });
   app.get("/v1/config/bank", async () => ((await db.query("select config from bank_config where id=1")).rows[0] as any)?.config ?? {});
   app.get("/admin/bank", { preHandler: app.authAdmin }, async () => ((await db.query("select config from bank_config where id=1")).rows[0] as any)?.config ?? {});

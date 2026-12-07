@@ -302,3 +302,11 @@ describe("genişletilmiş sektörler", () => {
     expect(E.migrate(j).businesses[0].type).toBe("galeri");
   });
 });
+
+describe("günlük ödül", () => {
+  it("altın ve nakit uygular; işletmesiz bile en az 500 TL/gün", () => {
+    const s = E.newGame("T", T0), r = E.applyDaily(s, { gold: 5, cashDays: 4 });
+    expect(r.diamonds).toBe(s.diamonds + 5); expect(r.money).toBeGreaterThanOrEqual(s.money + 2000);
+    expect(E.dailyCash(withBiz(), 10)).toBeGreaterThan(E.dailyCash(s, 10) - 1);
+  });
+});

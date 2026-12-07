@@ -516,3 +516,12 @@ export function renamePlayer(s: GameState, name: string): Result {
   const n = clone(s); n.diamonds -= RENAME_COST; n.name = clean; n.renames = (n.renames ?? 0) + 1;
   return { ok: true, s: n, msg: "Ad değişti" };
 }
+
+// ---------- günlük giriş ödülü (hak sunucuda doğrulanır; burada yalnız ödül uygulanır) ----------
+export const dailyCash = (s: GameState, days: number) => {
+  const net = s.businesses.reduce((a, b) => a + Math.max(0, netPerDay(b, s.day, s.unpaid)), 0);
+  return Math.max(500 * days, Math.round((net * days) / 100) * 100);
+};
+export function applyDaily(s: GameState, r: { gold: number; cashDays: number }): GameState {
+  const n = clone(s); n.diamonds += r.gold; n.money += dailyCash(s, r.cashDays); return n;
+}
