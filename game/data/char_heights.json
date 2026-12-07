@@ -1,0 +1,50 @@
+{
+ "mini_male_a": [
+  0.671,
+  -0.0
+ ],
+ "mini_male_b": [
+  0.661,
+  -0.0
+ ],
+ "mini_male_c": [
+  0.793,
+  -0.0
+ ],
+ "mini_male_d": [
+  0.722,
+  -0.0
+ ],
+ "mini_male_e": [
+  0.676,
+  -0.0
+ ],
+ "mini_male_f": [
+  0.671,
+  -0.0
+ ],
+ "mini_female_a": [
+  0.776,
+  0.0
+ ],
+ "mini_female_b": [
+  0.723,
+  -0.0
+ ],
+ "mini_female_c": [
+  0.776,
+  -0.0
+ ],
+ "mini_female_d": [
+  0.776,
+  -0.0
+ ],
+ "mini_female_e": [
+  0.716,
+  -0.0
+ ],
+ "mini_female_f": [
+  0.671,
+  0.0
+ ]
+}

@@ -1,0 +1,215 @@
+import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyReply } from "fastify";
+import jwt from "@fastify/jwt";
+import rateLimit from "@fastify/rate-limit";
+import fstatic from "@fastify/static";
+import path from "node:path";
+import fs from "node:fs";
+import { z } from "zod";
+import { type Db } from "./db.js";
+import { DEFAULT_BALANCE } from "./config.js";
+
+declare module "fastify" {
+  interface FastifyInstance { db: Db; authUser: (req: FastifyRequest, rep: FastifyReply) => Promise<void>; authAdmin: (req: FastifyRequest, rep: FastifyReply) => Promise<void>; }
+}
+
+export interface AppOptions { db: Db; jwtSecret: string; adminPassword: string; adminDir?: string; logger?: boolean }
+
+export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
+  const app = Fastify({ logger: opts.logger ?? false });
+  const db = opts.db;
+  app.decorate("db", db);
+  await app.register(rateLimit, { max: 120, timeWindow: "1 minute" });
+  await app.register(jwt, { secret: opts.jwtSecret });
+
+  app.decorate("authUser", async (req: FastifyRequest, rep: FastifyReply) => {
+    try {
+      await req.jwtVerify();
+      const u = req.user as { sub?: string; role?: string };
+      if (u.role !== "player" || !u.sub) throw new Error("rol");
+      const r = await db.query<{ banned_until: string | null }>("select banned_until from users where id=$1", [u.sub]);
+      if (!r.rows[0]) throw new Error("kullanıcı yok");
+      if (r.rows[0].banned_until && new Date(r.rows[0].banned_until) > new Date()) return rep.code(403).send({ error: "banned" });
+    } catch {
+      return rep.code(401).send({ error: "unauthorized" });
+    }
+  });
+  app.decorate("authAdmin", async (req: FastifyRequest, rep: FastifyReply) => {
+    try {
+      await req.jwtVerify();
+      if ((req.user as { role?: string }).role !== "admin") throw new Error("rol");
+    } catch {
+      return rep.code(401).send({ error: "unauthorized" });
+    }
+  });
+
+  app.get("/health", async () => ({ ok: true }));
+
+  // ---------- oyuncu kimlik ----------
+  app.post("/v1/auth/guest", { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } }, async (req, rep) => {
+    const body = z.object({ device_id: z.string().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/) }).safeParse(req.body);
+    if (!body.success) return rep.code(400).send({ error: "invalid" });
+    const r = await db.query<{ id: string }>(
+      `insert into users(device_id) values ($1)
+       on conflict (device_id) do update set last_seen = now() returning id`, [body.data.device_id]);
+    const id = r.rows[0].id;
+    await db.query("insert into player_economy(user_id) values ($1) on conflict do nothing", [id]);
+    return { token: app.jwt.sign({ sub: id, role: "player" }, { expiresIn: "7d" }) };
+  });
+
+  // ---------- denge ----------
+  async function loadBalance(): Promise<Record<string, unknown>> {
+    const r = await db.query<{ data: Record<string, unknown> }>("select data from balance_config where id=1");
+    return r.rows[0]?.data ?? DEFAULT_BALANCE;
+  }
+  app.get("/v1/balance", { preHandler: app.authUser }, async () => {
+    const b = await loadBalance();
+    // istemciye yalnızca oyun değerleri gider, doğrulama eşikleri gitmez
+    const { max_income_per_second: _a, income_grace: _b, ...pub } = b as any;
+    return pub;
+  });
+
+  // ---------- ilerleme + işlem defteri ----------
+  const ledgerEntry = z.object({
+    id: z.string().min(3).max(80),
+    t: z.number().int().optional(),
+    d: z.number().int().min(-1e12).max(1e12),
+    r: z.string().max(60),
+    b: z.number().int().optional(),
+  });
+  const progressBody = z.object({
+    net_worth: z.number().int().min(0).max(1e15),
+    money: z.number().int().min(0).max(1e15),
+    stats: z.record(z.any()).default({}),
+    ledger: z.array(ledgerEntry).max(200).default([]),
+  });
+
+  app.put("/v1/progress", { preHandler: app.authUser, config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, rep) => {
+    const p = progressBody.safeParse(req.body);
+    if (!p.success) return rep.code(400).send({ error: "invalid" });
+    const uid = (req.user as { sub: string }).sub;
+    const bal = (await loadBalance()) as typeof DEFAULT_BALANCE;
+    const result = await db.tx(async (q) => {
+      const cur = (await q.query<{ validated_net_worth: string; last_sync: string }>(
+        "select validated_net_worth, last_sync from player_economy where user_id=$1 for update", [uid])).rows[0];
+      let inserted = 0, gained = 0;
+      for (const e of p.data.ledger) {
+        const r = await q.query(
+          `insert into money_ledger(user_id, client_tx_id, delta, reason, balance_after, client_time)
+           values ($1,$2,$3,$4,$5, case when $6::bigint is null then null else to_timestamp($6) end)
+           on conflict (user_id, client_tx_id) do nothing returning id`,
+          [uid, e.id, e.d, e.r, e.b ?? null, e.t ?? null]);
+        if (r.rows.length) { inserted++; if (e.d > 0) gained += e.d; }
+      }
+      const elapsed = Math.max(1, (Date.now() - new Date(cur.last_sync).getTime()) / 1000);
+      const allowedGain = bal.max_income_per_second * elapsed + bal.income_grace;
+      const prev = Number(cur.validated_net_worth);
+      const claimedGain = Math.max(0, p.data.net_worth - prev);
+      let flagged = false;
+      let validated = p.data.net_worth;
+      // Yeni (tekrar olmayan) defter kayıtlarının toplamı ve net servet artışı izin verilen hızı aşıyor mu?
+      if (gained > allowedGain || claimedGain > allowedGain) {
+        flagged = true;
+        validated = prev + Math.floor(allowedGain);
+        await q.query("update users set flagged=true, flag_reason=$2 where id=$1", [uid, `gelir hızı aşıldı: ${Math.max(gained, claimedGain)} > ${Math.floor(allowedGain)}`]);
+      }
+      await q.query(
+        `update player_economy set money=$2, reported_net_worth=$3, validated_net_worth=$4, stats=$5,
+           last_sync=now(), rev=rev+1 where user_id=$1`,
+        [uid, p.data.money, p.data.net_worth, validated, JSON.stringify(p.data.stats)]);
+      await q.query("update users set last_seen=now() where id=$1", [uid]);
+      return { inserted, flagged, validated_net_worth: validated };
+    });
+    return { ok: true, ...result };
+  });
+
+  app.get("/v1/progress", { preHandler: app.authUser }, async (req) => {
+    const uid = (req.user as { sub: string }).sub;
+    const r = await db.query("select money, validated_net_worth, stats, rev from player_economy where user_id=$1", [uid]);
+    return r.rows[0] ?? {};
+  });
+
+  // ---------- genel sıralama (yalnızca sunucunun doğruladığı servet) ----------
+  app.get("/v1/leaderboard/global", { preHandler: app.authUser }, async (req) => {
+    const uid = (req.user as { sub: string }).sub;
+    const top = await db.query(
+      `select u.id, coalesce(u.username, 'Oyuncu-' || substr(u.id::text,1,6)) as name, e.validated_net_worth as net_worth
+       from player_economy e join users u on u.id=e.user_id
+       where u.flagged = false and (u.banned_until is null or u.banned_until < now())
+       order by e.validated_net_worth desc, u.created_at asc limit 100`);
+    const me = await db.query<{ rank: string; net_worth: string }>(
+      `select (select count(*) from player_economy e2 join users u2 on u2.id=e2.user_id
+               where u2.flagged=false and e2.validated_net_worth > e.validated_net_worth) + 1 as rank,
+              e.validated_net_worth as net_worth
+       from player_economy e where e.user_id=$1`, [uid]);
+    return { top: top.rows, me: me.rows[0] ? { rank: Number(me.rows[0].rank), net_worth: Number(me.rows[0].net_worth) } : null };
+  });
+
+  // ---------- yönetim ----------
+  app.post("/admin/login", { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, async (req, rep) => {
+    const b = z.object({ password: z.string().min(1) }).safeParse(req.body);
+    if (!b.success || b.data.password !== opts.adminPassword) return rep.code(401).send({ error: "unauthorized" });
+    await db.query("insert into admin_audit(actor, action) values ('admin','login')");
+    return { token: app.jwt.sign({ role: "admin" }, { expiresIn: "8h" }) };
+  });
+  app.get("/admin/players", { preHandler: app.authAdmin }, async () => {
+    const r = await db.query(
+      `select u.id, u.username, u.created_at, u.last_seen, u.flagged, u.flag_reason, u.banned_until,
+              e.money, e.validated_net_worth, e.reported_net_worth
+       from users u left join player_economy e on e.user_id=u.id order by e.validated_net_worth desc nulls last limit 200`);
+    return r.rows;
+  });
+  app.get("/admin/suspicious", { preHandler: app.authAdmin }, async () => (await db.query(
+    "select id, username, flag_reason, last_seen from users where flagged=true order by last_seen desc limit 200")).rows);
+  app.get("/admin/ledger/:id", { preHandler: app.authAdmin }, async (req) => {
+    const id = z.string().uuid().parse((req.params as any).id);
+    return (await db.query("select client_tx_id, delta, reason, balance_after, created_at from money_ledger where user_id=$1 order by id desc limit 200", [id])).rows;
+  });
+  app.post("/admin/players/:id/ban", { preHandler: app.authAdmin }, async (req, rep) => {
+    const id = z.string().uuid().safeParse((req.params as any).id);
+    const b = z.object({ hours: z.number().int().min(0).max(24 * 3650) }).safeParse(req.body);
+    if (!id.success || !b.success) return rep.code(400).send({ error: "invalid" });
+    await db.query("update users set banned_until = case when $2 = 0 then null else now() + ($2 || ' hours')::interval end where id=$1", [id.data, b.data.hours]);
+    await db.query("insert into admin_audit(actor, action, target, detail) values ('admin','ban',$1,$2)", [id.data, JSON.stringify(b.data)]);
+    return { ok: true };
+  });
+  app.post("/admin/players/:id/unflag", { preHandler: app.authAdmin }, async (req, rep) => {
+    const id = z.string().uuid().safeParse((req.params as any).id);
+    if (!id.success) return rep.code(400).send({ error: "invalid" });
+    await db.query("update users set flagged=false, flag_reason=null where id=$1", [id.data]);
+    await db.query("insert into admin_audit(actor, action, target) values ('admin','unflag',$1)", [id.data]);
+    return { ok: true };
+  });
+  app.get("/admin/balance", { preHandler: app.authAdmin }, async () => loadBalance());
+  app.put("/admin/balance", { preHandler: app.authAdmin }, async (req, rep) => {
+    const b = z.object({
+      log_price: z.number().min(1).max(1e6), tree_respawn_seconds: z.number().min(1).max(3600),
+      cash_bundle_value: z.number().int().min(1), start_capacity: z.number().int().min(1).max(100),
+      player_speed: z.number().min(1).max(20), collect_radius: z.number().min(0.5).max(20),
+      customer: z.object({ interval: z.number().min(0.2), max_buy: z.number().int().min(1), stock_limit: z.number().int().min(1) }),
+      max_income_per_second: z.number().min(1), income_grace: z.number().min(0),
+    }).safeParse(req.body);
+    if (!b.success) return rep.code(400).send({ error: "invalid", issues: b.error.issues });
+    const prev = await loadBalance();
+    await db.query(
+      `insert into balance_config(id, data, updated_by) values (1,$1,'admin')
+       on conflict (id) do update set data=$1, updated_at=now(), updated_by='admin'`, [JSON.stringify(b.data)]);
+    await db.query("insert into admin_audit(actor, action, detail) values ('admin','balance',$1)", [JSON.stringify({ before: prev, after: b.data })]);
+    return { ok: true };
+  });
+  app.get("/admin/audit", { preHandler: app.authAdmin }, async () => (await db.query("select * from admin_audit order by id desc limit 200")).rows);
+  app.get("/admin/stats", { preHandler: app.authAdmin }, async () => {
+    const r = await db.query(
+      `select (select count(*) from users) as total_players,
+              (select count(*) from users where last_seen > now() - interval '1 day') as dau,
+              (select count(*) from users where last_seen > now() - interval '30 days') as mau,
+              (select count(*) from users where created_at > now() - interval '1 day') as new_today,
+              (select count(*) from users where flagged) as flagged`);
+    return r.rows[0];
+  });
+
+  // yönetim paneli statik dosyaları
+  const adminDir = opts.adminDir ?? path.resolve(process.cwd(), "../admin");
+  if (fs.existsSync(adminDir)) await app.register(fstatic, { root: adminDir, prefix: "/panel/" });
+
+  return app;
+}

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patronlar Savaşı – Yönetim Paneli</title>
+<style>
+  :root { --bg:#0f1720; --card:#18222e; --line:#2a3a4c; --txt:#e8eef5; --mut:#8fa3b8; --acc:#3fb86a; --bad:#e5604f; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--txt); }
+  header { display:flex; justify-content:space-between; align-items:center; padding:14px 22px; border-bottom:1px solid var(--line); }
+  h1 { font-size:18px; margin:0; }
+  main { max-width:1100px; margin:0 auto; padding:20px; }
+  nav { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
+  button { background:var(--acc); color:#06210f; border:0; border-radius:8px; padding:8px 14px; font-weight:600; cursor:pointer; }
+  button.sec { background:var(--card); color:var(--txt); border:1px solid var(--line); }
+  button.bad { background:var(--bad); color:#fff; }
+  button.on { outline:2px solid var(--acc); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--mut); font-weight:600; }
+  input { background:#0f1720; color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:8px 10px; width:100%; }
+  label { display:block; color:var(--mut); font-size:13px; margin:10px 0 4px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+  .stat b { display:block; font-size:26px; }
+  .stat span { color:var(--mut); font-size:13px; }
+  .flag { color:var(--bad); font-weight:600; }
+  #msg { color:var(--mut); margin:8px 0; min-height:20px; }
+</style>
+</head>
+<body>
+<header><h1>Patronlar Savaşı – Yönetim</h1><div><span id="who"></span> <button class="sec" id="logout" hidden>Çıkış</button></div></header>
+<main>
+  <div id="login" class="card" style="max-width:380px;margin:60px auto">
+    <h2 style="margin-top:0">Giriş</h2>
+    <label for="pw">Yönetici parolası</label>
+    <input id="pw" type="password" autocomplete="current-password">
+    <p><button id="go">Giriş yap</button></p>
+    <div id="lmsg" class="flag"></div>
+    <p style="color:var(--mut);font-size:13px">Not: Bu sürümde iki aşamalı doğrulama ve rol bazlı yetki yoktur (bkz. docs/STATUS.md).</p>
+  </div>
+  <div id="app" hidden>
+    <nav id="tabs"></nav>
+    <div id="msg"></div>
+    <div id="view"></div>
+  </div>
+</main>
+<script>
+"use strict";
+let token = sessionStorage.getItem("adm") || "";
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const fmt = (n) => Number(n ?? 0).toLocaleString("tr-TR");
+async function api(path, method = "GET", body) {
+  const r = await fetch(path, { method, headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401) { logout(); throw new Error("Oturum geçersiz"); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function logout() { token = ""; sessionStorage.removeItem("adm"); $("#login").hidden = false; $("#app").hidden = true; $("#logout").hidden = true; }
+$("#logout").onclick = logout;
+$("#go").onclick = async () => {
+  try { const j = await api("/admin/login", "POST", { password: $("#pw").value }); token = j.token; sessionStorage.setItem("adm", token); start(); }
+  catch (e) { $("#lmsg").textContent = "Giriş başarısız."; }
+};
+$("#pw").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#go").click(); });
+const tabs = { "İstatistikler": stats, "Oyuncular": players, "Şüpheli hesaplar": suspicious, "Ekonomi / Denge": balance, "İşlem kayıtları": audit };
+function start() {
+  $("#login").hidden = true; $("#app").hidden = false; $("#logout").hidden = false;
+  const nav = $("#tabs"); nav.innerHTML = "";
+  Object.keys(tabs).forEach((k, i) => { const b = document.createElement("button"); b.textContent = k; b.className = "sec"; b.onclick = () => { [...nav.children].forEach((x) => x.classList.remove("on")); b.classList.add("on"); run(tabs[k]); }; nav.appendChild(b); if (i === 0) b.click(); });
+}
+async function run(fn) { $("#msg").textContent = ""; try { await fn(); } catch (e) { $("#msg").textContent = "Hata: " + e.message; } }
+async function stats() {
+  const s = await api("/admin/stats");
+  $("#view").innerHTML = `<div class="card grid">
+    <div class="stat"><b>${fmt(s.total_players)}</b><span>Toplam oyuncu</span></div>
+    <div class="stat"><b>${fmt(s.dau)}</b><span>Günlük aktif (DAU)</span></div>
+    <div class="stat"><b>${fmt(s.mau)}</b><span>Aylık aktif (MAU)</span></div>
+    <div class="stat"><b>${fmt(s.new_today)}</b><span>Bugün yeni kayıt</span></div>
+    <div class="stat"><b>${fmt(s.flagged)}</b><span>İşaretli hesap</span></div></div>
+    <div class="card" style="color:var(--mut)">Reklam, satın alma, sohbet ve klan istatistikleri bu sürümde yoktur; ilgili aşamalar tamamlanınca eklenecek.</div>`;
+}
+async function players() {
+  const rows = await api("/admin/players");
+  $("#view").innerHTML = `<div class="card"><table><tr><th>Oyuncu</th><th>Net servet</th><th>Nakit</th><th>Son aktif</th><th>Durum</th><th></th></tr>` +
+    rows.map((p) => `<tr><td>${esc(p.username || p.id.slice(0, 8))}</td><td>${fmt(p.validated_net_worth)}</td><td>${fmt(p.money)}</td><td>${esc(new Date(p.last_seen).toLocaleString("tr-TR"))}</td>
+    <td>${p.flagged ? '<span class="flag">işaretli</span>' : ""} ${p.banned_until && new Date(p.banned_until) > new Date() ? "yasaklı" : ""}</td>
+    <td><button class="sec" data-ledger="${esc(p.id)}">Defter</button> <button class="bad" data-ban="${esc(p.id)}">24s yasakla</button> <button class="sec" data-unban="${esc(p.id)}">Yasağı kaldır</button></td></tr>`).join("") + `</table></div><div id="sub"></div>`;
+  $("#view").onclick = async (e) => {
+    const t = e.target;
+    if (t.dataset.ban) { await api(`/admin/players/${t.dataset.ban}/ban`, "POST", { hours: 24 }); run(players); }
+    if (t.dataset.unban) { await api(`/admin/players/${t.dataset.unban}/ban`, "POST", { hours: 0 }); run(players); }
+    if (t.dataset.ledger) { const l = await api("/admin/ledger/" + t.dataset.ledger); $("#sub").innerHTML = `<div class="card"><h3 style="margin-top:0">İşlem defteri (son 200)</h3><table><tr><th>İşlem kimliği</th><th>Tutar</th><th>Neden</th><th>Bakiye</th><th>Zaman</th></tr>` + l.map((x) => `<tr><td>${esc(x.client_tx_id)}</td><td>${fmt(x.delta)}</td><td>${esc(x.reason)}</td><td>${fmt(x.balance_after)}</td><td>${esc(new Date(x.created_at).toLocaleString("tr-TR"))}</td></tr>`).join("") + "</table></div>"; }
+  };
+}
+async function suspicious() {
+  const rows = await api("/admin/suspicious");
+  $("#view").innerHTML = `<div class="card"><table><tr><th>Oyuncu</th><th>Neden</th><th>Son aktif</th><th></th></tr>` + (rows.map((p) => `<tr><td>${esc(p.username || p.id.slice(0, 8))}</td><td>${esc(p.flag_reason)}</td><td>${esc(new Date(p.last_seen).toLocaleString("tr-TR"))}</td><td><button class="sec" data-un="${esc(p.id)}">İşareti kaldır (itiraz kabul)</button></td></tr>`).join("") || "<tr><td colspan=4>Şüpheli hesap yok.</td></tr>") + "</table></div>";
+  $("#view").onclick = async (e) => { if (e.target.dataset.un) { await api(`/admin/players/${e.target.dataset.un}/unflag`, "POST"); run(suspicious); } };
+}
+async function balance() {
+  const b = await api("/admin/balance");
+  const f = (k, label, step = "any") => `<label>${label}</label><input data-k="${k}" type="number" step="${step}" value="${esc(k.includes(".") ? b[k.split(".")[0]][k.split(".")[1]] : b[k])}">`;
+  $("#view").innerHTML = `<div class="card"><h3 style="margin-top:0">Ekonomi ayarları</h3><div class="grid">
+    ${f("log_price", "Odun satış fiyatı (₺)")}${f("tree_respawn_seconds", "Ağaç yenilenme (sn)")}${f("cash_bundle_value", "Para destesi birimi (₺)")}
+    ${f("start_capacity", "Başlangıç taşıma kapasitesi")}${f("player_speed", "Oyuncu hızı")}${f("collect_radius", "Para toplama yarıçapı")}
+    ${f("customer.interval", "Müşteri aralığı (sn)")}${f("customer.max_buy", "Müşteri en çok alım")}${f("customer.stock_limit", "Tezgâh stok sınırı")}
+    ${f("max_income_per_second", "Hile eşiği: en çok ₺/sn")}${f("income_grace", "Hile eşiği: tolerans (₺)")}</div>
+    <p><button id="save">Kaydet</button></p><p style="color:var(--mut)">Değişiklikler yeni oturum açan oyunculara uygulanır. Her değişiklik denetim kaydına yazılır.</p></div>`;
+  $("#save").onclick = async () => {
+    const out = JSON.parse(JSON.stringify(b));
+    document.querySelectorAll("[data-k]").forEach((i) => { const p = i.dataset.k.split("."); const v = Number(i.value); if (p.length === 2) out[p[0]][p[1]] = v; else out[p[0]] = v; });
+    try { await api("/admin/balance", "PUT", out); $("#msg").textContent = "Kaydedildi."; } catch (e) { $("#msg").textContent = "Hata: " + e.message; }
+  };
+}
+async function audit() {
+  const rows = await api("/admin/audit");
+  $("#view").innerHTML = `<div class="card"><table><tr><th>Zaman</th><th>İşlem</th><th>Hedef</th><th>Ayrıntı</th></tr>` + rows.map((a) => `<tr><td>${esc(new Date(a.created_at).toLocaleString("tr-TR"))}</td><td>${esc(a.action)}</td><td>${esc(a.target)}</td><td style="max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(JSON.stringify(a.detail))}</td></tr>`).join("") + "</table></div>";
+}
+if (token) start();
+</script>
+</body>
+</html>

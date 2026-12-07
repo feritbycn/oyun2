@@ -1,0 +1,8 @@
+game/.godot/
+game/android/
+build/
+node_modules/
+server/dist/
+*.keystore
+*.jks
+.env
