@@ -36,6 +36,13 @@
 **YAPILMADI (bu dilimde yok; sahte buton eklenmedi):** marka/zincir ve marka geliştirme, franchise, hizmet kilidi ve ürün/ekipman ağaçları (çay ocağı okey masası vb.), ekipman satın alma, fiziksel genişletme, yönetici pozisyonları (şehir müdürü vb.), toplu işlemler, personelin şubeler arası atanması/transferi (personel hâlâ "genel işçi"), dinamik şehir fırsatları, şehirler arası ticaret/lojistik, işletme dönüşümü, işletme taşıma/birleştirme, prestij, başarılar/rozetler, çoklu ülke altyapısı, yeni reklam türleri, klan ortak işletmeleri, Patron Asistanı'nın şehir/marka analizleri, sektörlere özel yeni görseller, yönetim panelinden il/ekonomi katsayısı düzenleme (değerler şimdilik kodda), şehir veritabanı tabloları ve migration'ları (şubeler yalnızca cihazdaki kayıtta/bulut kaydında), başlangıç kredisi.
 **Sınırlar:** il değerleri benim ürettiğim denge simülasyonudur, ayar gerektirir; JS sayıları ~9×10¹⁵ üstünde tam hassasiyet vermez (üstü yaklaşık; sunucuda BigInt/numeric gerekir); harita sınırları sadeleştirilmiş olduğundan küçük iller (ör. Yalova, Kilis) küçük görünür.
 
+## Telefondan gelen geri bildirim düzeltmeleri
+- Cihazda ₺ simgesi görünmüyordu (sistem yazı tipi desteklemiyor) → para artık "TL" yazılır; yazı tipi Roboto öncelikli.
+- Harita etiket seçimi açılır liste yerine hap düğmeler. Tüm pencerelerde geri düğmesi; Android geri tuşu açık pencereyi kapatır (APK'da denenmedi, tarayıcıda geri ile denendi).
+- Menü simgeleri emoji yerine özel çizgi simgeler.
+- Personel piyasası: işletme başına 10 aday (1–5 yıldız, farklı seviye), yıldız/seviyeye göre işe alma ücreti ve maaş, verim çarpanı (testli). İşe alma, çıkarma ve aday yenileme onaylı. Meslek adı şimdilik görünümdür (etkisi yok). Aday yenileme 500 TL.
+- Eski "genel işçi" kayıtları korunur.
+
 ## Doğrulanmayan
 - Gerçek Android cihazda çalışma (APK CI'da derlenir; cihazda denenmedi).
 - Oyun dengesi uzun oturumda (yüksek seviyelerde rakamlar çok büyür; ayar gerekir).

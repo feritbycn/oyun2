@@ -1,4 +1,6 @@
+export interface Worker { id: string; stars: number; level: number; job: string }
 export interface Business {
+  crew?: Worker[];      // ayrıntılı personel; staff sayısından az olabilir (kalan: genel işçi)
   uid: string;
   type: string;
   city?: number;        // il plaka kodu (1–81); 0/yok = eski kayıt, ilk girişte ücretsiz seçilir
@@ -35,7 +37,8 @@ export interface GameState {
   boostUntil?: number;        // gelir ×2 bitiş günü (oyun günü)
   ads?: { day: string; count: number; lastAt: number; total: number };
   clanId?: number | null;
-  hq?: number;                // genel merkez ili (plaka)
+  hq?: number;
+  market?: number;            // personel piyasası yenileme sayacı                // genel merkez ili (plaka)
 }
 export interface OfflineReport {
   seconds: number; days: number; revenue: number; opex: number; salary: number; net: number; doubled: boolean; items: { name: string; amount: number }[];

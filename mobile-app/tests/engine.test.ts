@@ -224,12 +224,39 @@ describe("il sistemi", () => {
     s = (E.setPaused(s, s.businesses[0].uid, false) as any).s; expect(E.grossPerDay(s.businesses[0], 0)).toBeGreaterThan(0);
   });
   it("büyük paralar okunabilir biçimde gösterilir", () => {
-    expect(tl(1250)).toBe("1.250 ₺"); expect(tl(1.25e6)).toBe("1,25 Milyon ₺"); expect(tl(1.25e9)).toBe("1,25 Milyar ₺"); expect(tl(1.25e12)).toBe("1,25 Trilyon ₺"); expect(tl(1.25e15)).toBe("1,25 Katrilyon ₺");
+    expect(tl(1250)).toBe("1.250 TL"); expect(tl(1.25e6)).toBe("1,25 Milyon TL"); expect(tl(1.25e9)).toBe("1,25 Milyar TL"); expect(tl(1.25e12)).toBe("1,25 Trilyon TL"); expect(tl(1.25e15)).toBe("1,25 Katrilyon TL");
   });
   it("binlerce işletmede ilerleme hızlı (toplu hesap)", () => {
     let s = E.newGame("T", T0); s.money = 1e12; s.xp = 1e6;
     for (let i = 0; i < 3000; i++) s = (E.buyBusiness(s, "cay", 1 + (i % 81)) as any).s;
     const t0 = performance.now(); s = E.tick(s, 60); expect(performance.now() - t0).toBeLessThan(1500);
     expect(s.businesses.length).toBe(3000);
+  });
+});
+describe("personel piyasası", () => {
+  it("10 aday, 1–5 yıldız, farklı seviye; yıldız/seviye arttıkça işe alma ve maaş artar", () => {
+    const s = withBiz("cay", 0), uid = s.businesses[0].uid, c = E.candidates(s, uid);
+    expect(c.length).toBe(10); expect(new Set(c.map((w) => w.stars)).size).toBe(5); expect(Math.max(...c.map((w) => w.level))).toBeGreaterThan(Math.min(...c.map((w) => w.level)) + 10);
+    const b = s.businesses[0], lo = c.find((w) => w.stars === 1)!, hi = c.find((w) => w.stars === 5)!;
+    expect(E.hireFee(b, hi)).toBeGreaterThan(E.hireFee(b, lo) * 2); expect(E.workerMonthly(b, hi)).toBeGreaterThan(E.workerMonthly(b, lo) * 2);
+    expect(E.candidates(s, uid)).toEqual(c);                       // aynı sayaç = aynı adaylar
+    const r = E.refreshMarket(s); expect(r.ok && E.candidates(r.s, uid)[0].id).not.toBe(c[0].id);
+  });
+  it("yüksek yıldızlı personel geliri artırır ve maaşı da artırır; işe alınan aday listeden çıkar", () => {
+    let s = withBiz("cay", 0); s.money = 1e6; const uid = s.businesses[0].uid; const c = E.candidates(s, uid);
+    const lo = c.find((w) => w.stars === 1)!, hi = c.find((w) => w.stars === 5)!;
+    const a = (E.hireWorker(s, uid, lo.id) as any).s, b = (E.hireWorker(s, uid, hi.id) as any).s;
+    expect(E.grossPerDay(b.businesses[0], 0)).toBeGreaterThan(E.grossPerDay(a.businesses[0], 0));
+    expect(E.salaryPerDay(b.businesses[0])).toBeGreaterThan(E.salaryPerDay(a.businesses[0]));
+    expect(E.candidates(a, uid).some((w) => w.id === lo.id)).toBe(false);
+    expect(a.money).toBe(s.money - E.hireFee(s.businesses[0], lo));
+  });
+  it("çıkarma: seçilen kişi gider, kapasite ve para kontrolü", () => {
+    let s = withBiz("cay", 0); s.money = 1e6; const uid = s.businesses[0].uid; const c = E.candidates(s, uid);
+    s = (E.hireWorker(s, uid, c[0].id) as any).s; s = (E.hireWorker(s, uid, c[5].id) as any).s;
+    expect(s.businesses[0].staff).toBe(2); expect(E.hireWorker(s, uid, c[9].id).ok).toBe(false); // kapasite 2
+    s = (E.fire(s, uid, c[0].id) as any).s; expect(s.businesses[0].staff).toBe(1); expect(s.businesses[0].crew!.map((w) => w.id)).toEqual([c[5].id]);
+    expect(E.fire(s, uid, "yok").ok).toBe(false);
+    const poor = withBiz("cay", 0); poor.money = 10; expect(E.hireWorker(poor, poor.businesses[0].uid, E.candidates(poor, poor.businesses[0].uid)[9].id).ok).toBe(false);
   });
 });

@@ -6,19 +6,21 @@ import { dur, gameDate, tl } from "../engine/format";
 import { load, save, wipe } from "../engine/storage";
 import type { Business, GameState, OfflineReport } from "../engine/types";
 import { serverUrl, setServerUrl } from "../net";
+import { ConfirmBtn, HireSheet, SheetHead, Staff } from "./hire";
+import { Icon } from "./icons";
 import { BuyWizard, CityDetail, CityPickBanner, MapTab } from "./map";
 import { AccountBox, AdPanel, Chat, ClanTab, Rank, useSync } from "./social";
 import { Portrait, workerName } from "./avatar";
 import { BuildingArt, LeagueBadge, SceneArt, Stars } from "./art";
 
 type Tab = "home" | "biz" | "map" | "staff" | "rank" | "clan" | "social";
-type Sheet = null | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
+type Sheet = null | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
 type Fx = { id: number; x: number; y: number; text: string };
 const TITLES: Record<Tab, [string, string]> = {
   home: ["HOLDİNG", "Ofisim"], map: ["TÜRKİYE", "Şehirler ve yatırım"], biz: ["İŞLETMELER", "Şirketlerim"], staff: ["EKİBİM", "Personel"],
   rank: ["LİDERLİK TABLOSU", "Sıralama"], clan: ["KLAN", "Klan"], social: ["SOSYAL", "Sohbet ve arkadaşlar"],
 };
-const NAV: [Tab, string, string][] = [["home", "🏠", "Ana ekran"], ["biz", "🏢", "İşletmeler"], ["map", "🗺", "Harita"], ["staff", "👥", "Personel"], ["rank", "🏆", "Sıralama"], ["clan", "🛡", "Klan"], ["social", "💬", "Sosyal"]];
+const NAV: [Tab, string, string][] = [["home", "home", "Ana ekran"], ["biz", "biz", "İşletmeler"], ["map", "map", "Harita"], ["staff", "staff", "Personel"], ["rank", "rank", "Sıralama"], ["clan", "clan", "Klan"], ["social", "chat", "Sosyal"]];
 
 function beep(on: boolean, f = 880) {
   if (!on) return;
@@ -76,6 +78,16 @@ export default function App() {
 
   useSync(s, setS as any, say);
 
+  // Android geri tuşu / tarayıcı geri: açık pencereyi kapatır (uygulamadan çıkmaz)
+  const open = !!sheet || !!report;
+  useEffect(() => {
+    if (!open) return;
+    history.pushState({ sheet: 1 }, "");
+    const pop = () => { setSheet(null); setReport(null); };
+    window.addEventListener("popstate", pop);
+    return () => { window.removeEventListener("popstate", pop); if (history.state?.sheet) history.back(); };
+  }, [open]); // eslint-disable-line
+
   if (!s) return <Welcome onStart={(name) => { const g = E.newGame(name); setS(g); save(g); }} />;
 
   const worth = E.netWorth(s), lg = E.leagueOf(worth), lvl = E.playerLevel(s.xp);
@@ -86,7 +98,7 @@ export default function App() {
   return (
     <div className="shell">
       <nav className="nav">
-        {NAV.map(([k, ic, lb]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}><span>{ic}</span>{lb}</button>)}
+        {NAV.map(([k, ic, lb]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}><Icon n={ic} size={24} /><em>{lb}</em></button>)}
       </nav>
       <div className="main">
         <header className="topbar">
@@ -96,7 +108,7 @@ export default function App() {
             <div className="chip-top" title={`Net servet ${tl(worth)}`}><LeagueBadge name={lg.name} color={lg.color} size={22} /> {lg.name}</div>
             <div className="chip-top">Sv {lvl}<div className="lvbar"><i style={{ width: `${Math.min(100, ((s.xp - curXp) / (nxtXp - curXp)) * 100)}%` }} /></div></div>
             <div className="chip-top">💎 {s.diamonds}</div>
-            <button className="iconbtn" onClick={() => setSheet({ k: "settings" })} aria-label="Ayarlar">⚙</button>
+            <button className="iconbtn" onClick={() => setSheet({ k: "settings" })} aria-label="Ayarlar"><Icon n="gear" size={20} /></button>
             <div className="chip-top date">📅 {gameDate(s.day)}<div className="lvbar"><i style={{ width: `${(s.day % 1) * 100}%` }} /></div></div>
           </div>
         </header>
@@ -105,16 +117,17 @@ export default function App() {
           {tab === "home" && <Home s={s} act={act} setTab={setTab} setSheet={setSheet} />}
           {tab === "biz" && <Biz s={s} act={act} setSheet={setSheet} />}
           {tab === "map" && <MapTab s={s} onSel={(id) => setSheet({ k: "city", id })} />}
-          {tab === "staff" && <Staff s={s} act={act} setTab={setTab} />}
+          {tab === "staff" && <Staff s={s} act={act} setTab={setTab} hire={(uid) => setSheet({ k: "hire", uid })} />}
           {tab === "rank" && <Rank s={s} />}
           {tab === "clan" && <ClanTab s={s} say={say} />}
           {tab === "social" && <Social s={s} />}
         </div>
       </div>
 
+      {sheet?.k === "hire" && <HireSheet s={s} uid={sheet.uid} close={() => setSheet(null)} act={act} />}
       {sheet?.k === "market" && <BuyWizard s={s} close={() => setSheet(null)} act={act} startCity={sheet.city} />}
       {sheet?.k === "city" && <CityDetail s={s} id={sheet.id} close={() => setSheet(null)} act={act} newBiz={(city) => setSheet({ k: "market", city })} openBiz={(uid) => setSheet({ k: "detail", uid })} />}
-      {detail && <Detail s={s} b={detail} close={() => setSheet(null)} act={act} />}
+      {detail && <Detail s={s} b={detail} close={() => setSheet(null)} act={act} setSheet={setSheet} />}
       {sheet?.k === "settings" && <Settings s={s} setS={setS} close={() => setSheet(null)} say={say} />}
       {report && <Offline s={s} r={report} close={() => setReport(null)} onDouble={() => { const d = E.doubleOffline(s, report); if (d.ok) { setS(d.s.s); setReport(d.s.r); say("Demo ödülü verildi"); } else say(d.error, true); }} />}
       {toast && <div className={`toast ${toast.err ? "err" : ""}`}>{toast.t}</div>}
@@ -179,7 +192,7 @@ function Home({ s, act, setTab, setSheet }: { s: GameState; act: Act; setTab: (t
         <div className="stat"><small>Saniyede kasaya akan</small><b className="pos">+{tl(inc.dailyIncome / CONFIG.dayRealSec * ((s.boostUntil ?? 0) > s.day ? 2 : 1) - inc.dailyExpense / CONFIG.dayRealSec)}</b></div>
         <div className="stat"><small>İşletme / personel</small><b>{s.businesses.length} / {staff}</b></div>
         <div className="stat"><small>Yaklaşan maaş</small><b>{staff ? `${tl(E.payroll(s))} · ${Math.ceil(left)} gün` : "—"}</b></div>
-        <div className="stat"><small>Banka borçları</small><b>0 ₺</b></div>
+        <div className="stat"><small>Banka borçları</small><b>0 TL</b></div>
         <div className="stat"><small>Ödenmemiş maaş</small><b className={s.unpaid ? "neg" : ""}>{tl(s.unpaid)}</b></div>
       </div>
       <CityPickBanner s={s} act={act} />
@@ -250,7 +263,7 @@ function Biz({ s, act, setSheet }: { s: GameState; act: Act; setSheet: (x: any) 
           <div className="bar"><i style={{ width: `${Math.min(100, (E.servedPerDay(cur, s.day, s.unpaid, E.compOf(cm, cur)) / E.capacityPerDay(cur, s.day)) * 100)}%` }} /></div><small style={{ color: "var(--mut)" }}>Müşteri doluluğu · gelir kasana otomatik akar</small>
           {E.problems(s, cur).slice(0, 2).map((p) => <div className="warn" key={p}>⚠ {p}</div>)}
           <div className="row" style={{ marginTop: 8 }}>
-            <button className="btn sp" onClick={(e) => act(E.hire(s, cur.uid), e)}>＋ Personel ({tl(CONFIG.workerHire)})</button>
+            <button className="btn sp" onClick={() => setSheet({ k: "hire", uid: cur.uid })}>＋ Personel al</button>
             <button className="btn gold sp" onClick={() => setSheet({ k: "detail", uid: cur.uid })}>Yönet ›</button>
           </div>
         </div>
@@ -258,39 +271,6 @@ function Biz({ s, act, setSheet }: { s: GameState; act: Act; setSheet: (x: any) 
       <div className="minis">{list.slice(0, 60).map((b) => <BizMini key={b.uid} s={s} b={b} cm={cm} on={b.uid === cur.uid} pick={() => setSel(b.uid)} />)}{list.length > 60 && <small style={{ color: "var(--mut)" }}>İlk 60 işletme gösteriliyor; hepsi için Harita → il → Şubelerim.</small>}</div>
     </div>}
   </>);
-}
-
-function Staff({ s, act, setTab }: { s: GameState; act: Act; setTab: (t: Tab) => void }) {
-  const total = s.businesses.reduce((a, b) => a + b.staff, 0);
-  const left = CONFIG.payCycleDays - (s.day % CONFIG.payCycleDays);
-  return (<div className="cols">
-    <div>
-      <div className="card">
-        <small style={{ color: "var(--mut)" }}>AYLIK PERSONEL GİDERİ</small>
-        <div className="cash" style={{ fontSize: 28 }}>{tl(E.payroll(s))}</div>
-        <small style={{ color: "var(--mut)" }}>{total} çalışan · sonraki maaş {Math.ceil(left)} oyun günü sonra · ödenmemiş {tl(s.unpaid)}</small>
-      </div>
-      <div className="note"><b>Bu aşamada tüm personel "genel işçi"dir</b> (maaş {tl(CONFIG.workerSalary)}/ay, işe alma {tl(CONFIG.workerHire)}). Yıldızlı personel piyasası, meslekler, seviye, eğitim ve terfi <b>Aşama 2</b>'de gelecek. Görünen isim ve portreler yalnızca sunum içindir.</div>
-      {total === 0 && <button className="btn gold full" onClick={() => setTab("biz")}>İşletmene personel al</button>}
-    </div>
-    <div>
-      {s.businesses.map((b) => (<div key={b.uid}>
-        <h2>{b.name} · {b.staff}/{E.staffCap(b)} (min {SECTOR_MAP[b.type].minStaff})</h2>
-        <div className="workers">
-          {Array.from({ length: b.staff }, (_, i) => { const seed = `${b.uid}-${i}`; return (
-            <div className="worker" key={seed}>
-              <Portrait seed={seed} size={52} />
-              <div className="sp"><b>{workerName(seed)}</b><br /><Stars n={1} /> <small style={{ color: "var(--mut)" }}>Genel işçi</small></div>
-              <div style={{ textAlign: "right" }}><b className="gold-t">{tl(CONFIG.workerSalary)}</b><br /><small style={{ color: "var(--mut)" }}>aylık maaş</small></div>
-            </div>); })}
-          <div className="worker add">
-            <button className="btn sp" onClick={(e) => act(E.hire(s, b.uid), e)}>＋ Personel al ({tl(CONFIG.workerHire)})</button>
-            <button className="btn ghost" disabled={b.staff < 1} onClick={() => act(E.fire(s, b.uid))}>Çıkar</button>
-          </div>
-        </div></div>))}
-      {s.businesses.length === 0 && <div className="note">Önce bir işletme kur.</div>}
-    </div>
-  </div>);
 }
 
 function Soon({ title, phase, items }: { title: string; phase: string; items: string[] }) {
@@ -338,7 +318,7 @@ function Settings({ s, setS, close, say }: { s: GameState; setS: (x: GameState) 
   const [url, setUrl] = useState(serverUrl());
   return (
     <div className="sheet-bg" onClick={close}><div className="sheet" onClick={(e) => e.stopPropagation()}>
-      <h3>Ayarlar</h3>
+      <SheetHead title="Ayarlar" close={close} />
       <div className="row"><button className="btn ghost sp" onClick={() => setS({ ...s, theme: s.theme === "dark" ? "light" : "dark" })}>Tema: {s.theme === "dark" ? "Koyu" : "Açık"}</button>
         <button className="btn ghost sp" onClick={() => setS({ ...s, sound: !s.sound })}>Ses: {s.sound ? "Açık" : "Kapalı"}</button></div>
       <h2>Oyuncu adı</h2>
@@ -356,11 +336,12 @@ function Settings({ s, setS, close, say }: { s: GameState; setS: (x: GameState) 
   );
 }
 
-function Detail({ s, b, close, act }: { s: GameState; b: Business; close: () => void; act: Act }) {
+function Detail({ s, b, close, act, setSheet }: { s: GameState; b: Business; close: () => void; act: Act; setSheet: (x: any) => void }) {
   const sec = SECTOR_MAP[b.type], [nm, setNm] = useState(b.name), [conf, setConf] = useState(false), cm = E.compMap(s);
   const bl = E.starBlockers(s, b), sc = E.starCost(b), pr = E.problems(s, b);
   return (
     <div className="sheet-bg" onClick={close}><div className="sheet" onClick={(e) => e.stopPropagation()}>
+      <SheetHead title={b.name} sub={`${sec.name}${b.city ? " · " + CITY_MAP[b.city].name : ""}`} close={close} />
       <div className="scene" style={{ height: 170, marginBottom: 10 }}><SceneArt type={b.type} stars={b.stars} level={b.level} name={b.name} uid={b.uid} phase={s.day % 1} /></div>
       <div className="row"><input className="txt sp" value={nm} maxLength={28} onChange={(e) => setNm(e.target.value)} />
         <button className="btn ghost" onClick={() => act(E.rename(s, b.uid, nm))}>Adı kaydet</button></div>
@@ -368,8 +349,7 @@ function Detail({ s, b, close, act }: { s: GameState; b: Business; close: () => 
       <div className="actbar">
       <div style={{ height: 8 }} />
       <div className="row">
-        <button className="btn sp" onClick={(e) => act(E.hire(s, b.uid), e)}>Personel al ({tl(CONFIG.workerHire)})</button>
-        <button className="btn ghost" disabled={b.staff < 1} onClick={() => act(E.fire(s, b.uid))}>Çıkar</button>
+        <button className="btn sp" onClick={() => setSheet({ k: "hire", uid: b.uid })}>Personel piyasası</button>
       </div>
       <div style={{ height: 8 }} />
       <button className="btn gold full" disabled={b.level >= MAX_LEVEL} onClick={(e) => act(E.upgrade(s, b.uid), e)}>Seviye yükselt · {tl(E.upgradeCost(b))}</button>

@@ -5,6 +5,7 @@ import * as E from "../engine/economy";
 import { GEO, MAP_H, MAP_W } from "../engine/geo";
 import { tl } from "../engine/format";
 import type { GameState } from "../engine/types";
+import { SheetHead } from "./hire";
 
 const lower = (s: string) => s.toLocaleLowerCase("tr-TR");
 export const matchCity = (q: string) => { const k = lower(q.trim()); return CITIES.filter((c) => !k || lower(c.name).includes(k) || String(c.id) === k || plateStr(c.id) === k); };
@@ -70,8 +71,8 @@ export function MapTab({ s, onSel }: { s: GameState; onSel: (id: number) => void
     <div className="seg"><button className={view === "map" ? "on" : ""} onClick={() => setView("map")}>Harita</button><button className={view === "list" ? "on" : ""} onClick={() => setView("list")}>Liste</button></div>
     <div className="row" style={{ margin: "8px 0" }}>
       <input className="txt sp" placeholder="İl ara (ad veya plaka)" value={q} onChange={(e) => setQ(e.target.value)} />
-      {view === "map" && <select className="txt" style={{ width: 120 }} value={mode} onChange={(e) => setMode(e.target.value as any)}><option value="count">İşletme sayısı</option><option value="plate">Plaka</option><option value="none">Etiket yok</option></select>}
-    </div>
+      </div>
+    {view === "map" && <div className="seg small">{([["count", "İşletme sayısı"], ["plate", "Plaka"], ["none", "Etiketsiz"]] as const).map(([k, l]) => <button key={k} className={mode === k ? "on" : ""} onClick={() => setMode(k)}>{l}</button>)}</div>}
     <small style={{ color: "var(--mut)" }}>{cityCount}/81 ilde {total} işletme · ★ genel merkez · yeşil: işletmen olan iller · gri: boş iller</small>
     {q && <div className="chips" style={{ margin: "8px 0" }}>{found.slice(0, 12).map((c) => <button key={c.id} className="chip" onClick={() => pick(c.id)}>{plateStr(c.id)} {c.name}</button>)}{found.length === 0 && <small>İl bulunamadı.</small>}</div>}
     {view === "map" ? <TurkeyMap s={s} sel={sel} onSel={pick} mode={mode} /> : (
@@ -92,7 +93,7 @@ export function CityDetail({ s, id, close, act, newBiz, openBiz }: { s: GameStat
   const opp = SECTORS.map((x) => ({ x, p: E.projection(x.id, id) })).sort((a, b) => b.p.net - a.p.net);
   return (
     <div className="sheet-bg" onClick={close}><div className="sheet" onClick={(e) => e.stopPropagation()}>
-      <div className="row"><span className="pos-n" style={{ width: 44, height: 44, fontSize: 18 }}>{plateStr(id)}</span><div className="sp"><h3 style={{ margin: 0 }}>{c.name}{s.hq === id && " ★"}</h3><small style={{ color: "var(--mut)" }}>{c.region} Bölgesi · Plaka {plateStr(id)}</small></div></div>
+      <SheetHead title={`${plateStr(id)} · ${c.name}${s.hq === id ? " ★" : ""}`} sub={`${c.region} Bölgesi`} close={close} />
       <div className="seg small" style={{ marginTop: 10 }}>{([["info", "Özet"], ["branches", "Şubelerim"], ["staff", "Personel"], ["report", "Rapor"]] as const).map(([k, l]) => <button key={k} className={sub === k ? "on" : ""} onClick={() => setSub(k)}>{l}</button>)}</div>
       <button className="btn gold full" onClick={() => newBiz(id)}>Yeni işletme kur</button><div style={{ height: 8 }} />
       {sub === "info" && (<>
@@ -133,7 +134,7 @@ export function BuyWizard({ s, close, act, startCity }: { s: GameState; close: (
   const cmap = E.compMap(s);
   return (
     <div className="sheet-bg" onClick={close}><div className="sheet" onClick={(e) => e.stopPropagation()}>
-      <small className="k">ADIM {step} / 3 · {["", "İşletme türü", "İl seçimi", "Onay"][step]}</small>
+      <SheetHead title={["", "İşletme türü", "İl seçimi", "Onay"][step]} sub={`Adım ${step} / 3`} close={() => (step === 3 ? setCity(null) : step === 2 ? setType(null) : close())} />
       {step === 1 && (<>
         <h3>Hangi işletmeyi kuracaksın?</h3>
         {SECTORS.map((x) => { const lock = lvl < x.reqLevel; return (
