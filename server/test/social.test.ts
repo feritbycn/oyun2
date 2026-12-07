@@ -17,7 +17,7 @@ function pgliteDb(): Db {
 let app: FastifyInstance, db: Db, admin = "";
 beforeAll(async () => {
   db = pgliteDb(); await migrate(db);
-  app = await buildApp({ db, jwtSecret: "test-secret-test-secret", adminPassword: "pw", adminDir: "/nonexistent" });
+  app = await buildApp({ db, jwtSecret: "test-secret-test-secret", adminPassword: "pw", adminDir: "/nonexistent", guestRateMax: 1000 });
   admin = (await app.inject({ method: "POST", url: "/admin/login", payload: { password: "pw" } })).json().token;
 });
 afterAll(async () => { await app.close(); await db.close(); });
@@ -112,6 +112,11 @@ describe("klanlar", () => {
     const info = (await call("GET", `/v1/clans/${cid}`, L.token)).json();
     expect(info.members.map((m: any) => m.role)).toEqual(["leader", "member"]);
     expect(info.emblem).toBe("crown"); expect(info.cover).toBe("harbor"); expect(info.total_worth).toBe(8000);
+    // para bilgisi: yetkili görür, sıradan üye ve dışarıdan biri görmez
+    const asMember = (await call("GET", `/v1/clans/${cid}`, M.token)).json(); expect(asMember.total_worth).toBeNull(); expect(asMember.members.every((x: any) => x.net_worth === null)).toBe(true);
+    const asOutsider = (await call("GET", `/v1/clans/${cid}`, N.token)).json(); expect(asOutsider.total_worth).toBeNull(); expect(asOutsider.rank).toBeGreaterThan(0);
+    const listed = (await call("GET", "/v1/clans?q=DMR", N.token)).json(); expect(listed[0].name).toBe("Demir Yumruk"); expect(listed[0].total_worth).toBeUndefined(); expect(listed[0].members).toBe(2); expect(listed[0].rank).toBeGreaterThan(0);
+    expect((await call("GET", "/v1/clans?q=demir", N.token)).json().length).toBe(1);
     // üye yönetemez
     expect((await call("PUT", "/v1/clans/mine", M.token, { description: "x" })).statusCode).toBe(403);
     expect((await call("POST", "/v1/clans/kick", M.token, { user_id: L.id })).statusCode).toBe(403);
@@ -174,5 +179,42 @@ describe("sıralamalar", () => {
     expect(r.json().flagged).toBe(true);
     const board = (await call("GET", "/v1/leaderboard?scope=all", h.token)).json();
     expect(board.top.some((x: any) => x.me)).toBe(false);
+  });
+});
+
+describe("klan kodu ve davet", () => {
+  it("davet kodu ile kapalı klana katılım, kod yenilenince eski kod geçersiz; yetkisiz kod üretemez", async () => {
+    const L = await guest("device-inv-lead"), A = await guest("device-inv-a"), B = await guest("device-inv-b");
+    const cid = (await call("POST", "/v1/clans", L.token, { name: "Kapali Klan", tag: "KPL", join_mode: "closed" })).json().id;
+    expect((await call("POST", `/v1/clans/${cid}/join`, A.token)).statusCode).toBe(403);
+    expect((await call("POST", "/v1/clans/mine/invite-code", A.token)).statusCode).toBe(403);
+    const code1 = (await call("POST", "/v1/clans/mine/invite-code", L.token)).json().code as string;
+    const code2 = (await call("POST", "/v1/clans/mine/invite-code", L.token)).json().code as string;
+    expect((await call("POST", "/v1/clans/join-code", A.token, { code: code1 })).statusCode).toBe(404);
+    expect((await call("POST", "/v1/clans/join-code", A.token, { code: code2 })).json().status).toBe("joined");
+    expect((await call("POST", "/v1/clans/join-code", A.token, { code: code2 })).statusCode).toBe(409);
+    void B;
+  });
+  it("oyuncu koduyla davet: davet edilen kabul eder; yetkisiz davet edemez", async () => {
+    const L = await guest("device-inv2-lead"), P = await guest("device-inv2-p"), X = await guest("device-inv2-x");
+    await call("POST", "/v1/clans", L.token, { name: "Davet Klani", tag: "DVT" });
+    const pc = (await call("GET", "/v1/me/code", P.token)).json().code as string;
+    expect(pc).toHaveLength(6); expect((await call("GET", "/v1/me/code", P.token)).json().code).toBe(pc);
+    expect((await call("POST", "/v1/clans/invite", X.token, { player_code: pc })).statusCode).toBe(403);
+    expect((await call("POST", "/v1/clans/invite", L.token, { player_code: "ZZZZZZ" })).statusCode).toBe(404);
+    expect((await call("POST", "/v1/clans/invite", L.token, { player_code: pc })).statusCode).toBe(200);
+    expect((await call("POST", "/v1/clans/invite", L.token, { player_code: pc })).statusCode).toBe(409);
+    const inv = (await call("GET", "/v1/invites", P.token)).json(); expect(inv).toHaveLength(1); expect(inv[0].tag).toBe("DVT");
+    expect((await call("POST", `/v1/invites/${inv[0].id}/accept`, X.token)).statusCode).toBe(404);
+    expect((await call("POST", `/v1/invites/${inv[0].id}/accept`, P.token)).statusCode).toBe(200);
+    expect((await call("GET", "/v1/invites", P.token)).json()).toHaveLength(0);
+  });
+  it("klan sıralamasında para yalnızca kendi klanının yetkilisine görünür", async () => {
+    const L = await guest("device-rk-lead"), O = await guest("device-rk-out");
+    await progress(L.token, 9000);
+    await call("POST", "/v1/clans", L.token, { name: "Gizli Kasa", tag: "GZL" });
+    const mine = (await call("GET", "/v1/clans/ranking?scope=all", L.token)).json().top.find((c: any) => c.tag === "GZL");
+    const other = (await call("GET", "/v1/clans/ranking?scope=all", O.token)).json().top.find((c: any) => c.tag === "GZL");
+    expect(mine.value).toBe(9000); expect(other.value).toBeNull(); expect(other.members).toBe(1); expect(other.rank).toBeGreaterThan(0);
   });
 });

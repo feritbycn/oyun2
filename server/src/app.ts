@@ -15,7 +15,7 @@ declare module "fastify" {
   interface FastifyInstance { db: Db; authUser: (req: FastifyRequest, rep: FastifyReply) => Promise<void>; authAdmin: (req: FastifyRequest, rep: FastifyReply) => Promise<void>; }
 }
 
-export interface AppOptions { db: Db; jwtSecret: string; adminPassword: string; adminDir?: string; logger?: boolean }
+export interface AppOptions { db: Db; jwtSecret: string; adminPassword: string; adminDir?: string; logger?: boolean; guestRateMax?: number }
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: opts.logger ?? false });
@@ -50,7 +50,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   app.get("/health", async () => ({ ok: true }));
 
   // ---------- oyuncu kimlik ----------
-  app.post("/v1/auth/guest", { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } }, async (req, rep) => {
+  app.post("/v1/auth/guest", { config: { rateLimit: { max: opts.guestRateMax ?? 20, timeWindow: "1 minute" } } }, async (req, rep) => {
     const body = z.object({ device_id: z.string().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/) }).safeParse(req.body);
     if (!body.success) return rep.code(400).send({ error: "invalid" });
     const r = await db.query<{ id: string }>(

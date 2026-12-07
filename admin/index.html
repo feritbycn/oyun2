@@ -98,7 +98,7 @@ async function players() {
   };
 }
 const dt = (v) => v ? new Date(v).toLocaleString("tr-TR") : "—";
-const KIND = { create: "Klan kurdu", join: "Klana katıldı", leave: "Klandan ayrıldı", kick: "Klandan atıldı", apply: "Başvurdu", reject: "Başvurusu reddedildi", role: "Rütbe değişti", leader_transfer: "Liderlik devri", edit: "Klan ayarı değişti", disband: "Klan dağıldı",
+const KIND = { create: "Klan kurdu", join: "Klana katıldı", leave: "Klandan ayrıldı", kick: "Klandan atıldı", apply: "Başvurdu", reject: "Başvurusu reddedildi", role: "Rütbe değişti", leader_transfer: "Liderlik devri", edit: "Klan ayarı değişti", invite: "Oyuncuyu davet etti", invite_code: "Davet kodunu yeniledi", disband: "Klan dağıldı",
   rename: "Ad değiştirdi", transfer_code_created: "Aktarma kodu üretti", account_transferred: "Hesap yeni cihaza taşındı", grant_claimed: "Yönetici yüklemesi alındı" };
 const table = (head, rows) => `<table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.join("") || `<tr><td colspan="${head.length}">Kayıt yok.</td></tr>`}</table>`;
 async function playerDetail(id) {

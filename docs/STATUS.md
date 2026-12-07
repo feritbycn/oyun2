@@ -43,6 +43,11 @@
 - Personel piyasası: işletme başına 10 aday (1–5 yıldız, farklı seviye), yıldız/seviyeye göre işe alma ücreti ve maaş, verim çarpanı (testli). İşe alma, çıkarma ve aday yenileme onaylı. Meslek adı şimdilik görünümdür (etkisi yok). Aday yenileme 500 TL.
 - Eski "genel işçi" kayıtları korunur.
 
+## Klan: arama, davet, gizlilik
+- Klan ara: ada veya klan koduna (etiket) göre; sonuçta sıra, üye/kapasite, katılım türü görünür. Klan davet kodu (yetkili üretir/yeniler, eski kod geçersiz olur) ile kapalı klana da girilir. Oyuncu kodu ile belirli oyuncuya davet gönderilir; oyuncu "Davetlerim"den kabul/ret eder. Davetler klan günlüğüne yazılır.
+- Gizlilik (sunucu tarafında zorunlu, testli): klan toplam servet/parası ve üye servetleri yalnızca kendi klanının lider/yardımcı/yetkililerine görünür; dışarıdan ve sıradan üyeler görmez. Sıralamada para yerine 🔒; sıra ve üye sayısı herkese açık. Yönetim paneli her şeyi görür.
+- Not: oyunda ayrı bir "klan kasası" henüz yok; gizlenen değer üyelerin toplam net servetidir.
+
 ## Doğrulanmayan
 - Gerçek Android cihazda çalışma (APK CI'da derlenir; cihazda denenmedi).
 - Oyun dengesi uzun oturumda (yüksek seviyelerde rakamlar çok büyür; ayar gerekir).

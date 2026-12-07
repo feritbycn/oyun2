@@ -107,7 +107,7 @@ export function Rank({ s }: { s: GameState }) {
         {clan.d.top.length === 0 && <div className="note">Henüz sıralanan klan yok. Klan sekmesinden ilk klanı sen kur.</div>}
         {clan.d.top.map((c: any) => <div key={c.id} className={`lrow ${c.id === clan.d.my_clan_id ? "me" : ""}`}>
           <span className={`pos-n p${c.rank}`}>{c.rank}</span><Emblem id={c.emblem} color={c.banner_color} size={34} />
-          <span className="sp"><b>{c.name}</b><span className="tag">[{c.tag}]</span><br /><small style={{ color: "var(--mut)" }}>{c.members} üye</small></span><b>{tl(c.value)}</b></div>)}
+          <span className="sp"><b>{c.name}</b><span className="tag">[{c.tag}]</span><br /><small style={{ color: "var(--mut)" }}>{c.members} üye</small></span><b>{c.value === null ? <span title="Klan parası gizlidir">🔒</span> : tl(c.value)}</b></div>)}
       </>))}
   </div>);
 }
@@ -134,7 +134,7 @@ function ClanRanking({ myId }: { myId: number | null }) {
     {r.err ? <div className="warn">⚠ {r.err}</div> : !r.d ? <div className="note">Yükleniyor…</div> : (<>
       {r.d.top.length === 0 && <div className="note">Henüz klan yok.</div>}
       {r.d.top.map((c: any) => <div key={c.id} className={`lrow ${c.id === myId ? "me" : ""}`}><span className={`pos-n p${c.rank}`}>{c.rank}</span><Emblem id={c.emblem} color={c.banner_color} size={34} />
-        <span className="sp"><b>{c.name}</b><span className="tag">[{c.tag}]</span><br /><small style={{ color: "var(--mut)" }}>{c.members} üye</small></span><b>{tl(c.value)}</b></div>)}</>)}
+        <span className="sp"><b>{c.name}</b><span className="tag">[{c.tag}]</span><br /><small style={{ color: "var(--mut)" }}>{c.members} üye</small></span><b>{c.value === null ? <span title="Klan parası gizlidir">🔒</span> : tl(c.value)}</b></div>)}</>)}
   </>);
 }
 function ClanCreate({ say, done, go }: { say: Say; done: () => void; go: () => void }) {
@@ -162,16 +162,24 @@ function ClanLook({ f, set }: { f: any; set: (k: string, v: unknown) => void }) 
   </>);
 }
 function ClanFind({ say, joined }: { say: Say; joined: () => void }) {
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(""), [code, setCode] = useState("");
   const l = useLoad(() => api<any[]>(`/v1/clans?q=${encodeURIComponent(q)}`), [q]);
+  const inv = useLoad(() => api<any[]>("/v1/invites"), []);
+  const me = useLoad(() => api<{ code: string }>("/v1/me/code"), []);
   const join = async (id: number) => { try { const r = await api<{ status: string }>(`/v1/clans/${id}/join`, "POST"); say(r.status === "applied" ? "Başvuru gönderildi" : "Klana katıldın"); if (r.status === "joined") joined(); } catch (e: any) { say(e.message, true); } };
+  const byCode = async () => { try { await api("/v1/clans/join-code", "POST", { code }); say("Klana katıldın"); joined(); } catch (e: any) { say(e.message, true); } };
+  const answer = async (id: number, d: "accept" | "decline") => { try { await api(`/v1/invites/${id}/${d}`, "POST"); say(d === "accept" ? "Klana katıldın" : "Davet reddedildi"); inv.reload(); if (d === "accept") joined(); } catch (e: any) { say(e.message, true); } };
   return (<>
-    <input className="txt" placeholder="Klan adı veya etiket ara" value={q} onChange={(e) => setQ(e.target.value)} /><div style={{ height: 8 }} />
+    {inv.d && inv.d.length > 0 && <><h2 style={{ marginTop: 0 }}>Davetlerim</h2>{inv.d.map((i) => <div className="card clanrow" key={i.id}><Emblem id={i.emblem} color={i.banner_color} size={42} /><div className="sp"><b>{i.name}</b> <span className="tag">[{i.tag}]</span></div>
+      <button className="btn green" onClick={() => answer(i.id, "accept")}>Katıl</button><button className="btn ghost" onClick={() => answer(i.id, "decline")}>Ret</button></div>)}</>}
+    <div className="card"><small className="k">DAVET KODUM (OYUNCU KODU)</small><div className="codebox" style={{ fontSize: 22, padding: 8 }}>{me.d?.code ?? "…"}</div><small style={{ color: "var(--mut)" }}>Klan yetkilisine bu kodu vererek davet alabilirsin.</small></div>
+    <div className="card"><small className="k">KLAN DAVET KODUNU GİR</small><div className="row" style={{ marginTop: 6 }}><input className="txt sp" placeholder="Klan davet kodu" maxLength={12} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} /><button className="btn gold" disabled={code.length < 4} onClick={byCode}>Katıl</button></div></div>
+    <input className="txt" placeholder="Klan adı veya klan kodu (etiket) ara" value={q} onChange={(e) => setQ(e.target.value)} /><div style={{ height: 8 }} />
     {l.err ? <div className="warn">⚠ {l.err}</div> : !l.d ? <div className="note">Yükleniyor…</div> : l.d.length === 0 ? <div className="note">Klan bulunamadı.</div> :
       l.d.map((c) => <div className="card clanrow" key={c.id}>
-        <Emblem id={c.emblem} color={c.banner_color} size={46} />
-        <div className="sp"><b>{c.name}</b> <span className="tag">[{c.tag}]</span><br /><small style={{ color: "var(--mut)" }}>{c.members}/{c.max_members} üye · {tl(c.total_worth)} · {c.join_mode === "open" ? "açık" : c.join_mode === "application" ? "başvuru ile" : "kapalı"}{c.min_net_worth > 0 ? ` · en az ${tl(c.min_net_worth)}` : ""}</small>{c.description && <div><small>{c.description}</small></div>}</div>
-        <button className="btn gold" disabled={c.join_mode === "closed"} onClick={() => join(c.id)}>{c.join_mode === "application" ? "Başvur" : "Katıl"}</button></div>)}
+        <span className={`pos-n p${c.rank}`}>{c.rank}</span><Emblem id={c.emblem} color={c.banner_color} size={46} />
+        <div className="sp"><b>{c.name}</b> <span className="tag">[{c.tag}]</span><br /><small style={{ color: "var(--mut)" }}>Sıra #{c.rank} · {c.members}/{c.max_members} üye · {c.join_mode === "open" ? "açık" : c.join_mode === "application" ? "başvuru ile" : "kapalı"}{c.min_net_worth > 0 ? ` · en az ${tl(c.min_net_worth)}` : ""}</small>{c.description && <div><small>{c.description}</small></div>}</div>
+        <button className="btn gold" disabled={c.join_mode === "closed" || c.members >= c.max_members} onClick={() => join(c.id)}>{c.members >= c.max_members ? "Dolu" : c.join_mode === "application" ? "Başvur" : c.join_mode === "closed" ? "Kapalı" : "Katıl"}</button></div>)}
   </>);
 }
 function ClanView({ id, say, refresh }: { id: number; say: Say; refresh: () => void }) {
@@ -188,20 +196,21 @@ function ClanView({ id, say, refresh }: { id: number; say: Say; refresh: () => v
       <div className="clancover big" style={{ background: COVERS[d.cover] }}><Emblem id={d.emblem} color={d.banner_color} size={72} /></div>
       <div className="card"><div className="row"><h3 style={{ margin: 0 }}>{d.name}</h3><span className="tag">[{d.tag}]</span><div className="sp" /><small>{ROLE[d.my_role]}</small></div>
         {d.description && <p style={{ margin: "6px 0" }}>{d.description}</p>}
-        <div className="grid2"><div className="stat"><small>Üye</small><b>{d.members.length}/{d.max_members}</b></div><div className="stat"><small>Toplam servet</small><b>{tl(d.total_worth)}</b></div></div>
+        <div className="grid2"><div className="stat"><small>Klan sırası</small><b>#{d.rank}</b></div><div className="stat"><small>Üye</small><b>{d.members.length}/{d.max_members}</b></div>{d.money_visible && <div className="stat"><small>Toplam servet (yalnızca yetkililer görür)</small><b>{tl(d.total_worth)}</b></div>}</div>{!d.money_visible && <small style={{ color: "var(--mut)" }}>🔒 Klan parası ve üye servetleri yalnızca klan yetkililerine görünür.</small>}
         <small style={{ color: "var(--mut)" }}>Katılım: {d.join_mode === "open" ? "herkese açık" : d.join_mode === "application" ? "başvuru ile" : "kapalı"}{d.min_net_worth > 0 ? ` · en az ${tl(d.min_net_worth)}` : ""}</small>
         <div style={{ height: 10 }} />
         <div className="row">{staff && <button className="btn ghost sp" onClick={() => setEdit(edit ? null : { emblem: d.emblem, banner_color: d.banner_color, cover: d.cover, join_mode: d.join_mode, description: d.description })}>Klanı düzenle</button>}
           <button className="btn red sp" onClick={async () => { if (!confirm("Klandan ayrılmak istiyor musun?")) return; try { await api("/v1/clans/leave", "POST"); say("Klandan ayrıldın"); refresh(); } catch (e: any) { say(e.message, true); } }}>Klandan ayrıl</button></div>
       </div>
       {edit && <div className="card"><ClanLook f={edit} set={(k, v) => setEdit({ ...edit, [k]: v })} /><button className="btn gold full" onClick={async () => { await call("/v1/clans/mine", edit, "Kaydedildi", "PUT"); setEdit(null); }}>Kaydet</button></div>}
+      {(staff || d.my_role === "officer") && <InvitePanel say={say} />}
       {staff && apps.d && apps.d.length > 0 && <><h2>Başvurular ({apps.d.length})</h2>{apps.d.map((a) => <div className="card clanrow" key={a.id}><div className="sp"><b>{a.name}</b><br /><small style={{ color: "var(--mut)" }}>Servet {tl(Number(a.net_worth ?? 0))}</small></div>
         <button className="btn green" onClick={() => call(`/v1/clans/applications/${a.id}/accept`, undefined, "Kabul edildi")}>Kabul</button><button className="btn ghost" onClick={() => call(`/v1/clans/applications/${a.id}/reject`, undefined, "Reddedildi")}>Ret</button></div>)}</>}
     </div>
     <div>
       <h2 style={{ marginTop: 0 }}>Üyeler</h2>
       {d.members.map((m: any) => <div key={m.id} className={`lrow ${m.me ? "me" : ""}`}>
-        <span className="sp"><b>{m.name}</b> <small className="rolechip">{ROLE[m.role]}</small><br /><small style={{ color: "var(--mut)" }}>Servet {tl(m.net_worth)} · son görülme {m.last_seen ? new Date(m.last_seen).toLocaleDateString("tr-TR") : "—"}</small></span>
+        <span className="sp"><b>{m.name}</b> <small className="rolechip">{ROLE[m.role]}</small><br /><small style={{ color: "var(--mut)" }}>{m.net_worth !== null ? `Servet ${tl(m.net_worth)} · ` : ""}son görülme {m.last_seen ? new Date(m.last_seen).toLocaleDateString("tr-TR") : "—"}</small></span>
         {d.my_role === "leader" && !m.me && <button className="btn ghost" onClick={() => call("/v1/clans/promote", { user_id: m.id, role: m.role === "deputy" ? "member" : "deputy" }, "Rütbe değişti")}>{m.role === "deputy" ? "Üye yap" : "Yardımcı yap"}</button>}
         {staff && !m.me && m.role !== "leader" && (d.my_role === "leader" || m.role === "member" || m.role === "officer") && <button className="btn red" onClick={() => confirm(`${m.name} klandan atılsın mı?`) && call("/v1/clans/kick", { user_id: m.id }, "Üye atıldı")}>At</button>}
       </div>)}
@@ -274,5 +283,19 @@ export function AccountBox({ s, load, say }: { s: GameState; load: (g: GameState
     <button className="btn ghost full" disabled={busy} onClick={make}>Aktarma kodu üret</button>
     {mine && <div className="codebox">{mine}</div>}
     <div style={{ height: 8 }} /><div className="row"><input className="txt sp" placeholder="8 haneli kod" maxLength={8} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} /><button className="btn gold" disabled={busy || code.length !== 8} onClick={use}>Yükle</button></div>
+  </div>);
+}
+
+function InvitePanel({ say }: { say: Say }) {
+  const c = useLoad(() => api<{ code: string | null }>("/v1/clans/mine/invite-code"), []);
+  const [pc, setPc] = useState("");
+  const regen = async () => { try { await api("/v1/clans/mine/invite-code", "POST"); c.reload(); say("Yeni davet kodu üretildi"); } catch (e: any) { say(e.message, true); } };
+  const invite = async () => { try { await api("/v1/clans/invite", "POST", { player_code: pc }); say("Davet gönderildi"); setPc(""); } catch (e: any) { say(e.message, true); } };
+  return (<div className="card"><b>Davet et</b>
+    <small className="k" style={{ display: "block", marginTop: 8 }}>KLAN DAVET KODU</small>
+    <div className="codebox" style={{ fontSize: 22, padding: 8 }}>{c.d?.code ?? "— henüz üretilmedi —"}</div>
+    <button className="btn ghost full" onClick={regen}>{c.d?.code ? "Kodu yenile (eskisi geçersiz olur)" : "Davet kodu üret"}</button>
+    <small className="k" style={{ display: "block", marginTop: 10 }}>OYUNCUYU KODUYLA DAVET ET</small>
+    <div className="row" style={{ marginTop: 6 }}><input className="txt sp" placeholder="Oyuncu kodu" maxLength={12} value={pc} onChange={(e) => setPc(e.target.value.toUpperCase())} /><button className="btn gold" disabled={pc.length < 4} onClick={invite}>Davet et</button></div>
   </div>);
 }

@@ -94,6 +94,85 @@ export async function socialPlugin(app: FastifyInstance) {
     return { amount: out };
   });
 
+  // ---------- oyuncu kodu ve klan davetleri ----------
+  const ALPHA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const mkcode = (n: number) => Array.from(crypto.randomBytes(n), (b) => ALPHA[b % ALPHA.length]).join("");
+  app.get("/v1/me/code", pre, async (req) => {
+    const uid = uidOf(req);
+    let c = (await db.query<{ player_code: string | null }>("select player_code from users where id=$1", [uid])).rows[0]?.player_code;
+    for (let i = 0; !c && i < 5; i++) { try { const k = mkcode(6); await db.query("update users set player_code=$2 where id=$1 and player_code is null", [uid, k]); c = (await db.query<{ player_code: string }>("select player_code from users where id=$1", [uid])).rows[0].player_code; } catch { /* çakışma: yeniden dene */ } }
+    return { code: c };
+  });
+  const isStaff = (role?: string) => role === "leader" || role === "deputy" || role === "officer";
+  app.post("/v1/clans/mine/invite-code", pre, async (req, rep) => {
+    const uid = uidOf(req);
+    return db.tx(async (q) => {
+      const m = await myMembership(q, uid);
+      if (!m || !isStaff(m.role)) return err(rep, 403, "Yetkin yok");
+      const code = mkcode(7);
+      await q.query("update clans set invite_code=$2 where id=$1", [m.clan_id, code]);
+      await clog(q, m.clan_id, m.name, null, uid, "invite_code");
+      return { code };
+    });
+  });
+  app.get("/v1/clans/mine/invite-code", pre, async (req, rep) => {
+    const m = await myMembership(db, uidOf(req));
+    if (!m || !isStaff(m.role)) return err(rep, 403, "Yetkin yok");
+    return { code: (await db.query<{ invite_code: string | null }>("select invite_code from clans where id=$1", [m.clan_id])).rows[0]?.invite_code ?? null };
+  });
+  app.post("/v1/clans/join-code", { ...pre, config: { rateLimit: { max: 10, timeWindow: "10 minutes" } } }, async (req, rep) => {
+    const b = z.object({ code: z.string().trim().toUpperCase().min(4).max(12) }).safeParse(req.body);
+    if (!b.success) return err(rep, 400, "Kod geçersiz");
+    const uid = uidOf(req);
+    return db.tx(async (q) => {
+      if (await myMembership(q, uid)) return err(rep, 409, "Zaten bir klandasın; önce ayrıl");
+      const c = (await q.query("select * from clans where invite_code=$1 for update", [b.data.code])).rows[0] as any;
+      if (!c) return err(rep, 404, "Davet kodu geçersiz veya yenilenmiş");
+      const n = Number((await q.query("select count(*) as n from clan_members where clan_id=$1", [c.id])).rows[0].n);
+      if (n >= c.max_members) return err(rep, 403, "Klan dolu");
+      await q.query("insert into clan_members(clan_id, user_id, role) values ($1,$2,'member')", [c.id, uid]);
+      await clog(q, c.id, c.name, uid, uid, "join", { via: "invite_code" });
+      return { status: "joined", clan_id: Number(c.id) };
+    });
+  });
+  app.post("/v1/clans/invite", pre, async (req, rep) => {
+    const b = z.object({ player_code: z.string().trim().toUpperCase().min(4).max(12) }).safeParse(req.body);
+    if (!b.success) return err(rep, 400, "Oyuncu kodu geçersiz");
+    const uid = uidOf(req);
+    return db.tx(async (q) => {
+      const m = await myMembership(q, uid);
+      if (!m || !isStaff(m.role)) return err(rep, 403, "Yetkin yok");
+      const t = (await q.query<{ id: string }>("select id from users where player_code=$1", [b.data.player_code])).rows[0];
+      if (!t) return err(rep, 404, "Bu koda sahip oyuncu yok");
+      if (await myMembership(q, t.id)) return err(rep, 409, "Oyuncu zaten bir klanda");
+      const dup = (await q.query("select 1 from clan_invites where clan_id=$1 and user_id=$2 and status='pending'", [m.clan_id, t.id])).rows.length;
+      if (dup) return err(rep, 409, "Bu oyuncuya zaten davet gönderilmiş");
+      await q.query("insert into clan_invites(clan_id, user_id, invited_by) values ($1,$2,$3)", [m.clan_id, t.id, uid]);
+      await clog(q, m.clan_id, m.name, t.id, uid, "invite");
+      return { ok: true };
+    });
+  });
+  app.get("/v1/invites", pre, async (req) =>
+    (await db.query(`select i.id, c.id as clan_id, c.name, c.tag, c.emblem, c.banner_color, i.created_at from clan_invites i join clans c on c.id=i.clan_id
+       where i.user_id=$1 and i.status='pending' order by i.id desc limit 20`, [uidOf(req)])).rows);
+  app.post("/v1/invites/:id/:decision", pre, async (req, rep) => {
+    const { id, decision } = req.params as any, iid = Number(id), uid = uidOf(req);
+    if (!Number.isInteger(iid) || !["accept", "decline"].includes(decision)) return err(rep, 400, "invalid");
+    return db.tx(async (q) => {
+      const inv = (await q.query<{ clan_id: string }>("select clan_id from clan_invites where id=$1 and user_id=$2 and status='pending' for update", [iid, uid])).rows[0];
+      if (!inv) return err(rep, 404, "Davet yok");
+      if (decision === "decline") { await q.query("update clan_invites set status='declined' where id=$1", [iid]); return { ok: true }; }
+      if (await myMembership(q, uid)) return err(rep, 409, "Zaten bir klandasın; önce ayrıl");
+      const c = (await q.query("select * from clans where id=$1 for update", [inv.clan_id])).rows[0] as any;
+      const n = Number((await q.query("select count(*) as n from clan_members where clan_id=$1", [inv.clan_id])).rows[0].n);
+      if (n >= c.max_members) return err(rep, 403, "Klan dolu");
+      await q.query("update clan_invites set status='accepted' where id=$1", [iid]);
+      await q.query("insert into clan_members(clan_id, user_id, role) values ($1,$2,'member')", [inv.clan_id, uid]);
+      await clog(q, inv.clan_id, c.name, uid, uid, "join", { via: "invite" });
+      return { ok: true };
+    });
+  });
+
   // ---------- sıralamalar ----------
   const valueSql = (scope: string) => scope === "all" ? "e.validated_net_worth" :
     "greatest(0, e.validated_net_worth - coalesce(s.start_worth, e.validated_net_worth))";
@@ -137,8 +216,10 @@ export async function socialPlugin(app: FastifyInstance) {
         group by c.id)
       select *, rank() over (order by value desc, id) as rank from r order by rank limit 100`;
     const top = (await db.query(sql, params)).rows.map((x: any) => ({ ...x, id: Number(x.id), members: Number(x.members), value: Number(x.value), rank: Number(x.rank) }));
-    const mine = (await db.query("select clan_id from clan_members where user_id=$1", [uid])).rows[0]?.clan_id;
-    return { scope, top, my_clan_id: mine ? Number(mine) : null };
+    const mm = (await db.query("select clan_id, role from clan_members where user_id=$1", [uid])).rows[0];
+    const myId = mm ? Number(mm.clan_id) : null, staff = mm && (mm.role === "leader" || mm.role === "deputy" || mm.role === "officer");
+    // Klan serveti/parası yalnızca kendi klanının yetkililerine görünür; sıra, üye sayısı herkese açıktır.
+    return { scope, top: top.map((c: any) => ({ ...c, value: c.id === myId && staff ? c.value : null })), my_clan_id: myId };
   });
 
   // ---------- klanlar ----------
@@ -176,12 +257,16 @@ export async function socialPlugin(app: FastifyInstance) {
   app.get("/v1/clans", pre, async (req) => {
     const qs = String((req.query as any).q ?? "").trim().slice(0, 24);
     const r = await db.query(
-      `select c.id, c.name, c.tag, c.description, c.join_mode, c.min_net_worth, c.emblem, c.banner_color, c.cover, c.max_members,
-              count(cm.user_id) as members, coalesce(sum(e.validated_net_worth),0) as total_worth
+      `select * from (select c.id, c.name, c.tag, c.description, c.join_mode, c.min_net_worth, c.emblem, c.banner_color, c.cover, c.max_members,
+              count(cm.user_id) as members, coalesce(sum(e.validated_net_worth),0) as total_worth,
+              rank() over (order by coalesce(sum(e.validated_net_worth),0) desc, c.id) as rank
        from clans c left join clan_members cm on cm.clan_id=c.id left join player_economy e on e.user_id=cm.user_id
-       where ($1 = '' or c.name ilike '%' || $1 || '%' or c.tag ilike $1)
-       group by c.id order by total_worth desc limit 50`, [qs]);
-    return r.rows.map((x: any) => ({ ...x, id: Number(x.id), members: Number(x.members), total_worth: Number(x.total_worth), min_net_worth: Number(x.min_net_worth) }));
+       group by c.id) z
+       where ($1 = '' or name ilike '%' || $1 || '%' or upper(tag) = upper($1) or tag ilike $1 || '%')
+       order by rank limit 50`, [qs]);
+    // Servet/kasa bilgisi dışarıya verilmez; yalnızca sıra ve üye sayısı.
+    return r.rows.map((x: any) => ({ id: Number(x.id), name: x.name, tag: x.tag, description: x.description, join_mode: x.join_mode, min_net_worth: Number(x.min_net_worth),
+      emblem: x.emblem, banner_color: x.banner_color, cover: x.cover, max_members: x.max_members, members: Number(x.members), rank: Number(x.rank) }));
   });
 
   app.get("/v1/clans/:id", pre, async (req, rep) => {
@@ -195,10 +280,15 @@ export async function socialPlugin(app: FastifyInstance) {
     members.sort((a, b) => ROLE_RANK[a.role] - ROLE_RANK[b.role] || Number(b.net_worth) - Number(a.net_worth));
     const uid = uidOf(req);
     const me = members.find((m) => m.id === uid);
+    const canSee = !!me && (me.role === "leader" || me.role === "deputy" || me.role === "officer");
+    const rk = (await db.query<{ rank: string }>(`select rank from (select c2.id, rank() over (order by coalesce(sum(e.validated_net_worth),0) desc, c2.id) as rank from clans c2
+      left join clan_members cm on cm.clan_id=c2.id left join player_economy e on e.user_id=cm.user_id group by c2.id) z where id=$1`, [id])).rows[0];
+    // Para bilgisi (klan toplamı ve üye serveti) yalnızca kendi klanının yetkililerine görünür.
     return {
       id, name: c.name, tag: c.tag, description: c.description, join_mode: c.join_mode, min_net_worth: Number(c.min_net_worth), emblem: c.emblem, banner_color: c.banner_color, cover: c.cover, max_members: c.max_members,
-      members: members.map((m) => ({ ...m, net_worth: Number(m.net_worth ?? 0), me: m.id === uid })), my_role: me?.role ?? null,
-      total_worth: members.reduce((a, m) => a + Number(m.net_worth ?? 0), 0),
+      rank: Number(rk?.rank ?? 0),
+      members: members.map((m) => ({ id: m.id, name: m.name, role: m.role, joined_at: m.joined_at, last_seen: me ? m.last_seen : null, net_worth: canSee ? Number(m.net_worth ?? 0) : null, me: m.id === uid })), my_role: me?.role ?? null,
+      total_worth: canSee ? members.reduce((a, m) => a + Number(m.net_worth ?? 0), 0) : null, money_visible: canSee,
     };
   });
 
