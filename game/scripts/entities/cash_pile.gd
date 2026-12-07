@@ -47,7 +47,6 @@ func setup(initial: int) -> void:
 	ring.position.z = 0.0
 	ring.position.x = 0.0
 	add_child(ring)
-	ring.move_child(ring, 0)
 	set_amount(initial, false)
 
 func set_amount(a: int, pop: bool = true) -> void:
