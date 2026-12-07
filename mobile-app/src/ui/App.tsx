@@ -5,9 +5,11 @@ import { CITY_MAP, plateStr } from "../engine/cities";
 import { dur, gameDate, tl } from "../engine/format";
 import { load, save, wipe } from "../engine/storage";
 import type { Business, GameState, OfflineReport } from "../engine/types";
-import { serverUrl, setServerUrl } from "../net";
+import { online, serverUrl, setServerUrl } from "../net";
 import { ConfirmBtn, HireSheet, SheetHead, Staff } from "./hire";
 import { Icon } from "./icons";
+import { BankSheet } from "./bankui";
+import { applyBankCfg } from "../engine/bank";
 import { Gold, ProfileSheet, ShopSheet } from "./profile";
 import { BuyWizard, CityDetail, CityPickBanner, MapTab } from "./map";
 import { AccountBox, AdPanel, Chat, ClanTab, Rank, useSync } from "./social";
@@ -15,7 +17,7 @@ import { Portrait, workerName } from "./avatar";
 import { BuildingArt, LeagueBadge, SceneArt, Stars } from "./art";
 
 type Tab = "home" | "biz" | "map" | "staff" | "rank" | "clan" | "social";
-type Sheet = null | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
+type Sheet = null | { k: "bank"; amount?: number } | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
 type Fx = { id: number; x: number; y: number; text: string };
 const TITLES: Record<Tab, [string, string]> = {
   home: ["HOLDİNG", "Ofisim"], map: ["TÜRKİYE", "Şehirler ve yatırım"], biz: ["İŞLETMELER", "Şirketlerim"], staff: ["EKİBİM", "Personel"],
@@ -78,6 +80,7 @@ export default function App() {
   }, [say, burst]);
 
   useSync(s, setS as any, say);
+  useEffect(() => { if (online()) fetch(serverUrl() + "/v1/config/bank").then((r) => r.json()).then((c) => applyBankCfg(c)).catch(() => {}); }, []);
 
   // Android geri tuşu / tarayıcı geri: açık pencereyi kapatır (uygulamadan çıkmaz)
   const open = !!sheet || !!report;
@@ -109,6 +112,7 @@ export default function App() {
             <div className="chip-top" title={`Net servet ${tl(worth)}`}><LeagueBadge name={lg.name} color={lg.color} size={22} /> {lg.name}</div>
             <div className="chip-top">Sv {lvl}<div className="lvbar"><i style={{ width: `${Math.min(100, ((s.xp - curXp) / (nxtXp - curXp)) * 100)}%` }} /></div></div>
             <div className="chip-top" title="Altın"><Gold n={s.diamonds} /></div>
+            <button className="iconbtn" onClick={() => setSheet({ k: "bank" })} aria-label="Banka"><Icon n="bank" size={20} /></button>
             <button className="iconbtn" onClick={() => setSheet({ k: "shop" })} aria-label="Mağaza"><Icon n="shop" size={20} /></button>
             <button className="iconbtn" onClick={() => setSheet({ k: "profile" })} aria-label="Profil"><Icon n="user" size={20} /></button>
             <button className="iconbtn" onClick={() => setSheet({ k: "settings" })} aria-label="Ayarlar"><Icon n="gear" size={20} /></button>
@@ -127,6 +131,7 @@ export default function App() {
         </div>
       </div>
 
+      {sheet?.k === "bank" && <BankSheet s={s} close={() => setSheet(null)} act={act} setS={setS} init={sheet.amount ? { amount: sheet.amount } : undefined} />}
       {sheet?.k === "shop" && <ShopSheet s={s} close={() => setSheet(null)} act={act} />}
       {sheet?.k === "profile" && <ProfileSheet s={s} close={() => setSheet(null)} act={act} />}
       {sheet?.k === "hire" && <HireSheet s={s} uid={sheet.uid} close={() => setSheet(null)} act={act} />}
@@ -311,6 +316,7 @@ function Offline({ s, r, close, onDouble }: { s: GameState; r: OfflineReport; cl
         <div className="item"><span>Toplam ciro</span><b className="pos">+{tl(r.revenue)}</b></div>
         <div className="item"><span>İşletme giderleri</span><b className="neg">-{tl(r.opex)}</b></div>
         <div className="item"><span>Ödenen maaşlar</span><b className="neg">-{tl(r.salary)}</b></div>
+        {!!r.loanPaid && <div className="item"><span>Kredi taksitleri (otomatik)</span><b className="neg">-{tl(r.loanPaid)}</b></div>}
         {r.items.map((i) => <div className="item" key={i.name}><span>{i.name} net kazancı</span><b className={i.amount >= 0 ? "pos" : "neg"}>{i.amount >= 0 ? "+" : ""}{tl(i.amount)}</b></div>)}
       </div>
     </div></div>

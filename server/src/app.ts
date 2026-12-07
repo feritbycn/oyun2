@@ -190,6 +190,15 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     await db.query("insert into admin_audit(actor, action, target) values ('admin','unflag',$1)", [id.data]);
     return { ok: true };
   });
+  app.get("/v1/config/bank", async () => ((await db.query("select config from bank_config where id=1")).rows[0] as any)?.config ?? {});
+  app.get("/admin/bank", { preHandler: app.authAdmin }, async () => ((await db.query("select config from bank_config where id=1")).rows[0] as any)?.config ?? {});
+  app.put("/admin/bank", { preHandler: app.authAdmin }, async (req, rep) => {
+    const b = z.object({}).passthrough().safeParse(req.body);
+    if (!b.success || JSON.stringify(b.data).length > 20000) return rep.code(400).send({ error: "invalid" });
+    await db.query("insert into bank_config(id, config) values (1, $1) on conflict (id) do update set config=$1, updated_at=now()", [JSON.stringify(b.data)]);
+    await db.query("insert into admin_audit(actor, action, detail) values ('admin','bank_config',$1)", [JSON.stringify(b.data).slice(0, 2000)]);
+    return { ok: true };
+  });
   app.get("/admin/balance", { preHandler: app.authAdmin }, async () => loadBalance());
   app.put("/admin/balance", { preHandler: app.authAdmin }, async (req, rep) => {
     const b = z.object({

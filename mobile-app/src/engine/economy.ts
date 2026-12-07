@@ -1,5 +1,7 @@
 import { CONFIG, LEAGUES, MAX_LEVEL, SECTOR_MAP, STAR_MULT, STAR_REQ, type LeagueDef, type SectorDef } from "./data";
 import { CITY_MAP, cityFx, competitionMult } from "./cities";
+import { bankStep, debtOf, depositsTotal } from "./bank";
+import { syncBank } from "./bankops";
 import type { Business, Worker, GameState, OfflineReport, TaskState } from "./types";
 
 export type Result<T = GameState> = { ok: true; s: T; msg?: string } | { ok: false; error: string };
@@ -119,7 +121,7 @@ export function starBlockers(s: GameState, b: Business): string[] {
 }
 export const payroll = (s: GameState) => s.businesses.reduce((a, b) => a + monthlyPay(b), 0);
 export function netWorth(s: GameState): number {
-  return Math.floor(s.money + s.businesses.reduce((a, b) => a + businessValue(b), 0) - s.unpaid);
+  return Math.floor(s.money + s.businesses.reduce((a, b) => a + businessValue(b), 0) - s.unpaid + depositsTotal(s) - debtOf(s));
 }
 export function leagueOf(worth: number): LeagueDef {
   let l = LEAGUES[0];
@@ -187,6 +189,7 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
         logDay(s, Math.floor(s.day), { salary: pay });
       }
     }
+    bankStep(s);
   }
   return tot;
 }
@@ -197,6 +200,7 @@ export function tick(s: GameState, realSec: number): GameState {
   advance(n, realSec / CONFIG.dayRealSec);
   n.playSec = (n.playSec ?? 0) + realSec;
   n.lastReal += realSec * 1000;
+  syncBank(n);
   n.netWorthPeak = Math.max(n.netWorthPeak, netWorth(n));
   return updateTasks(n);
 }
@@ -206,12 +210,14 @@ export function applyOffline(s: GameState, now: number): { s: GameState; report:
   const n = clone(s);
   const elapsed = Math.max(0, (now - n.lastReal) / 1000);
   n.lastReal = Math.max(now, n.lastReal);
-  if (elapsed < 60 || n.businesses.length === 0) return { s: n, report: null };
+  if (elapsed < 60 || (n.businesses.length === 0 && !(n.bank && n.bank.loans.length))) return { s: n, report: null };
   const sec = Math.min(elapsed, n.offlineCapHours * 3600);
   const was = new Map(n.businesses.map((b) => [b.uid, b.totalEarned]));
+  const bp0 = n.bank?.paidTotal ?? 0;
   const t = advance(n, sec / CONFIG.dayRealSec);
   const items = n.businesses.map((b) => ({ name: b.name, amount: b.totalEarned - (was.get(b.uid) ?? 0) }));
-  const report: OfflineReport = { seconds: sec, days: sec / CONFIG.dayRealSec, revenue: t.revenue, opex: t.opex, salary: t.salary, net: t.revenue - t.opex - t.salary, doubled: false, items };
+  const report: OfflineReport = { loanPaid: (n.bank?.paidTotal ?? 0) - bp0, seconds: sec, days: sec / CONFIG.dayRealSec, revenue: t.revenue, opex: t.opex, salary: t.salary, net: t.revenue - t.opex - t.salary, doubled: false, items };
+  syncBank(n);
   return { s: updateTasks(n), report };
 }
 /** Demo reklam: çevrimdışı net kazancı bir kez ikiye katlar. */
@@ -387,6 +393,8 @@ export function adCashReward(s: GameState): number {
   const net = s.businesses.reduce((a, b) => a + Math.max(0, netPerDay(b, s.day, s.unpaid)), 0);
   return Math.max(1000, Math.round((net * 10) / 100) * 100);
 }
+export function adGateOpen(s: GameState, now: number) { return adGate(s, now); }
+export function adMarkOpen(n: GameState, now: number) { adMark(n, now); }
 function adGate(s: GameState, now: number): string | null {
   const st = adStatus(s, now);
   if (st.left <= 0) return "Bugünkü reklam hakkın bitti";

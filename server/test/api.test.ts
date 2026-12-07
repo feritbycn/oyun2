@@ -20,7 +20,7 @@ let db: Db;
 beforeAll(async () => {
   db = pgliteDb();
   const applied = await migrate(db);
-  expect(applied).toEqual(["001_core.sql", "002_social_clans.sql", "003_social_game.sql", "004_clan_invites.sql"]);
+  expect(applied).toEqual(["001_core.sql", "002_social_clans.sql", "003_social_game.sql", "004_clan_invites.sql", "005_bank_config.sql"]);
   app = await buildApp({ db, jwtSecret: "test-secret-test-secret", adminPassword: "pw", adminDir: "/nonexistent" });
 });
 afterAll(async () => { await app.close(); await db.close(); });

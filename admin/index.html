@@ -66,7 +66,7 @@ $("#go").onclick = async () => {
   catch (e) { $("#lmsg").textContent = "Giriş başarısız."; }
 };
 $("#pw").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#go").click(); });
-const tabs = { "İstatistikler": stats, "Oyuncular": players, "Şüpheli hesaplar": suspicious, "Klanlar": clans, "Klan günlüğü": clanLog, "Hesap olayları": accEvents, "Ekonomi / Denge": balance, "İşlem kayıtları": audit };
+const tabs = { "İstatistikler": stats, "Oyuncular": players, "Şüpheli hesaplar": suspicious, "Klanlar": clans, "Klan günlüğü": clanLog, "Hesap olayları": accEvents, "Bankacılık": bankCfg, "Ekonomi / Denge": balance, "İşlem kayıtları": audit };
 function start() {
   $("#login").hidden = true; $("#app").hidden = false; $("#logout").hidden = false;
   const nav = $("#tabs"); nav.innerHTML = "";
@@ -153,6 +153,18 @@ async function balance() {
     document.querySelectorAll("[data-k]").forEach((i) => { const p = i.dataset.k.split("."); const v = Number(i.value); if (p.length === 2) out[p[0]][p[1]] = v; else out[p[0]] = v; });
     try { await api("/admin/balance", "PUT", out); $("#msg").textContent = "Kaydedildi."; } catch (e) { $("#msg").textContent = "Hata: " + e.message; }
   };
+}
+const BANK_DEFAULT = { unlock: { level: 5, worth: 15000, businesses: 1 }, startLimit: 10000,
+  interest: { 3: 0.10, 6: 0.25, 12: 0.50, 24: 1.00, 36: 1.50, 48: 2.00 }, deposit: { 0: 0.005, 7: 0.003, 15: 0.009, 30: 0.02, 90: 0.07, 180: 0.16 },
+  types: [{ id: "esnaf", mult: 0.8, maxPrincipal: 150000, maxTerm: 12 }, { id: "isletme", mult: 1, maxPrincipal: 1e15, maxTerm: 48 }, { id: "personel", mult: 0.9, maxPrincipal: 500000, maxTerm: 24 }, { id: "holding", mult: 1.2, maxPrincipal: 1e15, maxTerm: 48 }],
+  lateRate: 0.02, lateCap: 0.15, lateBlockMonths: 3, restructureMax: 2, restructureFeeYear: 0.10, earlyInterestDiscount: 0.5, adInterestDiscount: 0.05, adLateDiscount: 0.5 };
+async function bankCfg() {
+  const cur = await api("/admin/bank"); const val = Object.keys(cur).length ? cur : BANK_DEFAULT;
+  $("#view").innerHTML = `<div class="card"><h3 style="margin-top:0">Bankacılık ayarları (JSON)</h3>
+    <p style="color:var(--mut)">Açılma şartları, faiz katsayıları (vade → toplam faiz oranı, 0.5 = %50), kredi türleri, gecikme/yapılandırma/erken ödeme kuralları, mevduat ve reklam oranları. Yeni APK gerekmez; oyuncular uygulamayı açınca alır. Oyuncunun daha önce imzaladığı krediler DEĞİŞMEZ. Aralık dışı değerler istemcide yok sayılır.</p>
+    <textarea id="bc" style="width:100%;height:340px;font-family:monospace">${esc(JSON.stringify(val, null, 2))}</textarea>
+    <p><button id="save">Kaydet</button></p></div>`;
+  $("#save").onclick = async () => { try { await api("/admin/bank", "PUT", JSON.parse($("#bc").value)); $("#msg").textContent = "Kaydedildi."; } catch (e) { $("#msg").textContent = "Hata: " + e.message; } };
 }
 async function audit() {
   const rows = await api("/admin/audit");

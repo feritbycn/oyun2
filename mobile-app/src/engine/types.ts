@@ -42,8 +42,10 @@ export interface GameState {
   playSec?: number;           // toplam oynama süresi (uygulama açıkken)
   created?: number;          // ilk oyun başlangıcı (ms)
   costCutUntil?: number;     // malzeme paketi: işletme gideri −%25 bitiş günü
-  renames?: number;            // personel piyasası yenileme sayacı                // genel merkez ili (plaka)
+  renames?: number;
+  bank?: import("./bank").BankState;            // personel piyasası yenileme sayacı                // genel merkez ili (plaka)
 }
 export interface OfflineReport {
+  loanPaid?: number;
   seconds: number; days: number; revenue: number; opex: number; salary: number; net: number; doubled: boolean; items: { name: string; amount: number }[];
 }

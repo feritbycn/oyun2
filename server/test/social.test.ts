@@ -217,4 +217,11 @@ describe("klan kodu ve davet", () => {
     const other = (await call("GET", "/v1/clans/ranking?scope=all", O.token)).json().top.find((c: any) => c.tag === "GZL");
     expect(mine.value).toBe(9000); expect(other.value).toBeNull(); expect(other.members).toBe(1); expect(other.rank).toBeGreaterThan(0);
   });
+  it("banka ayarı: yönetici kaydeder, herkes okur, yönetici dışı yazamaz", async () => {
+    expect((await app.inject({ method: "GET", url: "/v1/config/bank" })).json()).toEqual({});
+    const g = (await app.inject({ method: "POST", url: "/v1/auth/guest", payload: {} })).json();
+    expect((await app.inject({ method: "PUT", url: "/admin/bank", headers: H(g.token), payload: { startLimit: 1 } })).statusCode).toBeGreaterThanOrEqual(401);
+    expect((await app.inject({ method: "PUT", url: "/admin/bank", headers: H(admin), payload: { startLimit: 25000, unlock: { level: 3 } } })).statusCode).toBe(200);
+    expect((await app.inject({ method: "GET", url: "/v1/config/bank" })).json().startLimit).toBe(25000);
+  });
 });

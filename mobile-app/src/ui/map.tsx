@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { SECTORS, SECTOR_MAP } from "../engine/data";
 import { CITIES, CITY_MAP, cityFx, plateStr } from "../engine/cities";
 import * as E from "../engine/economy";
+import * as K from "../engine/bankops";
+import { ConfirmBtn } from "./hire";
 import { GEO, MAP_H, MAP_W } from "../engine/geo";
 import { tl } from "../engine/format";
 import type { GameState } from "../engine/types";
@@ -168,6 +170,11 @@ export function BuyWizard({ s, close, act, startCity }: { s: GameState; close: (
           <span>İlde rekabet</span><span>{cmap.get(`${city}:${type}`) ?? 0} aynı tür şuben var{(cmap.get(`${city}:${type}`) ?? 0) > 0 ? " (müşteri paylaşımı kârı biraz düşürür)" : ""}</span>
         </div>
         {s.money < p.setup + (s.businesses.length === 0 ? 0 : p.hire) && <div className="warn">⚠ Nakdin yetersiz; personel alamayıp zarar etmemek için işe alma parasını da bırak.</div>}
+        {s.money < p.setup && K.unlockStatus(s).open && (() => { const short = Math.max(1000, Math.ceil((p.setup - s.money) / 100) * 100), q = K.quoteLoan(s, "isletme", short, 12); return (
+          <div className="note"><b>Nakdin {tl(p.setup - s.money)} eksik.</b> Seçenekler: para biriktir, daha ucuz işletme seç{q.ok ? " ya da işletme kredisi kullan (zorunlu değil):" : "."}
+            {q.ok && <><div className="items"><div className="item"><span>Kredi (12 ay)</span><b>{tl(q.principal)}</b></div><div className="item"><span>Toplam geri ödeme</span><b>{tl(q.total)}</b></div><div className="item"><span>Aylık taksit (otomatik)</span><b>{tl(q.inst)}</b></div></div>
+              <ConfirmBtn cls="btn full" label="Krediyle kur" ask={`${tl(q.principal)} kredi çekilip işletme kurulsun mu? 12 ayda ${tl(q.total)} otomatik ödenir.`} onYes={(e) => { if (act(K.buyOnCredit(s, sec.id, city, name), e)) close(); }} /></>}
+            {!q.ok && <small style={{ display: "block", color: "var(--mut)" }}>{q.err[0]}</small>}</div>); })()}
         <div style={{ height: 8 }} /><input className="txt" placeholder={`Şube adı (varsayılan: ${E.branchName(s, sec.id, city)})`} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
         <div style={{ height: 10 }} />
         <div className="row"><button className="btn ghost" onClick={() => setCity(null)}>Geri</button>
