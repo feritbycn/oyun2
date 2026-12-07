@@ -22,5 +22,9 @@ export const DEFAULT_BALANCE = {
   customer: { interval: 2.4, max_buy: 3, stock_limit: 60 },
   // Aşama 1 istemcisinde makul bir oyuncunun üretebileceği en yüksek net kazanç (₺/sn). Üzeri şüpheli sayılır.
   max_income_per_second: 400,
-  income_grace: 1500,
+  income_grace: 20000,
+  // Yeni konsept: bir oyun günü (1 gerçek dk) içinde servetin en fazla bu oranı kadar büyüyebilir.
+  max_daily_growth: 0.3,
+  // Hesabın ilk senkronunda kabul edilen en yüksek net servet (üstü şüpheli sayılır, yönetici inceler).
+  max_first_sync: 2_000_000,
 };

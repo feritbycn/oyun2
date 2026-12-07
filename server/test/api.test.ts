@@ -20,7 +20,7 @@ let db: Db;
 beforeAll(async () => {
   db = pgliteDb();
   const applied = await migrate(db);
-  expect(applied).toEqual(["001_core.sql", "002_social_clans.sql"]);
+  expect(applied).toEqual(["001_core.sql", "002_social_clans.sql", "003_social_game.sql"]);
   app = await buildApp({ db, jwtSecret: "test-secret-test-secret", adminPassword: "pw", adminDir: "/nonexistent" });
 });
 afterAll(async () => { await app.close(); await db.close(); });
@@ -55,7 +55,7 @@ describe("oyuncu API", () => {
     const t = await login("device-cheat-0001");
     const r = await app.inject({ method: "PUT", url: "/v1/progress", headers: auth(t), payload: { net_worth: 900000000, money: 900000000 } });
     expect(r.json().flagged).toBe(true);
-    expect(r.json().validated_net_worth).toBeLessThan(10000);
+    expect(r.json().validated_net_worth).toBeLessThan(3_000_000);
     const lb = await app.inject({ method: "GET", url: "/v1/leaderboard/global", headers: auth(t) });
     expect(lb.json().top.find((x: any) => x.net_worth > 100000)).toBeUndefined();
   });

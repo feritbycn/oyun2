@@ -66,7 +66,7 @@ $("#go").onclick = async () => {
   catch (e) { $("#lmsg").textContent = "Giriş başarısız."; }
 };
 $("#pw").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#go").click(); });
-const tabs = { "İstatistikler": stats, "Oyuncular": players, "Şüpheli hesaplar": suspicious, "Ekonomi / Denge": balance, "İşlem kayıtları": audit };
+const tabs = { "İstatistikler": stats, "Oyuncular": players, "Şüpheli hesaplar": suspicious, "Klanlar": clans, "Klan günlüğü": clanLog, "Hesap olayları": accEvents, "Ekonomi / Denge": balance, "İşlem kayıtları": audit };
 function start() {
   $("#login").hidden = true; $("#app").hidden = false; $("#logout").hidden = false;
   const nav = $("#tabs"); nav.innerHTML = "";
@@ -88,13 +88,54 @@ async function players() {
   $("#view").innerHTML = `<div class="card"><table><tr><th>Oyuncu</th><th>Net servet</th><th>Nakit</th><th>Son aktif</th><th>Durum</th><th></th></tr>` +
     rows.map((p) => `<tr><td>${esc(p.username || p.id.slice(0, 8))}</td><td>${fmt(p.validated_net_worth)}</td><td>${fmt(p.money)}</td><td>${esc(new Date(p.last_seen).toLocaleString("tr-TR"))}</td>
     <td>${p.flagged ? '<span class="flag">işaretli</span>' : ""} ${p.banned_until && new Date(p.banned_until) > new Date() ? "yasaklı" : ""}</td>
-    <td><button class="sec" data-ledger="${esc(p.id)}">Defter</button> <button class="bad" data-ban="${esc(p.id)}">24s yasakla</button> <button class="sec" data-unban="${esc(p.id)}">Yasağı kaldır</button></td></tr>`).join("") + `</table></div><div id="sub"></div>`;
+    <td><button data-detail="${esc(p.id)}">Ayrıntı</button> <button class="sec" data-ledger="${esc(p.id)}">Defter</button> <button class="bad" data-ban="${esc(p.id)}">24s yasakla</button> <button class="sec" data-unban="${esc(p.id)}">Yasağı kaldır</button></td></tr>`).join("") + `</table></div><div id="sub"></div>`;
   $("#view").onclick = async (e) => {
     const t = e.target;
     if (t.dataset.ban) { await api(`/admin/players/${t.dataset.ban}/ban`, "POST", { hours: 24 }); run(players); }
     if (t.dataset.unban) { await api(`/admin/players/${t.dataset.unban}/ban`, "POST", { hours: 0 }); run(players); }
+    if (t.dataset.detail) return run(() => playerDetail(t.dataset.detail));
     if (t.dataset.ledger) { const l = await api("/admin/ledger/" + t.dataset.ledger); $("#sub").innerHTML = `<div class="card"><h3 style="margin-top:0">İşlem defteri (son 200)</h3><table><tr><th>İşlem kimliği</th><th>Tutar</th><th>Neden</th><th>Bakiye</th><th>Zaman</th></tr>` + l.map((x) => `<tr><td>${esc(x.client_tx_id)}</td><td>${fmt(x.delta)}</td><td>${esc(x.reason)}</td><td>${fmt(x.balance_after)}</td><td>${esc(new Date(x.created_at).toLocaleString("tr-TR"))}</td></tr>`).join("") + "</table></div>"; }
   };
+}
+const dt = (v) => v ? new Date(v).toLocaleString("tr-TR") : "—";
+const KIND = { create: "Klan kurdu", join: "Klana katıldı", leave: "Klandan ayrıldı", kick: "Klandan atıldı", apply: "Başvurdu", reject: "Başvurusu reddedildi", role: "Rütbe değişti", leader_transfer: "Liderlik devri", edit: "Klan ayarı değişti", disband: "Klan dağıldı",
+  rename: "Ad değiştirdi", transfer_code_created: "Aktarma kodu üretti", account_transferred: "Hesap yeni cihaza taşındı", grant_claimed: "Yönetici yüklemesi alındı" };
+const table = (head, rows) => `<table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.join("") || `<tr><td colspan="${head.length}">Kayıt yok.</td></tr>`}</table>`;
+async function playerDetail(id) {
+  const d = await api(`/admin/players/${id}/detail`);
+  const u = d.user, e = d.economy;
+  $("#view").innerHTML = `<p><button class="sec" id="back">← Oyuncular</button></p>
+  <div class="card"><h3 style="margin-top:0">${esc(u.display_name || u.username || u.id.slice(0, 8))} ${u.flagged ? '<span class="flag">işaretli: ' + esc(u.flag_reason) + "</span>" : ""}</h3>
+   <div class="grid"><div class="stat"><b>${fmt(e?.validated_net_worth)}</b><span>Doğrulanmış net servet</span></div><div class="stat"><b>${fmt(e?.money)}</b><span>Nakit</span></div>
+   <div class="stat"><b>${esc(d.clan ? d.clan.name : "—")}</b><span>Klan ${d.clan ? "(" + esc(d.clan.role) + ")" : ""}</span></div><div class="stat"><b>${dt(u.created_at)}</b><span>Kayıt</span></div><div class="stat"><b>${dt(u.last_seen)}</b><span>Son aktif</span></div></div>
+   <p style="color:var(--mut);font-size:13px;margin-bottom:0">Cihaz: ${esc(u.device_id.slice(0, 10))}… · Kimlik: ${esc(u.id)}</p></div>
+  <div class="card"><h3 style="margin-top:0">Oyuncuya para yükle</h3><div class="grid"><div><label>Tutar (₺)</label><input id="ga" type="number" min="1" step="1"></div><div><label>Not (oyuncu görür)</label><input id="gn" maxlength="120"></div></div>
+   <p><button id="gb">Yüklemeyi oluştur</button></p><p style="color:var(--mut);font-size:13px;margin:0">Yükleme oyuncunun bir sonraki oturumunda hesabına işlenir ve denetim kaydına yazılır.</p>
+   ${table(["Tutar", "Not", "Oluşturuldu", "Alındı"], d.grants.map((g) => `<tr><td>${fmt(g.amount)}</td><td>${esc(g.note)}</td><td>${dt(g.created_at)}</td><td>${g.claimed_at ? dt(g.claimed_at) : "bekliyor"}</td></tr>`))}</div>
+  <div class="card"><h3 style="margin-top:0">Kazanç / para defteri (son 100)</h3>${table(["Zaman", "Tutar", "Neden", "Bakiye", "İşlem kimliği"], d.ledger.map((x) => `<tr><td>${dt(x.created_at)}</td><td>${fmt(x.delta)}</td><td>${esc(x.reason)}</td><td>${fmt(x.balance_after)}</td><td>${esc(x.client_tx_id)}</td></tr>`))}</div>
+  <div class="card"><h3 style="margin-top:0">Klan geçmişi</h3>${table(["Zaman", "Klan", "Olay", "Ayrıntı"], d.clan_log.map((x) => `<tr><td>${dt(x.created_at)}</td><td>${esc(x.clan_name)}</td><td>${esc(KIND[x.kind] || x.kind)}</td><td>${esc(JSON.stringify(x.detail))}</td></tr>`))}</div>
+  <div class="card"><h3 style="margin-top:0">Hesap olayları (ad, aktarma, yükleme)</h3>${table(["Zaman", "Olay", "Ayrıntı"], d.events.map((x) => `<tr><td>${dt(x.created_at)}</td><td>${esc(KIND[x.kind] || x.kind)}</td><td>${esc(JSON.stringify(x.detail))}</td></tr>`))}</div>`;
+  $("#back").onclick = () => run(players);
+  $("#gb").onclick = async () => {
+    const amount = Math.floor(Number($("#ga").value));
+    if (!(amount > 0)) return ($("#msg").textContent = "Geçerli bir tutar gir.");
+    if (!confirm(`${fmt(amount)} ₺ yüklensin mi?`)) return;
+    try { await api(`/admin/players/${id}/grant`, "POST", { amount, note: $("#gn").value }); run(() => playerDetail(id)); $("#msg").textContent = "Yükleme oluşturuldu."; } catch (e) { $("#msg").textContent = "Hata: " + e.message; }
+  };
+}
+async function clans() {
+  const rows = await api("/admin/clans");
+  $("#view").innerHTML = `<div class="card">${table(["Klan", "Etiket", "Katılım", "Üye", "Toplam servet", "Kuruldu"], rows.map((c) => `<tr><td>${esc(c.name)}</td><td>${esc(c.tag)}</td><td>${esc(c.join_mode)}</td><td>${fmt(c.members)}</td><td>${fmt(c.total_worth)}</td><td>${dt(c.created_at)}</td></tr>`))}</div>`;
+}
+async function clanLog() {
+  const rows = await api("/admin/clan-log");
+  $("#view").innerHTML = `<div class="card"><h3 style="margin-top:0">Klan giriş / çıkış / atma günlüğü</h3>${table(["Zaman", "Klan", "Oyuncu", "Olay", "İşlemi yapan", "Ayrıntı"], rows.map((x) => `<tr><td>${dt(x.created_at)}</td><td>${esc(x.clan_name)}</td><td>${x.user_id ? `<a href="#" data-detail="${esc(x.user_id)}" style="color:var(--acc)">${esc(x.player)}</a>` : "—"}</td><td>${esc(KIND[x.kind] || x.kind)}</td><td>${esc(x.actor)}</td><td>${esc(JSON.stringify(x.detail))}</td></tr>`))}</div>`;
+  $("#view").onclick = (e) => { const d = e.target.dataset.detail; if (d) { e.preventDefault(); run(() => playerDetail(d)); } };
+}
+async function accEvents() {
+  const rows = await api("/admin/account-events");
+  $("#view").innerHTML = `<div class="card"><h3 style="margin-top:0">Hesap olayları (ad değişimi, cihaz aktarımı, yükleme alma)</h3>${table(["Zaman", "Oyuncu", "Olay", "Ayrıntı"], rows.map((x) => `<tr><td>${dt(x.created_at)}</td><td><a href="#" data-detail="${esc(x.user_id)}" style="color:var(--acc)">${esc(x.player)}</a></td><td>${esc(KIND[x.kind] || x.kind)}</td><td>${esc(JSON.stringify(x.detail))}</td></tr>`))}</div>`;
+  $("#view").onclick = (e) => { const d = e.target.dataset.detail; if (d) { e.preventDefault(); run(() => playerDetail(d)); } };
 }
 async function suspicious() {
   const rows = await api("/admin/suspicious");
@@ -104,11 +145,8 @@ async function suspicious() {
 async function balance() {
   const b = await api("/admin/balance");
   const f = (k, label, step = "any") => `<label>${label}</label><input data-k="${k}" type="number" step="${step}" value="${esc(k.includes(".") ? b[k.split(".")[0]][k.split(".")[1]] : b[k])}">`;
-  $("#view").innerHTML = `<div class="card"><h3 style="margin-top:0">Ekonomi ayarları</h3><div class="grid">
-    ${f("log_price", "Odun satış fiyatı (₺)")}${f("tree_respawn_seconds", "Ağaç yenilenme (sn)")}${f("cash_bundle_value", "Para destesi birimi (₺)")}
-    ${f("start_capacity", "Başlangıç taşıma kapasitesi")}${f("player_speed", "Oyuncu hızı")}${f("collect_radius", "Para toplama yarıçapı")}
-    ${f("customer.interval", "Müşteri aralığı (sn)")}${f("customer.max_buy", "Müşteri en çok alım")}${f("customer.stock_limit", "Tezgâh stok sınırı")}
-    ${f("max_income_per_second", "Hile eşiği: en çok ₺/sn")}${f("income_grace", "Hile eşiği: tolerans (₺)")}</div>
+  $("#view").innerHTML = `<div class="card"><h3 style="margin-top:0">Hile algılama eşikleri</h3><div class="grid">
+    ${f("max_daily_growth", "Bir oyun günü (1 gerçek dk) içinde en çok büyüme oranı (0.3 = %30)")}${f("income_grace", "Sabit tolerans (₺)")}${f("max_first_sync", "İlk senkronda kabul edilen en yüksek servet (₺)")}</div>
     <p><button id="save">Kaydet</button></p><p style="color:var(--mut)">Değişiklikler yeni oturum açan oyunculara uygulanır. Her değişiklik denetim kaydına yazılır.</p></div>`;
   $("#save").onclick = async () => {
     const out = JSON.parse(JSON.stringify(b));

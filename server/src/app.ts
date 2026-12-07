@@ -8,6 +8,7 @@ import { z } from "zod";
 import { type Db } from "./db.js";
 import { DEFAULT_BALANCE } from "./config.js";
 import { chatPlugin } from "./chat.js";
+import { socialPlugin, periods } from "./social.js";
 
 declare module "fastify" {
   interface FastifyInstance { db: Db; authUser: (req: FastifyRequest, rep: FastifyReply) => Promise<void>; authAdmin: (req: FastifyRequest, rep: FastifyReply) => Promise<void>; }
@@ -65,7 +66,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   app.get("/v1/balance", { preHandler: app.authUser }, async () => {
     const b = await loadBalance();
     // istemciye yalnızca oyun değerleri gider, doğrulama eşikleri gitmez
-    const { max_income_per_second: _a, income_grace: _b, ...pub } = b as any;
+    const { max_income_per_second: _a, income_grace: _b, max_daily_growth: _c, max_first_sync: _d, ...pub } = b as any;
     return pub;
   });
 
@@ -90,8 +91,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     const uid = (req.user as { sub: string }).sub;
     const bal = (await loadBalance()) as typeof DEFAULT_BALANCE;
     const result = await db.tx(async (q) => {
-      const cur = (await q.query<{ validated_net_worth: string; last_sync: string }>(
-        "select validated_net_worth, last_sync from player_economy where user_id=$1 for update", [uid])).rows[0];
+      const cur = (await q.query<{ validated_net_worth: string; last_sync: string; rev: string }>(
+        "select validated_net_worth, last_sync, rev from player_economy where user_id=$1 for update", [uid])).rows[0];
       let inserted = 0, gained = 0;
       for (const e of p.data.ledger) {
         const r = await q.query(
@@ -102,8 +103,11 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         if (r.rows.length) { inserted++; if (e.d > 0) gained += e.d; }
       }
       const elapsed = Math.max(1, (Date.now() - new Date(cur.last_sync).getTime()) / 1000);
-      const allowedGain = bal.max_income_per_second * elapsed + bal.income_grace;
       const prev = Number(cur.validated_net_worth);
+      // Yeni oyunda gelir servetle orantılıdır: gün başına en fazla %max_daily_growth büyüme (1 gerçek dk = 1 oyun günü) + sabit pay.
+      // İlk senkron: cihazda önceden oynanmış ilerleme olabilir; tabana kadar kabul, üstü şüpheli.
+      const firstSync = Number(cur.rev) === 0;
+      const allowedGain = firstSync ? ((bal as any).max_first_sync ?? 2_000_000) : Math.max(prev, 5000) * ((bal as any).max_daily_growth ?? 0.3) * (elapsed / 60) + ((bal as any).income_grace ?? 20000);
       const claimedGain = Math.max(0, p.data.net_worth - prev);
       let flagged = false;
       let validated = p.data.net_worth;
@@ -113,6 +117,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         validated = prev + Math.floor(allowedGain);
         await q.query("update users set flagged=true, flag_reason=$2 where id=$1", [uid, `gelir hızı aşıldı: ${Math.max(gained, claimedGain)} > ${Math.floor(allowedGain)}`]);
       }
+      // Dönem başı servet (günlük/aylık sıralama için). İlk senkronda başlangıç = o günkü servet (kazanç 0).
+      const pr = periods();
+      for (const per of [pr.d, pr.m]) await q.query("insert into score_snapshots(user_id, period, start_worth) values ($1,$2,$3) on conflict do nothing", [uid, per, firstSync ? validated : prev]);
       await q.query(
         `update player_economy set money=$2, reported_net_worth=$3, validated_net_worth=$4, stats=$5,
            last_sync=now(), rev=rev+1 where user_id=$1`,
@@ -188,6 +195,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       player_speed: z.number().min(1).max(20), collect_radius: z.number().min(0.5).max(20),
       customer: z.object({ interval: z.number().min(0.2), max_buy: z.number().int().min(1), stock_limit: z.number().int().min(1) }),
       max_income_per_second: z.number().min(1), income_grace: z.number().min(0),
+      max_daily_growth: z.number().min(0.01).max(10).optional(), max_first_sync: z.number().min(0).max(1e13).optional(),
     }).safeParse(req.body);
     if (!b.success) return rep.code(400).send({ error: "invalid", issues: b.error.issues });
     const prev = await loadBalance();
@@ -208,6 +216,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     return r.rows[0];
   });
 
+  await app.register(socialPlugin);
   await app.register(chatPlugin);
 
   // yönetim paneli statik dosyaları
