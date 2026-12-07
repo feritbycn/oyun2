@@ -9,6 +9,7 @@ import { online, serverUrl, setServerUrl } from "../net";
 import * as N from "../notify";
 import { ConfirmBtn, HireSheet, SheetHead, Staff } from "./hire";
 import { Icon } from "./icons";
+import { debtOf } from "../engine/bank";
 import { TradeSheet } from "./tradeui";
 import * as TR from "../engine/trade";
 import { BankSheet } from "./bankui";
@@ -85,6 +86,14 @@ export default function App() {
 
   useSync(s, setS as any, say);
   const daily = useDaily();
+  const [splash, setSplash] = useState(0);
+  useEffect(() => {
+    const t0 = Date.now(), id = setInterval(() => {
+      const x = Math.min(1, (Date.now() - t0) / 3800), e = x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;   // yavaş-hızlı-yavaş; hemen dolmaz
+      setSplash(x >= 1 ? 1 : Math.max(0.02, e)); if (x >= 1) clearInterval(id);
+    }, 50);
+    return () => clearInterval(id);
+  }, []);
   const live = useRef({ s, daily: daily.d });
   live.current = { s, daily: daily.d };
   useEffect(() => {
@@ -108,6 +117,7 @@ export default function App() {
     return () => { window.removeEventListener("popstate", pop); if (history.state?.sheet) history.back(); };
   }, [open]); // eslint-disable-line
 
+  if (splash < 1) return <Splash p={splash} />;
   if (!s) return <Welcome onStart={(name) => { const g = E.newGame(name); setS(g); save(g); }} />;
 
   const worth = E.netWorth(s), lg = E.leagueOf(worth), lvl = E.playerLevel(s.xp);
@@ -126,7 +136,7 @@ export default function App() {
             <Portrait seed={s.name} size={44} />
             <span className="ttl"><b>{s.name}</b><small>{lg.name} · Sv {lvl}</small><span className="lvbar"><i style={{ width: `${Math.min(100, ((s.xp - curXp) / (nxtXp - curXp)) * 100)}%` }} /></span></span>
           </button>
-          <div className="cashbox"><small>KASA</small><b>{tl(s.money)}</b></div>
+          <div className="cashbox"><div><small>KASA</small><b>{tl(s.money)}</b></div><div className="nw"><small>NET SERVET</small><b>{tl(worth)}</b></div></div>
           <div className="chips-top">
             <div className="chip-top" title="Altın"><Gold n={s.diamonds} /></div>
             <div className="chip-top date" title={`Oyunda geçen: ${Math.floor(s.day)} gün`}>📅 {gameDate(s.day)}<div className="lvbar"><i style={{ width: `${(s.day % 1) * 100}%` }} /></div></div>
@@ -167,11 +177,22 @@ export default function App() {
   );
 }
 
+const ASSET = (f: string) => import.meta.env.BASE_URL + "brand/" + f;
+const LOAD_TXT = ["Şehirler yükleniyor…", "Piyasalar hazırlanıyor…", "İşletmeler açılıyor…", "Kayıtların kontrol ediliyor…", "Hazır!"];
+function Splash({ p }: { p: number }) {
+  return (
+    <div className="splash" style={{ backgroundImage: `linear-gradient(180deg,rgba(5,10,30,0) 66%,rgba(5,10,30,.97) 86%),url(${ASSET("splash.jpg")})` }}>
+      <div className="ld"><div className="slg">ŞİRKETİNİ KUR. SERVETİNİ BÜYÜT. ZİRVEYE HÜKMET.</div><div className="bar big"><i style={{ width: `${Math.round(p * 100)}%` }} /></div>
+        <div className="row"><small>{LOAD_TXT[Math.min(4, Math.floor(p * 4.99))]}</small><span className="sp" /><b>%{Math.round(p * 100)}</b></div></div>
+    </div>
+  );
+}
+
 function Welcome({ onStart }: { onStart: (n: string) => void }) {
   const [n, setN] = useState("");
   return (
     <div className="welcome app"><div>
-      <svg width="96" height="96" viewBox="0 0 48 48"><path d="M24 3 42 10v14c0 10-8 17-18 21C14 41 6 34 6 24V10z" fill="#ffc83d" /><text x="24" y="31" textAnchor="middle" fontSize="20" fontWeight="900" fill="#2a1a00">PS</text></svg>
+      <img src={ASSET("logo.webp")} alt="Patronlar Savaşı" width={150} height={150} style={{ borderRadius: 28, boxShadow: "0 8px 30px rgba(0,0,0,.5)" }} />
       <h1>PATRONLAR SAVAŞI</h1>
       <p><b>ŞİRKETİNİ KUR. EKİBİNİ OLUŞTUR. SERVETİNİ BÜYÜT. ZİRVEYE HÜKMET.</b></p>
       <p>{tl(CONFIG.startCash)} sermaye ile başla.</p>
@@ -209,22 +230,62 @@ function Home({ s, act, setTab, setSheet }: { s: GameState; act: Act; setTab: (t
   const left = CONFIG.payCycleDays - (s.day % CONFIG.payCycleDays);
   const last = s.ledger.slice(-14), max = Math.max(1, ...last.map((d) => d.income));
   const T = tips(s);
+  const owned = Object.entries(s.businesses.reduce((m, x) => { if (x.city) m[x.city] = (m[x.city] ?? 0) + 1; return m; }, {} as Record<number, number>)).map(([k, n]) => [Number(k), n] as const).sort((x, y) => y[1] - x[1]);
+  const [selCity, setSelCity] = useState<number | null>(null);
+  const city = selCity && owned.some(([c]) => c === selCity) ? selCity : owned[0]?.[0] ?? 0, cst = city ? E.cityStats(s, city) : null, cd = city ? CITY_MAP[city] : null;
+  const tag = cd ? ([[cd.trade, "Ticaret merkezi"], [cd.tourism, "Turizm şehri"], [cd.industry, "Sanayi şehri"], [cd.agri, "Tarım şehri"]] as [number, string][]).sort((x, y) => y[0] - x[0])[0][1] : "";
+  const groups = Object.values(s.businesses.filter((x) => x.city === city && city).reduce((m, x) => {
+    const g = m[x.type] ?? (m[x.type] = { type: x.type, n: 0, lvl: 0, net: 0, inv: 0, b: x }); g.n++; g.lvl = Math.max(g.lvl, x.level); g.inv += x.invested;
+    g.net += E.netPerDay(x, s.day, s.unpaid, E.compOf(cm, x)); return m; }, {} as Record<string, { type: string; n: number; lvl: number; net: number; inv: number; b: Business }>));
+  const openPos = s.businesses.reduce((a, x) => a + Math.max(0, E.staffCap(x) - x.staff), 0);
+  const goal = s.tasks.map((x) => ({ x, d: E.TASKS.find((y) => y.id === x.id)! })).find((g) => !g.x.claimed);
   return (<div className="cols">
     <div>
-      <div className="hero">
-        <div className="row"><LeagueBadge name={lg.name} color={lg.color} size={48} /><div><small>Servet ligi</small><br /><b style={{ fontSize: 18 }}>{lg.name}</b></div><div className="sp" /><div style={{ textAlign: "right" }}><small>Net servet</small><br /><b style={{ fontSize: 18 }}>{tl(worth)}</b></div></div>
-        {nx && <><div className="bar" style={{ marginTop: 10 }}><i style={{ width: `${Math.min(100, ((worth - lg.min) / (nx.min - lg.min)) * 100)}%` }} /></div><small>{nx.name} için {tl(nx.min - worth)} kaldı</small></>}
+      <div className="selrow">
+        <div className="selbox">🌍 Türkiye ▾</div>
+        <label className="selbox city">📍 {owned.length ? <select value={city} onChange={(e) => setSelCity(Number(e.target.value))}>{owned.map(([c]) => <option key={c} value={c}>{CITY_MAP[c].name}</option>)}</select> : "Şehir yok"}</label>
+        <button className="selbox right" onClick={() => setTab("map")}>Şehir Haritası ›</button>
       </div>
-      <div className="grid2">
-        <div className="stat"><small>Günlük gelir (ciro)</small><b className="pos">{tl(inc.dailyIncome)}</b></div>
-        <div className="stat"><small>Günlük gider</small><b className="neg">{tl(inc.dailyExpense)}</b></div>
-        <div className="stat"><small>Aylık tahmini net kâr</small><b className={inc.monthlyNet >= 0 ? "pos" : "neg"}>{tl(inc.monthlyNet)}</b></div>
-        <div className="stat"><small>Saniyede kasaya akan</small><b className="pos">+{tl(inc.dailyIncome / CONFIG.dayRealSec * ((s.boostUntil ?? 0) > s.day ? 2 : 1) - inc.dailyExpense / CONFIG.dayRealSec)}</b></div>
-        <div className="stat"><small>İşletme / personel</small><b>{s.businesses.length} / {staff}</b></div>
-        <div className="stat"><small>Yaklaşan maaş</small><b>{staff ? `${tl(E.payroll(s))} · ${Math.ceil(left)} gün` : "—"}</b></div>
-        <div className="stat"><small>Banka borçları</small><b>0 TL</b></div>
-        <div className="stat"><small>Ödenmemiş maaş</small><b className={s.unpaid ? "neg" : ""}>{tl(s.unpaid)}</b></div>
+      {cd && cst ? (<div className="citycard">
+        <h1>{cd.name}</h1><small>{tag} · {cd.region}</small>
+        <div className="cstats">
+          <div><small>Şube Sayısı</small><b>{cst.count}</b></div>
+          <div><small>Günlük Gelir</small><b className="pos">+{tl(cst.gross)}</b></div>
+          <div><small>Günlük Gider</small><b className="neg">-{tl(cst.expense)}</b></div>
+          <div className="hl"><small>Günlük Net Kâr</small><b className={cst.net >= 0 ? "pos" : "neg"}>{cst.net >= 0 ? "+" : ""}{tl(cst.net)}</b></div>
+        </div></div>) : <div className="citycard"><h1>Türkiye</h1><small>Henüz işletmen yok</small><button className="btn gold full" style={{ marginTop: 10 }} onClick={() => setSheet({ k: "market" })}>İlk işletmeni kur</button></div>}
+      {groups.length > 0 && <><h2 style={{ marginTop: 14 }}>{cd?.name}'daki İşletmelerim</h2>
+        {groups.map((g) => (<button className="bizrow" key={g.type} onClick={() => setSheet({ k: "detail", uid: g.b.uid })}>
+          <BuildingArt type={g.type} stars={g.b.stars} level={g.lvl} size={64} />
+          <span className="info"><b>{SECTOR_MAP[g.type].name} <em>Sv {g.lvl}</em></b><small>Risk: {SECTOR_MAP[g.type].risk} · Geri dönüş: {g.net > 0 ? `~${Math.ceil(g.inv / g.net)} gün` : "—"}</small></span>
+          <span className="col"><small>Günlük Net Kâr</small><b className={g.net >= 0 ? "pos" : "neg"}>{g.net >= 0 ? "+" : ""}{tl(g.net)}</b></span>
+          <span className="col n"><small>Şube</small><b>{g.n}</b></span><i>›</i>
+        </button>))}</>}
+      <div className="actrow">
+        <button className="act gold" onClick={() => setSheet({ k: "market", city: city || undefined })}><b>Yeni Şube Aç</b><small>{cd ? `${cd.name}'da` : ""} işletmeni büyüt</small></button>
+        <button className="act blue" onClick={() => setTab("staff")}><b>Personel Yönetimi</b><small>{staff} personel · {openPos} açık pozisyon</small></button>
+        <button className="act blue" onClick={() => setSheet({ k: "bank" })}><b>Banka &amp; Kredi</b><small>{debtOf(s) > 0 ? `Borç ${tl(debtOf(s))}` : "İşletmeni finanse et"}</small></button>
       </div>
+      <div className="duo">
+        <div className="card"><b>🗺 Türkiye'deki Şehirlerim ({owned.length}/81)</b>
+          {owned.slice(0, 5).map(([c, n]) => <button key={c} className={"cityli " + (c === city ? "on" : "")} onClick={() => setSelCity(c)}><span>{CITY_MAP[c].name}</span><b>({n})</b></button>)}
+          {owned.length === 0 && <small style={{ color: "var(--mut)", display: "block" }}>Henüz şehir yok.</small>}</div>
+        {goal && <div className="card"><b>📈 Büyüme Hedefi</b><small style={{ display: "block", margin: "6px 0" }}>{goal.d.title}</small><small style={{ color: "var(--mut)" }}>{goal.d.hint}</small>
+          {goal.x.done ? <button className="btn gold full" onClick={(e) => act(E.claimTask(s, goal.x.id), e, `+${tl(goal.d.reward)}`)}>Ödül: {tl(goal.d.reward)}</button> : <div className="rwd">Ödül: {tl(goal.d.reward)}</div>}</div>}
+      </div>
+      <details className="card" style={{ marginTop: 10 }}><summary><b>Genel durum</b></summary>
+        <div className="grid2" style={{ marginTop: 8 }}>
+          <div className="stat"><small>Günlük gelir (ciro)</small><b className="pos">{tl(inc.dailyIncome)}</b></div>
+          <div className="stat"><small>Günlük gider</small><b className="neg">{tl(inc.dailyExpense)}</b></div>
+          <div className="stat"><small>Aylık tahmini net kâr</small><b className={inc.monthlyNet >= 0 ? "pos" : "neg"}>{tl(inc.monthlyNet)}</b></div>
+          <div className="stat"><small>Saniyede kasaya akan</small><b className="pos">+{tl(inc.dailyIncome / CONFIG.dayRealSec * ((s.boostUntil ?? 0) > s.day ? 2 : 1) - inc.dailyExpense / CONFIG.dayRealSec)}</b></div>
+          <div className="stat"><small>İşletme / personel</small><b>{s.businesses.length} / {staff}</b></div>
+          <div className="stat"><small>Yaklaşan maaş</small><b>{staff ? `${tl(E.payroll(s))} · ${Math.ceil(left)} gün` : "—"}</b></div>
+          <div className="stat"><small>Banka borçları</small><b>{tl(debtOf(s))}</b></div>
+          <div className="stat"><small>Ödenmemiş maaş</small><b className={s.unpaid ? "neg" : ""}>{tl(s.unpaid)}</b></div>
+        </div>
+        {nx && <><div className="bar" style={{ marginTop: 10 }}><i style={{ width: `${Math.min(100, ((worth - lg.min) / (nx.min - lg.min)) * 100)}%` }} /></div><small>{lg.name} → {nx.name}: {tl(nx.min - worth)} kaldı</small></>}
+      </details>
       <CityPickBanner s={s} act={act} />
       <AdPanel s={s} act={act} />
       {s.businesses.length === 0 && <button className="btn gold full" style={{ marginTop: 12 }} onClick={() => setSheet({ k: "market" })}>İlk işletmeni kur</button>}

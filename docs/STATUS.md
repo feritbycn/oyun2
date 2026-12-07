@@ -96,3 +96,8 @@
 - Piyasa fiyatı ±%10 günlük dalgalanır (deterministik, yukarı/aşağı oku gösterilir). Stok net servete alış maliyetiyle girer (alım serveti değiştirmez).
 - Bütçe/sömürü: toptan al → hemen sat kâr marjı alıcı bütçesiyle sınırlıdır (testle doğrulandı); denge cihazda oynanarak ayarlanmalıdır.
 - **Yok:** yeni model çıkınca eski modelin ucuzlaması, ürün bozulması/kayıp, tedarikçi seçimi, bankayla stok kredisi, diğer sektörlerde stok, "satın alma teklifi veren alıcı" (pazarlık). Pazarlık yerine sabit teklif seçeneği (+%5) vardır.
+
+## Yeni ana sayfa, açılış ekranı, logo (tarayıcıda görüldü; telefonda denenmedi)
+- Ana sayfa taslağa göre: ülke/şehir seçici + "Şehir Haritası", seçili şehrin kartı (şube, günlük gelir/gider/net kâr), şehirdeki işletmeler sektöre göre gruplu (risk, geri dönüş, net kâr, şube sayısı; dokununca ayrıntı), Yeni Şube Aç / Personel Yönetimi / Banka & Kredi, "Şehirlerim" listesi ve "Büyüme Hedefi" (= ilk alınmamış görev, gerçek ödül). Üst çubukta Kasa + Net Servet. Eski 8'li istatistik "Genel durum" açılır kutusuna taşındı; reklam, grafik, asistan ve görevler korundu.
+- Taslaktaki küçük Türkiye haritası ana sayfaya konmadı (harita sekmesi var). Ülke seçici yalnız Türkiye'yi gösterir (başka ülke yok). Alt menü taslaktaki 5 yerine 7 sekme (Harita ve Personel ayrı).
+- Açılış ekranı: sizin görseliniz + ilerleme çubuğu (≈3,8 sn'de, yavaş-hızlı-yavaş dolar; hemen dolmaz). Giriş ekranında logo. Uygulama simgesi (Android launcher) sizin logonuzdan üretildi.
