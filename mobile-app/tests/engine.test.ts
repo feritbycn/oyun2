@@ -287,7 +287,7 @@ describe("mağaza ve profil", () => {
 describe("genişletilmiş sektörler", () => {
   it("her sektör makul geri dönüşle kârlı; fiyat listeleri var; sınır değerleri tutarlı", async () => {
     const { SECTORS, priceList } = await import("../src/engine/data");
-    expect(SECTORS.length).toBe(18);
+    expect(SECTORS.length).toBe(19);
     for (const x of SECTORS) {
       const p = E.projection(x.id, 34);
       expect(p.net, x.id).toBeGreaterThan(0);

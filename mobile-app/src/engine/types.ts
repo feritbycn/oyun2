@@ -13,6 +13,10 @@ export interface Business {
   founded: number;      // kuruluş günü
   invested: number;     // satın alma + geliştirme toplamı
   totalEarned: number;
+  stock?: Record<string, { n: number; cost: number }>;   // ticaret stoğu: ürün → adet, ortalama alış maliyeti
+  lst?: { id: number; item: string; qty: number; price: number; acc: number; sold: number; cost: number }[];   // online pazar ilanları
+  pool?: number;        // hemen satış için günlük alıcı bütçesi (TL değeri)
+  lid?: number;
 }
 export interface LedgerDay { day: number; income: number; salary: number; opex: number; collected: number }
 export interface TaskState { id: string; done: boolean; claimed: boolean }

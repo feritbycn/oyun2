@@ -76,7 +76,7 @@ function Props({ type, W, D, FH, top, bx, by }: { type: string; W: number; D: nu
       out.push(<g key="g">{FaceL(frontY, bx + 4, bx + W - 4, 0, FH * 0.75, type === "luxgaleri" ? "#10131c" : "#b9d6ee", 0.9)}
         {[0, 1].map((i) => <Box key={i} x={bx + 8 + i * 22} y={frontY + 4} w={16} d={7} h={4} c={i ? "#e84a3a" : "#2f6fe0"} />)}{sign(type === "luxgaleri" ? "#c6a85a" : "#fff", 30)}</g>);
       break;
-    case "fastfood": case "kiralama": case "akaryakit": case "otel": case "avm":
+    case "telefon": case "fastfood": case "kiralama": case "akaryakit": case "otel": case "avm":
       out.push(<g key="x">{sign(type === "otel" ? "#f4d27a" : "#fff", 34)}{FaceL(frontY, bx + 6, bx + W - 6, FH * 0.12, FH * 0.6, "#cfeaff", 0.85)}</g>);
       break;
     case "market":

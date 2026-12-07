@@ -2,6 +2,7 @@ import { CONFIG, LEAGUES, MAX_LEVEL, SECTOR_MAP, STAR_MULT, STAR_REQ, type Leagu
 import { CITY_MAP, cityFx, competitionMult } from "./cities";
 import { bankStep, debtOf, depositsTotal } from "./bank";
 import { syncBank } from "./bankops";
+import { stockValue, tradeStep } from "./trade";
 import type { Business, Worker, GameState, OfflineReport, TaskState } from "./types";
 
 export type Result<T = GameState> = { ok: true; s: T; msg?: string } | { ok: false; error: string };
@@ -121,7 +122,7 @@ export function starBlockers(s: GameState, b: Business): string[] {
 }
 export const payroll = (s: GameState) => s.businesses.reduce((a, b) => a + monthlyPay(b), 0);
 export function netWorth(s: GameState): number {
-  return Math.floor(s.money + s.businesses.reduce((a, b) => a + businessValue(b), 0) - s.unpaid + depositsTotal(s) - debtOf(s));
+  return Math.floor(s.money + s.businesses.reduce((a, b) => a + businessValue(b) + stockValue(b), 0) - s.unpaid + depositsTotal(s) - debtOf(s));
 }
 export function leagueOf(worth: number): LeagueDef {
   let l = LEAGUES[0];
@@ -173,6 +174,7 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
       tot.revenue += gross; tot.opex += ox;
       logDay(s, dayIdx, { income: gross, opex: ox, collected: net });
       s.money += net; b.totalEarned += net; b.pending = 0;
+      const tr = tradeStep(s, b, dt); if (tr) { s.money += tr; tot.revenue += tr; logDay(s, dayIdx, { income: tr, collected: tr }); }
       s.xp += net / 400;
     }
     const before = Math.floor(s.day / CONFIG.payCycleDays);

@@ -89,3 +89,10 @@
 - Ayarlar'daki ücretsiz ad değiştirme kaldırıldı (ad yalnız Profil'den 30 altınla değişir).
 - **Yerel bildirimler (Android):** uygulama arka plana geçince telefonda planlanır, öne gelince iptal edilir: günlük hediye hatırlatması (alınmadıysa 20:00, alındıysa ertesi gün 10:00; yalnız sunucuya bağlıyken), çevrimdışı sınır dolunca "işletmelerin durdu", 3 gün sonra "seni özledik", kasa yetersizse yaklaşan kredi taksiti. Ayarlar'dan türe göre kapatılır. İzin ilk açılışta istenir.
 - **YOK:** arkadaş isteği / klan daveti / "sana hediye geldi" gibi başkalarının eylemiyle tetiklenen bildirimler. Bunlar sunucudan anlık bildirim (Firebase Cloud Messaging) gerektirir; Firebase projesi ve google-services.json olmadan yapılamaz.
+
+## Stoklu ticaret: Telefon Mağazası, galeri, lüks galeri (testli; cihazda denenmedi)
+- Yeni sektör **Telefon Mağazası** (kurgusal markalar: iFon, Samsang, Xiaomo, Hawei...; en pahalı iFon 17 Pro Max ≈ 98.000 TL). Araç Galerisi ve Lüks Araç Galerisi de aynı sisteme geçti (BNC, Marsides, Ferrary... ). Otomobil Firması hâlâ yalnız fiyat listesi.
+- İşletme ayrıntısı → "Ticaret": **Toptan al** (piyasanın %90'ı; 1/10/50/100 adet; depo 100 + 10×seviye adet), **Stok · hemen sat** (piyasa değerinden ya da +%5 teklifle; nakit anında; günlük alıcı bütçesi ile sınırlı), **Online pazar** (ilan fiyatı piyasanın %90–115'i; fiyat yükseldikçe satış yavaşlar; %6 komisyon; uygulama kapalıyken de satılır).
+- Piyasa fiyatı ±%10 günlük dalgalanır (deterministik, yukarı/aşağı oku gösterilir). Stok net servete alış maliyetiyle girer (alım serveti değiştirmez).
+- Bütçe/sömürü: toptan al → hemen sat kâr marjı alıcı bütçesiyle sınırlıdır (testle doğrulandı); denge cihazda oynanarak ayarlanmalıdır.
+- **Yok:** yeni model çıkınca eski modelin ucuzlaması, ürün bozulması/kayıp, tedarikçi seçimi, bankayla stok kredisi, diğer sektörlerde stok, "satın alma teklifi veren alıcı" (pazarlık). Pazarlık yerine sabit teklif seçeneği (+%5) vardır.

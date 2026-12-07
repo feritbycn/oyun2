@@ -66,7 +66,7 @@ export const AFFINITY: Record<string, Partial<Record<"trade" | "tourism" | "indu
   cay: { trade: 0.25, tourism: 0.2 }, manav: { agri: 0.5, trade: 0.15 }, bakkal: { trade: 0.3 }, aksesuar: { trade: 0.5 },
   yikama: { industry: 0.25, trade: 0.2 }, eticaret: { trade: 0.4, industry: 0.2 }, kafe: { tourism: 0.45, trade: 0.2 },
   tamir: { industry: 0.5 }, restoran: { tourism: 0.45, trade: 0.2 }, market: { trade: 0.3, agri: 0.2 },
-  fastfood: { trade: 0.35, tourism: 0.2 }, galeri: { trade: 0.4, industry: 0.2 }, kiralama: { tourism: 0.55, trade: 0.15 }, akaryakit: { trade: 0.25, industry: 0.3 },
+  telefon: { trade: 0.5, tourism: 0.1 }, fastfood: { trade: 0.35, tourism: 0.2 }, galeri: { trade: 0.4, industry: 0.2 }, kiralama: { tourism: 0.55, trade: 0.15 }, akaryakit: { trade: 0.25, industry: 0.3 },
   luxgaleri: { trade: 0.5, tourism: 0.2 }, otel: { tourism: 0.65, trade: 0.1 }, avm: { trade: 0.5, tourism: 0.15 }, araba: { industry: 0.6, trade: 0.15 },
 };
 /** Lojistiğe duyarlı sektörler: gider payının bir kısmı lojistik katsayısıyla çarpılır. */
