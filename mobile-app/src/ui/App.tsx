@@ -6,6 +6,7 @@ import { dur, gameDate, tl } from "../engine/format";
 import { load, save, wipe } from "../engine/storage";
 import type { Business, GameState, OfflineReport } from "../engine/types";
 import { online, serverUrl, setServerUrl } from "../net";
+import * as N from "../notify";
 import { ConfirmBtn, HireSheet, SheetHead, Staff } from "./hire";
 import { Icon } from "./icons";
 import { BankSheet } from "./bankui";
@@ -82,6 +83,17 @@ export default function App() {
 
   useSync(s, setS as any, say);
   const daily = useDaily();
+  const live = useRef({ s, daily: daily.d });
+  live.current = { s, daily: daily.d };
+  useEffect(() => {
+    N.askOnce();
+    const onVis = () => {
+      const c = live.current; if (!c.s) return;
+      if (document.visibilityState === "hidden") N.schedule(N.plan(c.s, N.loadPrefs(), Date.now(), online() && c.daily ? c.daily.claimed : null));
+      else N.cancelAll();
+    };
+    document.addEventListener("visibilitychange", onVis); return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
   useEffect(() => { if (online()) fetch(serverUrl() + "/v1/config/bank").then((r) => r.json()).then((c) => applyBankCfg(c)).catch(() => {}); }, []);
 
   // Android geri tuşu / tarayıcı geri: açık pencereyi kapatır (uygulamadan çıkmaz)
@@ -108,18 +120,19 @@ export default function App() {
       </nav>
       <div className="main">
         <header className="topbar">
-          <div className="ttl"><small>{kicker}</small><b>{tab === "home" ? s.name : title}</b></div>
+          <button className="who" onClick={() => setSheet({ k: "profile" })} aria-label="Profil">
+            <Portrait seed={s.name} size={44} />
+            <span className="ttl"><b>{s.name}</b><small>{lg.name} · Sv {lvl}</small><span className="lvbar"><i style={{ width: `${Math.min(100, ((s.xp - curXp) / (nxtXp - curXp)) * 100)}%` }} /></span></span>
+          </button>
           <div className="cashbox"><small>KASA</small><b>{tl(s.money)}</b></div>
           <div className="chips-top">
-            <div className="chip-top" title={`Net servet ${tl(worth)}`}><LeagueBadge name={lg.name} color={lg.color} size={22} /> {lg.name}</div>
-            <div className="chip-top">Sv {lvl}<div className="lvbar"><i style={{ width: `${Math.min(100, ((s.xp - curXp) / (nxtXp - curXp)) * 100)}%` }} /></div></div>
             <div className="chip-top" title="Altın"><Gold n={s.diamonds} /></div>
+            <div className="chip-top date" title={`Oyunda geçen: ${Math.floor(s.day)} gün`}>📅 {gameDate(s.day)}<div className="lvbar"><i style={{ width: `${(s.day % 1) * 100}%` }} /></div></div>
+            <span className="sp" />
             {online() && daily.d && <button className="iconbtn" onClick={() => daily.setOpen(true)} aria-label="Günlük ödül" style={{ position: "relative" }}>🎁{!daily.d.claimed && <i style={{ position: "absolute", top: 4, right: 4, width: 9, height: 9, borderRadius: 9, background: "var(--red)" }} />}</button>}
             <button className="iconbtn" onClick={() => setSheet({ k: "bank" })} aria-label="Banka"><Icon n="bank" size={20} /></button>
             <button className="iconbtn" onClick={() => setSheet({ k: "shop" })} aria-label="Mağaza"><Icon n="shop" size={20} /></button>
-            <button className="iconbtn" onClick={() => setSheet({ k: "profile" })} aria-label="Profil"><Icon n="user" size={20} /></button>
             <button className="iconbtn" onClick={() => setSheet({ k: "settings" })} aria-label="Ayarlar"><Icon n="gear" size={20} /></button>
-            <div className="chip-top date" title={gameDate(s.day)}>Gün {Math.floor(s.day) + 1}<small style={{ opacity: 0.7 }}>{gameDate(s.day)}</small><div className="lvbar"><i style={{ width: `${(s.day % 1) * 100}%` }} /></div></div>
           </div>
         </header>
 
@@ -328,16 +341,17 @@ function Offline({ s, r, close, onDouble }: { s: GameState; r: OfflineReport; cl
 }
 
 function Settings({ s, setS, close, say }: { s: GameState; setS: (x: GameState) => void; close: () => void; say: (t: string, e?: boolean) => void }) {
-  const [nm, setNm] = useState(s.name);
   const [conf, setConf] = useState(false);
   const [url, setUrl] = useState(serverUrl());
+  const [np, setNp] = useState(N.loadPrefs());
   return (
     <div className="sheet-bg" onClick={close}><div className="sheet" onClick={(e) => e.stopPropagation()}>
       <SheetHead title="Ayarlar" close={close} />
       <div className="row"><button className="btn ghost sp" onClick={() => setS({ ...s, theme: s.theme === "dark" ? "light" : "dark" })}>Tema: {s.theme === "dark" ? "Koyu" : "Açık"}</button>
         <button className="btn ghost sp" onClick={() => setS({ ...s, sound: !s.sound })}>Ses: {s.sound ? "Açık" : "Kapalı"}</button></div>
-      <h2>Oyuncu adı</h2>
-      <div className="row"><input className="txt sp" maxLength={18} value={nm} onChange={(e) => setNm(e.target.value)} /><button className="btn ghost" disabled={nm.trim().length < 2} onClick={() => { setS({ ...s, name: nm.trim() }); say("Ad kaydedildi"); }}>Kaydet</button></div>
+      <h2>Bildirimler</h2>
+      <div className="chips">{([["daily", "Günlük hediye"], ["loans", "Kredi taksiti"], ["idle", "Geri dön hatırlatması"]] as const).map(([k, l]) => <button key={k} className="btn ghost" onClick={() => { const n = { ...np, [k]: !np[k] }; setNp(n); N.savePrefs(n); N.ensurePermission(true); }}>{np[k] ? "✓ " : "✕ "}{l}</button>)}</div>
+      <small style={{ color: "var(--mut)" }}>Oyuncu adını Profilim ekranından altınla değiştirebilirsin. Bildirimler yalnızca Android uygulamasında, uygulama kapalıyken telefonda planlanır. Arkadaş/klan bildirimleri için sunucudan anlık bildirim (Firebase) henüz yok.</small>
       <h2>Hesap</h2>
       <AccountBox s={s} load={(g) => { save(g); location.reload(); }} say={say} />
       <h2>Sunucu adresi</h2>

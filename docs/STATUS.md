@@ -83,3 +83,9 @@
 - 7 günlük döngü (altın + net gelire göre nakit). Gün ve saat **sunucuda** (İstanbul saati, 00:00'da yenilenir) tutulur; telefon saati hiç kullanılmaz. Aynı gün ikinci talep reddedilir (eşzamanlı istekte de tek ödül); gün atlanırsa seri sıfırlanır.
 - Yalnız sunucuya bağlıyken çalışır; yerel demo modunda ödül yoktur (saat hilesine açık olacağı için).
 - Sınırlama: ödül sunucuda "alındı" yazılır, istemciye ise yanıtla uygulanır; yanıt gelmeden uygulama kapanırsa o günün ödülü kaybolur (yönetim panelinden elle yükleme yapılabilir).
+
+## Üst çubuk sadeleştirme ve bildirimler (cihazda denenmedi)
+- Üst çubuk: sol üstte profil resmi + ad + lig/seviye (dokununca Profil), sağda kasa; altında altın, takvim tarihi ve 3-4 simge (günlük ödül, banka, mağaza, ayarlar). Profil resmi şimdilik adına göre üretilen portredir; kendi fotoğrafını yükleme YOK.
+- Ayarlar'daki ücretsiz ad değiştirme kaldırıldı (ad yalnız Profil'den 30 altınla değişir).
+- **Yerel bildirimler (Android):** uygulama arka plana geçince telefonda planlanır, öne gelince iptal edilir: günlük hediye hatırlatması (alınmadıysa 20:00, alındıysa ertesi gün 10:00; yalnız sunucuya bağlıyken), çevrimdışı sınır dolunca "işletmelerin durdu", 3 gün sonra "seni özledik", kasa yetersizse yaklaşan kredi taksiti. Ayarlar'dan türe göre kapatılır. İzin ilk açılışta istenir.
+- **YOK:** arkadaş isteği / klan daveti / "sana hediye geldi" gibi başkalarının eylemiyle tetiklenen bildirimler. Bunlar sunucudan anlık bildirim (Firebase Cloud Messaging) gerektirir; Firebase projesi ve google-services.json olmadan yapılamaz.

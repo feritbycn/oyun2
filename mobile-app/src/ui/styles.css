@@ -201,3 +201,10 @@ select.txt{appearance:auto}
 .kv2 small{color:var(--mut);font-size:11px}.kv2 b{font-size:14px;overflow-wrap:anywhere}
 .goldchip{display:inline-flex;gap:4px;align-items:center;color:var(--gold);font-weight:800}
 .chip-top.date{display:flex;flex-direction:column;align-items:stretch;line-height:1.1;font-weight:800}.chip-top.date small{font-size:10px;font-weight:600}
+
+/* sade üst çubuk */
+.who{display:flex;align-items:center;gap:10px;background:transparent;border:0;color:var(--tx);text-align:left;padding:0;min-width:0}
+.who .ttl{display:flex;flex-direction:column;min-width:0;line-height:1.15}.who .ttl b{font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:44vw}.who .ttl small{color:var(--mut);font-size:12px}
+.who .lvbar{display:block;height:3px;margin-top:3px;width:90px}
+.chips-top .sp{flex:1}
+.chip-top.date{display:flex;flex-direction:row;align-items:center;margin-left:0}
