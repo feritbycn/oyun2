@@ -31,7 +31,7 @@ var save_tod_timer: float = 0.0
 
 func _ready() -> void:
 	randomize()
-	DisplayServer.screen_set_keep_screen_on(true)
+	DisplayServer.screen_set_keep_on(true)
 	world = World.new()
 	add_child(world)
 	world.build()
