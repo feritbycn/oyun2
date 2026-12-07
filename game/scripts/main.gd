@@ -298,7 +298,7 @@ func _nearest_alive_tree():
 			best = t
 	return best
 
-func _next_zone():
+func _next_zone() -> Variant:
 	for z in Config.B.get("zones", []):
 		if not Game.is_done(str(z["id"])):
 			return z
@@ -325,7 +325,7 @@ func _update_objective() -> void:
 	if objective_pos == null:
 		var tree = _nearest_alive_tree()
 		var sell = _nearest_sell()
-		var nz = _next_zone()
+		var nz: Variant = _next_zone()
 		if Game.carry_wood >= Game.capacity() or (Game.carry_wood > 0 and tree == null):
 			text = Loc.t("q.deliver")
 			objective_pos = sell.drop_world()
