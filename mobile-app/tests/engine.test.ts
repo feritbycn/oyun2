@@ -5,25 +5,25 @@ import * as E from "../src/engine/economy";
 const T0 = 1_700_000_000_000;
 function withBiz(type = "bakkal", staff = 1) {
   let s = E.newGame("Test", T0);
-  let r = E.buyBusiness(s, type); if (!r.ok) throw new Error(r.error); s = r.s;
+  let r = E.buyBusiness(s, type, 6); if (!r.ok) throw new Error(r.error); s = r.s; s.businesses[0].staff = 0;
   for (let i = 0; i < staff; i++) { const h = E.hire(s, s.businesses[0].uid); if (!h.ok) throw new Error(h.error); s = h.s; }
   return s;
 }
 describe("işletme satın alma", () => {
   it("nakit düşer, işletme eklenir", () => {
-    const s = E.newGame("T", T0); const r = E.buyBusiness(s, "bakkal");
-    expect(r.ok && r.s.money).toBe(CONFIG.startCash - 4000);
+    const s = E.newGame("T", T0); const r = E.buyBusiness(s, "bakkal", 6);
+    expect(r.ok && r.s.money).toBe(CONFIG.startCash - E.setupCost("bakkal", 6));
     expect(r.ok && r.s.businesses.length).toBe(1);
   });
   it("yetersiz nakit / seviye reddedilir", () => {
     const s = E.newGame("T", T0); s.money = 100;
-    expect(E.buyBusiness(s, "bakkal").ok).toBe(false);
-    expect(E.buyBusiness(E.newGame("T", T0), "restoran").ok).toBe(false);
+    expect(E.buyBusiness(s, "bakkal", 6).ok).toBe(false);
+    expect(E.buyBusiness(E.newGame("T", T0), "restoran", 6).ok).toBe(false);
   });
   it("aynı sektörde birden fazla işletme, özel isim", () => {
     let s = E.newGame("T", T0);
-    s = (E.buyBusiness(s, "cay", "Merkez Çay") as any).s; s = (E.buyBusiness(s, "cay") as any).s;
-    expect(s.businesses.map((b) => b.name)).toEqual(["Merkez Çay", "Çay Ocağı 2"]);
+    s = (E.buyBusiness(s, "cay", 34, "Merkez Çay") as any).s; s = (E.buyBusiness(s, "cay", 34) as any).s;
+    expect(s.businesses.map((b) => b.name)).toEqual(["Merkez Çay", "Çay Ocağı – İstanbul 2. Şube"]);
   });
   it("her sektörün ilk gün kârı pozitif ve sektörler farklı", () => {
     const paybacks = SECTORS.map((x) => E.paybackDays(x));
@@ -99,17 +99,17 @@ describe("reklam ödülleri", () => {
 });
 describe("maaş", () => {
   it("maaş ayda bir ödenir; para yetmezse borç birikir ve servet negatife düşmez", () => {
-    let s = withBiz(); s.money = 0; s.businesses[0].staff = 6; // gelir < maaş yükü
+    let s = withBiz(); s.money = 0; s.businesses[0].staff = 16; // gelir < maaş yükü
     for (let i = 0; i < 31; i++) s = E.tick(s, 60);
     expect(s.money).toBeGreaterThanOrEqual(0);
     expect(s.unpaid).toBeGreaterThan(0);
-    expect(s.unpaid).toBeLessThanOrEqual(CONFIG.workerSalary * 6 * 2);
+    expect(s.unpaid).toBeLessThanOrEqual(E.payroll(s) * 2 + 1);
   });
   it("maaş ödenince kasadan düşer", () => {
     let s = withBiz(); s.money = 50_000;
     for (let i = 0; i < 30; i++) s = E.tick(s, 60);
     expect(s.unpaid).toBe(0);
-    expect(s.ledger.reduce((a, d) => a + d.salary, 0)).toBe(CONFIG.workerSalary);
+    expect(s.ledger.reduce((a, d) => a + d.salary, 0)).toBeCloseTo(E.wageOf(s.businesses[0]), 4);
   });
 });
 describe("geliştirme ve yıldız", () => {
@@ -156,5 +156,80 @@ describe("görevler", () => {
     const s = withBiz(); expect(s.tasks.find((t) => t.id === "buy1")!.done).toBe(true);
     const c = E.claimTask(s, "buy1"); expect(c.ok).toBe(true);
     if (c.ok) expect(E.claimTask(c.s, "buy1").ok).toBe(false);
+  });
+});
+
+import { CITIES, CITY_MAP, cityFx, competitionMult } from "../src/engine/cities";
+import { GEO } from "../src/engine/geo";
+import { tl } from "../src/engine/format";
+describe("başlangıç ekonomisi", () => {
+  it("ilk işletmede 1 personel ücretsiz gelir, ikincide gelmez; maaş normal işler", () => {
+    let s = E.newGame("T", T0); const m0 = s.money; s = (E.buyBusiness(s, "cay", 6) as any).s;
+    expect(s.businesses[0].staff).toBe(1); expect(s.money).toBe(m0 - E.setupCost("cay", 6)); expect(E.salaryPerDay(s.businesses[0])).toBeGreaterThan(0);
+    s = (E.buyBusiness(s, "cay", 6) as any).s; expect(s.businesses[1].staff).toBe(0);
+  });
+  it("kuruluş öncesi tahmin: toplam sermaye = kuruluş + işe alım + ilk maaş", () => {
+    const p = E.projection("cay", 34); expect(p.minCapital).toBeCloseTo(p.setup + p.hire + p.firstMonthSalary, 5); expect(p.net).toBeGreaterThan(0);
+  });
+});
+describe("il sistemi", () => {
+  it("81 il, 81 harita yolu, plaka 1–81, her ilin sınırı var", () => {
+    expect(CITIES.length).toBe(81); expect(GEO.length).toBe(81);
+    expect(new Set(CITIES.map((c) => c.id)).size).toBe(81);
+    expect(CITY_MAP[34].name).toBe("İstanbul"); expect(CITY_MAP[69].name).toBe("Bayburt"); expect(CITY_MAP[6].name).toBe("Ankara");
+    expect(GEO.every((g) => g.d.length > 40 && g.cx > 0 && g.cy > 0)).toBe(true);
+  });
+  it("hiçbir il uç değerde değil: tüm sektörlerde çarpanlar makul aralıkta", () => {
+    for (const c of CITIES) for (const x of SECTORS) { const f = cityFx(c.id, x.id); expect(f.rev).toBeGreaterThan(0.55); expect(f.rev).toBeLessThan(2.1); expect(f.setup).toBeGreaterThan(0.7); expect(f.setup).toBeLessThan(1.55); }
+  });
+  it("İstanbul daha pahalı ama günlük net kâr her ilde pozitif (çay ocağı, 1 personel)", () => {
+    const net = (city: number) => { let s = E.newGame("T", T0); s = (E.buyBusiness(s, "cay", city) as any).s; return E.netPerDay(s.businesses[0], 0); };
+    expect(E.setupCost("cay", 34)).toBeGreaterThan(E.setupCost("cay", 69) * 1.5);
+    for (const c of CITIES) expect(net(c.id)).toBeGreaterThan(0);
+    expect(net(34)).toBeGreaterThan(net(69));
+  });
+  it("turizm ili otelci/kafe için, sanayi ili tamir için avantajlı", () => {
+    expect(cityFx(7, "kafe").rev).toBeGreaterThan(cityFx(69, "kafe").rev);
+    expect(cityFx(41, "tamir").rev / CITY_MAP[41].customer).toBeGreaterThan(cityFx(7, "tamir").rev / CITY_MAP[7].customer);
+  });
+  it("il seçmeden işletme kurulamaz; aynı ilde sınırsız aynı tür şube, farklı ilde ayrı gelir", () => {
+    const s0 = E.newGame("T", T0); expect(E.buyBusiness(s0, "cay", 0).ok).toBe(false); expect(E.buyBusiness(s0, "cay", 99).ok).toBe(false);
+    let s = s0; s.money = 1e9; s.xp = 1e6;
+    for (let i = 0; i < 30; i++) s = (E.buyBusiness(s, "cay", 34) as any).s;
+    s = (E.buyBusiness(s, "cay", 6) as any).s;
+    expect(s.businesses.filter((b) => b.city === 34).length).toBe(30);
+    expect(s.businesses[29].name).toBe("Çay Ocağı – İstanbul 30. Şube");
+    expect(E.cityStats(s, 34).count).toBe(30); expect(E.cityStats(s, 6).count).toBe(1);
+    const cm = E.compMap(s);
+    expect(E.grossPerDay(s.businesses[0], 0, 0, E.compOf(cm, s.businesses[0]))).not.toBeCloseTo(E.grossPerDay(s.businesses[30], 0, 0, E.compOf(cm, s.businesses[30])), 0);
+  });
+  it("rekabet kârı azaltır ama en fazla %40 (zarara sokmaz)", () => {
+    expect(competitionMult(1, 1.4)).toBe(1); expect(competitionMult(10, 1)).toBeLessThan(1); expect(competitionMult(100000, 1.4)).toBe(0.6);
+  });
+  it("her şubenin gelir/gideri ayrı; bir şubenin yükseltmesi diğerine yansımaz", () => {
+    let s = E.newGame("T", T0); s.money = 1e7; s = (E.buyBusiness(s, "cay", 34) as any).s; s = (E.buyBusiness(s, "cay", 34) as any).s;
+    const [a, b] = s.businesses.map((x) => x.uid); const g1 = E.grossPerDay(s.businesses[1], 0);
+    s = (E.upgrade(s, a) as any).s;
+    expect(s.businesses[0].level).toBe(2); expect(s.businesses[1].level).toBe(1); expect(E.grossPerDay(s.businesses[1], 0)).toBe(g1); void b;
+  });
+  it("eski kayıtta ilsiz işletme tek seferlik ücretsiz il seçer, parası korunur", () => {
+    let s = E.newGame("T", T0); s = (E.buyBusiness(s, "cay", 6) as any).s; s.businesses[0].city = undefined; const m = s.money;
+    expect(E.cityless(s).length).toBe(1);
+    const r = E.assignCity(s, s.businesses[0].uid, 35); expect(r.ok).toBe(true); if (!r.ok) return;
+    expect(r.s.money).toBe(m); expect(r.s.businesses[0].city).toBe(35); expect(E.assignCity(r.s, r.s.businesses[0].uid, 6).ok).toBe(false);
+  });
+  it("faaliyet durdurma: gelir durur, bakım gideri sürer; yeniden başlatılır", () => {
+    let s = E.newGame("T", T0); s = (E.buyBusiness(s, "cay", 6) as any).s; s = (E.setPaused(s, s.businesses[0].uid, true) as any).s;
+    expect(E.grossPerDay(s.businesses[0], 0)).toBe(0); const m = s.money; s = E.tick(s, 60); expect(s.money).toBeLessThan(m);
+    s = (E.setPaused(s, s.businesses[0].uid, false) as any).s; expect(E.grossPerDay(s.businesses[0], 0)).toBeGreaterThan(0);
+  });
+  it("büyük paralar okunabilir biçimde gösterilir", () => {
+    expect(tl(1250)).toBe("1.250 ₺"); expect(tl(1.25e6)).toBe("1,25 Milyon ₺"); expect(tl(1.25e9)).toBe("1,25 Milyar ₺"); expect(tl(1.25e12)).toBe("1,25 Trilyon ₺"); expect(tl(1.25e15)).toBe("1,25 Katrilyon ₺");
+  });
+  it("binlerce işletmede ilerleme hızlı (toplu hesap)", () => {
+    let s = E.newGame("T", T0); s.money = 1e12; s.xp = 1e6;
+    for (let i = 0; i < 3000; i++) s = (E.buyBusiness(s, "cay", 1 + (i % 81)) as any).s;
+    const t0 = performance.now(); s = E.tick(s, 60); expect(performance.now() - t0).toBeLessThan(1500);
+    expect(s.businesses.length).toBe(3000);
   });
 });

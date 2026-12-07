@@ -170,3 +170,15 @@ select.txt{appearance:auto}
 .composer{display:flex;gap:8px;align-items:center;flex:none}
 @media(min-width:720px){.chatx{height:calc(100dvh - 190px);min-height:260px}}
 @media(min-width:720px) and (max-height:520px){.chatx{height:calc(100dvh - 215px);min-height:170px}.roomhead,.chatx>small{display:none}.clancover.big{height:70px}}
+
+/* harita */
+.mapwrap{position:relative;background:linear-gradient(180deg,#0e1d45,#0a1533);border:1px solid var(--line);border-radius:20px;overflow:hidden;margin-top:8px}
+.trmap{width:100%;height:auto;display:block;touch-action:none;cursor:grab;max-height:calc(100dvh - 330px)}
+.il{fill:#24376e;stroke:#0b1530;stroke-width:.9;vector-effect:non-scaling-stroke;transition:fill .15s}
+.il:hover{fill:#33498c}.il.has:hover{filter:brightness(1.15)}.il.sel{stroke:var(--gold);stroke-width:2.2}
+.ilt{fill:#fff;font-weight:800;text-anchor:middle;dominant-baseline:middle;paint-order:stroke;stroke:#0b1530;stroke-width:3px;stroke-linejoin:round}
+.hq{fill:var(--gold);text-anchor:middle;paint-order:stroke;stroke:#2a1a00;stroke-width:2px}
+.zoomb{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px}
+.zoomb button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:20px;font-weight:900}
+.cbar{display:grid;grid-template-columns:130px 1fr 52px;gap:8px;align-items:center;margin:4px 0;font-size:13px}.cbar b{text-align:right}
+@media(min-width:720px) and (max-height:520px){.trmap{max-height:calc(100dvh - 260px)}}

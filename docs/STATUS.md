@@ -24,6 +24,18 @@
 - Yerelde bulunan gerçek hata: sunucuda CORS yoktu (tarayıcı/APK çağrıları engellenirdi) ve gövdesiz POST'lar reddediliyordu; ikisi de düzeltildi, CORS testli.
 - Sınırlar: ekonomi hâlâ cihazda hesaplanır; sunucu yalnızca servet artış hızını denetler (tam hile koruması değil). Günlük/aylık kazanç = doğrulanmış servet farkı. Yönetici yüklemesi alınırken uygulama çökerse tutar kaybolabilir. Klan sohbet odası, klan kasası/savaşı, arkadaşlık yok. Hesap aktarmada kod ile bulut kaydı kullanılır (e-posta/şifre girişi yok).
 
+## Şehir güncellemesi (Türkiye haritası + il ekonomisi) — 1. dilim
+**Yapıldı ve testli (istemci 36 test):**
+- 81 il, gerçek (OpenStreetMap kaynaklı, sadeleştirilmiş) sınırlı SVG harita: yakınlaştır/kaydır/iki parmak, dokun-seç, il arama (ad/plaka), harita/liste geçişi, işletmesi olan iller yeşil, genel merkez ★, il başına işletme sayısı veya plaka etiketi. Harita verisi © OpenStreetMap katkıda bulunanlar (ODbL).
+- İşletme kurma sihirbazı: tür → il (zorunlu, tahmini net kâra göre sıralı) → il ekonomisi, kuruluş/işe alma/ilk maaş/minimum sermaye/tahmini net kâr/geri dönüş/rekabet → ad → onay.
+- İl ekonomisi gerçekten hesaba girer: müşteri, talep, ticaret/turizm/sanayi/tarım potansiyeli (sektöre göre ağırlıklı), kuruluş, kira, bakım, lojistik, maaş katsayısı, rekabet, büyüme. Uç değerler testle sınırlandı; her ilde çay ocağı pozitif net kâr.
+- Aynı ilde aynı türden sınırsız şube; rekabet müşteri paylaşımı (en fazla %40 düşüş); her şube ayrı seviye/personel/gelir/gider; şubeye otomatik ad ("Çay Ocağı – İstanbul 3. Şube") veya özel ad; gelir/gider/maaş il katsayısıyla.
+- İl detay ekranı: işletme/personel/değer/ciro/gider/net, en çok kazandıran, zarar edenler, il katsayıları, yatırım fırsatları (hesaplanmış), sektör talepleri, şubeler, personel, gelir-gider raporu, genel merkez seçimi.
+- Eski kayıtlar korunur; ilsiz işletmeler için ücretsiz tek seferlik il seçimi. İlk işletmede 1 personel ücretsiz (maaşı normal). Faaliyet durdurma/yeniden başlatma (bakım gideri %40 sürer, açıkça gösterilir).
+- Para gösterimi: 1.250 ₺ / 1,25 Milyon / Milyar / Trilyon / Katrilyon… 3.000 işletmede 1 dakikalık ilerleme hızlı test edildi (toplu hesap; işletme başına zamanlayıcı yok).
+**YAPILMADI (bu dilimde yok; sahte buton eklenmedi):** marka/zincir ve marka geliştirme, franchise, hizmet kilidi ve ürün/ekipman ağaçları (çay ocağı okey masası vb.), ekipman satın alma, fiziksel genişletme, yönetici pozisyonları (şehir müdürü vb.), toplu işlemler, personelin şubeler arası atanması/transferi (personel hâlâ "genel işçi"), dinamik şehir fırsatları, şehirler arası ticaret/lojistik, işletme dönüşümü, işletme taşıma/birleştirme, prestij, başarılar/rozetler, çoklu ülke altyapısı, yeni reklam türleri, klan ortak işletmeleri, Patron Asistanı'nın şehir/marka analizleri, sektörlere özel yeni görseller, yönetim panelinden il/ekonomi katsayısı düzenleme (değerler şimdilik kodda), şehir veritabanı tabloları ve migration'ları (şubeler yalnızca cihazdaki kayıtta/bulut kaydında), başlangıç kredisi.
+**Sınırlar:** il değerleri benim ürettiğim denge simülasyonudur, ayar gerektirir; JS sayıları ~9×10¹⁵ üstünde tam hassasiyet vermez (üstü yaklaşık; sunucuda BigInt/numeric gerekir); harita sınırları sadeleştirilmiş olduğundan küçük iller (ör. Yalova, Kilis) küçük görünür.
+
 ## Doğrulanmayan
 - Gerçek Android cihazda çalışma (APK CI'da derlenir; cihazda denenmedi).
 - Oyun dengesi uzun oturumda (yüksek seviyelerde rakamlar çok büyür; ayar gerekir).

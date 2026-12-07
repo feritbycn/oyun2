@@ -1,6 +1,8 @@
 export interface Business {
   uid: string;
   type: string;
+  city?: number;        // il plaka kodu (1–81); 0/yok = eski kayıt, ilk girişte ücretsiz seçilir
+  paused?: boolean;
   name: string;
   level: number;
   stars: number;
@@ -33,6 +35,7 @@ export interface GameState {
   boostUntil?: number;        // gelir ×2 bitiş günü (oyun günü)
   ads?: { day: string; count: number; lastAt: number; total: number };
   clanId?: number | null;
+  hq?: number;                // genel merkez ili (plaka)
 }
 export interface OfflineReport {
   seconds: number; days: number; revenue: number; opex: number; salary: number; net: number; doubled: boolean; items: { name: string; amount: number }[];

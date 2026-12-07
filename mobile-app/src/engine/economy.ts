@@ -1,4 +1,5 @@
 import { CONFIG, LEAGUES, MAX_LEVEL, SECTOR_MAP, STAR_MULT, STAR_REQ, type LeagueDef, type SectorDef } from "./data";
+import { CITY_MAP, cityFx, competitionMult } from "./cities";
 import type { Business, GameState, OfflineReport, TaskState } from "./types";
 
 export type Result<T = GameState> = { ok: true; s: T; msg?: string } | { ok: false; error: string };
@@ -44,17 +45,30 @@ export function satisfaction(b: Business, unpaid = 0): number {
   if (unpaid > 0) s -= 15;
   return Math.max(0, Math.min(100, s));
 }
-export function grossPerDay(b: Business, day: number, unpaid = 0): number {
-  const sec = SECTOR_MAP[b.type];
+/** Aynı ilde aynı sektörden kaç işletme var (rekabet için). Anahtar: "il:sektör". */
+export type CompMap = Map<string, number>;
+export function compMap(s: GameState): CompMap {
+  const m: CompMap = new Map();
+  for (const b of s.businesses) if (!b.paused) { const k = `${b.city ?? 0}:${b.type}`; m.set(k, (m.get(k) ?? 0) + 1); }
+  return m;
+}
+export const compOf = (m: CompMap | undefined, b: Business) => {
+  const fx = cityFx(b.city ?? 0, b.type);
+  return m ? competitionMult(m.get(`${b.city ?? 0}:${b.type}`) ?? 1, fx.comp) : 1;
+};
+export function grossPerDay(b: Business, day: number, unpaid = 0, comp = 1): number {
+  if (b.paused) return 0;
+  const sec = SECTOR_MAP[b.type]; const fx = cityFx(b.city ?? 0, b.type);
+  const grow = 1 + Math.min(3, day / 365) * fx.growth;
   const base = sec.revPerDay * sec.growth ** (b.level - 1) * STAR_MULT[b.stars];
   const sat = 0.7 + (0.5 * satisfaction(b, unpaid)) / 100;
-  return base * staffEff(b) * sat * marketFactor(day, sec) * (unpaid > 0 ? 0.9 : 1);
+  return base * staffEff(b) * sat * marketFactor(day, sec) * (unpaid > 0 ? 0.9 : 1) * fx.rev * grow * comp;
 }
 /** Bilet (müşteri başı) fiyatı; seviye ve yıldızla büyür. */
 const TICKET: Record<string, number> = { cay: 12, manav: 35, bakkal: 30, aksesuar: 90, yikama: 60, eticaret: 120, kafe: 45, tamir: 150, restoran: 110, market: 70 };
 export const ticketOf = (b: Business) => (TICKET[b.type] ?? 50) * (1 + 0.02 * (b.level - 1)) * (1 + 0.08 * (b.stars - 1));
 /** Günde karşılanan müşteri sayısı (gerçek gelirden türetilir). */
-export const servedPerDay = (b: Business, day: number, unpaid = 0) => grossPerDay(b, day, unpaid) / ticketOf(b);
+export const servedPerDay = (b: Business, day: number, unpaid = 0, comp = 1) => grossPerDay(b, day, unpaid, comp) / ticketOf(b);
 /** Binanın tam kadroyla karşılayabileceği müşteri/gün: seviye ve personel kapasitesiyle büyür. */
 export function capacityPerDay(b: Business, day: number): number {
   const full: Business = { ...b, staff: staffCap(b) };
@@ -64,15 +78,19 @@ export function capacityPerDay(b: Business, day: number): number {
 export const floorsOf = (level: number, stars = 1) => Math.min(8, 1 + Math.floor((level - 1) / 8) + Math.floor((stars - 1) / 2));
 export function opexPerDay(b: Business): number {
   const sec = SECTOR_MAP[b.type];
-  return sec.opexPerDay * (sec.growth ** (b.level - 1)) ** 0.85 * (1 + 0.05 * (b.stars - 1));
+  return sec.opexPerDay * (sec.growth ** (b.level - 1)) ** 0.85 * (1 + 0.05 * (b.stars - 1)) * cityFx(b.city ?? 0, b.type).opex;
 }
-export const salaryPerDay = (b: Business) => (b.staff * CONFIG.workerSalary) / CONFIG.payCycleDays;
-export const netPerDay = (b: Business, day: number, unpaid = 0) => grossPerDay(b, day, unpaid) - opexPerDay(b) - salaryPerDay(b);
+export const wageOf = (b: Business) => CONFIG.workerSalary * cityFx(b.city ?? 0, b.type).wage;
+export const salaryPerDay = (b: Business) => (b.staff * wageOf(b)) / CONFIG.payCycleDays;
+export const netPerDay = (b: Business, day: number, unpaid = 0, comp = 1) => grossPerDay(b, day, unpaid, comp) - (b.paused ? pausedCost(b) : opexPerDay(b)) - salaryPerDay(b);
+/** Faaliyeti durdurulan işletme: gelir yok; kira+bakım giderinin %40'ı devam eder (açıkça gösterilir). */
+export const pausedCost = (b: Business) => opexPerDay(b) * 0.4;
 export const businessValue = (b: Business) => Math.round(b.invested * 0.85);
-export const upgradeCost = (b: Business) => Math.round(SECTOR_MAP[b.type].cost * 0.45 * 1.15 ** (b.level - 1));
+export const setupCost = (type: string, city: number) => Math.round(SECTOR_MAP[type].cost * cityFx(city, type).setup);
+export const upgradeCost = (b: Business) => Math.round(setupCost(b.type, b.city ?? 0) * 0.45 * 1.15 ** (b.level - 1));
 export function starCost(b: Business): number | null {
   const r = STAR_REQ[b.stars + 1];
-  return r ? Math.round(SECTOR_MAP[b.type].cost * r.costMult) : null;
+  return r ? Math.round(setupCost(b.type, b.city ?? 0) * r.costMult) : null;
 }
 export function starBlockers(s: GameState, b: Business): string[] {
   const r = STAR_REQ[b.stars + 1];
@@ -85,7 +103,7 @@ export function starBlockers(s: GameState, b: Business): string[] {
   if (b.staff < need) out.push(`${need} personel gerekli (şu an ${b.staff})`);
   return out;
 }
-export const payroll = (s: GameState) => s.businesses.reduce((a, b) => a + b.staff, 0) * CONFIG.workerSalary;
+export const payroll = (s: GameState) => s.businesses.reduce((a, b) => a + b.staff * wageOf(b), 0);
 export function netWorth(s: GameState): number {
   return Math.floor(s.money + s.businesses.reduce((a, b) => a + businessValue(b), 0) - s.unpaid);
 }
@@ -131,9 +149,10 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
     if (dt < 1e-9) dt = Math.min(remaining, 1);
     const dayIdx = Math.floor(s.day);
     const boost = (s.boostUntil ?? 0) > s.day ? 2 : 1;
+    const cm = compMap(s);
     for (const b of s.businesses) {
-      const gross = grossPerDay(b, s.day, s.unpaid) * dt * boost;
-      const ox = Math.min(gross, opexPerDay(b) * dt);
+      const gross = grossPerDay(b, s.day, s.unpaid, compOf(cm, b)) * dt * boost;
+      const ox = b.paused ? pausedCost(b) * dt : Math.min(gross, opexPerDay(b) * dt);
       const net = gross - ox;
       tot.revenue += gross; tot.opex += ox;
       logDay(s, dayIdx, { income: gross, opex: ox, collected: net });
@@ -189,21 +208,70 @@ export function doubleOffline(s: GameState, r: OfflineReport): Result<{ s: GameS
 }
 
 // ---------- eylemler ----------
-export function buyBusiness(s: GameState, typeId: string, name?: string): Result {
+/** Kurulumdan önce tahmin: 1. seviye, minimum personel, ortalama talep, rekabetsiz. */
+export function projection(typeId: string, city: number) {
+  const sec = SECTOR_MAP[typeId], fx = cityFx(city, typeId);
+  const gross = sec.revPerDay * fx.rev, opex = sec.opexPerDay * fx.opex;
+  const wage = CONFIG.workerSalary * fx.wage, salary = (sec.minStaff * wage) / CONFIG.payCycleDays;
+  const setup = setupCost(typeId, city), hire = sec.minStaff * CONFIG.workerHire;
+  const net = gross - opex - salary;
+  return { gross, opex, salary, net, setup, hire, firstMonthSalary: sec.minStaff * wage, minCapital: setup + hire + sec.minStaff * wage, payback: net > 0 ? Math.ceil((setup + hire) / net) : Infinity };
+}
+export function branchName(s: GameState, typeId: string, city: number): string {
+  const sec = SECTOR_MAP[typeId], n = s.businesses.filter((b) => b.type === typeId && b.city === city).length + 1;
+  return `${sec.name} – ${CITY_MAP[city]?.name ?? "?"} ${n}. Şube`;
+}
+/** İşletme kurma: il ZORUNLU. Aynı ilde aynı türden sınırsız şube açılabilir (yalnızca para, seviye ve rekabet sınırlar). */
+export function buyBusiness(s: GameState, typeId: string, city: number, name?: string): Result {
   const sec = SECTOR_MAP[typeId];
   if (!sec) return fail("Bilinmeyen sektör");
+  if (!CITY_MAP[city]) return fail("Önce işletmenin açılacağı ili seçin");
   if (playerLevel(s.xp) < sec.reqLevel) return fail(`Oyuncu seviyesi ${sec.reqLevel} gerekli`);
-  if (s.money < sec.cost) return fail("Yetersiz nakit");
+  const cost = setupCost(typeId, city);
+  if (s.money < cost) return fail("Yetersiz nakit");
   const n = clone(s);
-  n.money -= sec.cost;
-  const same = n.businesses.filter((b) => b.type === typeId).length;
-  const cleaned = (name ?? "").trim().slice(0, 28);
+  n.money -= cost;
+  const cleaned = (name ?? "").trim().slice(0, 40);
   n.businesses.push({
-    uid: `b${n.seq++}`, type: typeId, name: cleaned || (same ? `${sec.name} ${same + 1}` : sec.name), level: 1, stars: 1,
-    staff: 0, pending: 0, founded: Math.floor(n.day), invested: sec.cost, totalEarned: 0,
+    uid: `b${n.seq++}`, type: typeId, city, name: cleaned || branchName(s, typeId, city), level: 1, stars: 1,
+    staff: s.businesses.length === 0 ? 1 : 0, pending: 0, founded: Math.floor(n.day), invested: cost, totalEarned: 0,   // ilk işletmede 1 yıldızlı personel ücretsiz işe alınır (maaşı normal işler)
   });
-  n.xp += Math.round(sec.cost / 40);
+  if (!n.hq) n.hq = city;
+  n.xp += Math.round(cost / 40);
   return { ok: true, s: updateTasks(n), msg: "İşletme kuruldu" };
+}
+/** Eski kayıtlardaki ilsiz işletmeye ücretsiz ve tek seferlik il seçimi. */
+export function assignCity(s: GameState, uid: string, city: number): Result {
+  const b0 = s.businesses.find((b) => b.uid === uid);
+  if (!b0) return fail("İşletme bulunamadı");
+  if (b0.city) return fail("Bu işletmenin ili zaten seçilmiş (tek seferlik hak kullanıldı)");
+  if (!CITY_MAP[city]) return fail("Geçersiz il");
+  const n = clone(s); const b = find(n, uid)!; b.city = city;
+  if (!n.hq) n.hq = city;
+  return { ok: true, s: n, msg: `${CITY_MAP[city].name} seçildi` };
+}
+export const cityless = (s: GameState) => s.businesses.filter((b) => !b.city);
+export function setHq(s: GameState, city: number): Result {
+  if (!CITY_MAP[city]) return fail("Geçersiz il");
+  const n = clone(s); n.hq = city; return { ok: true, s: n, msg: "Genel merkez güncellendi" };
+}
+/** Faaliyeti durdur / yeniden başlat. */
+export function setPaused(s: GameState, uid: string, paused: boolean): Result {
+  const b0 = s.businesses.find((b) => b.uid === uid);
+  if (!b0) return fail("İşletme bulunamadı");
+  const n = clone(s); find(n, uid)!.paused = paused;
+  return { ok: true, s: n, msg: paused ? "Faaliyet durduruldu" : "Faaliyet yeniden başladı" };
+}
+export interface CityStats { count: number; staff: number; value: number; gross: number; expense: number; net: number; byType: Record<string, number> }
+export function cityStats(s: GameState, city: number): CityStats {
+  const cm = compMap(s), r: CityStats = { count: 0, staff: 0, value: 0, gross: 0, expense: 0, net: 0, byType: {} };
+  for (const b of s.businesses) {
+    if (b.city !== city) continue;
+    const g = grossPerDay(b, s.day, s.unpaid, compOf(cm, b)), x = (b.paused ? pausedCost(b) : opexPerDay(b)) + salaryPerDay(b);
+    r.count++; r.staff += b.staff; r.value += businessValue(b); r.gross += g; r.expense += x; r.net += g - x;
+    r.byType[b.type] = (r.byType[b.type] ?? 0) + 1;
+  }
+  return r;
 }
 const find = (n: GameState, uid: string) => n.businesses.find((b) => b.uid === uid);
 
@@ -330,7 +398,8 @@ export function migrate(s: GameState): GameState {
 }
 export function incomeSummary(s: GameState) {
   const day = Math.floor(s.day);
-  const gross = s.businesses.reduce((a, b) => a + grossPerDay(b, s.day, s.unpaid), 0);
-  const exp = s.businesses.reduce((a, b) => a + opexPerDay(b) + salaryPerDay(b), 0);
+  const cm = compMap(s);
+  const gross = s.businesses.reduce((a, b) => a + grossPerDay(b, s.day, s.unpaid, compOf(cm, b)), 0);
+  const exp = s.businesses.reduce((a, b) => a + (b.paused ? pausedCost(b) : opexPerDay(b)) + salaryPerDay(b), 0);
   return { dailyIncome: gross, dailyExpense: exp, monthlyNet: (gross - exp) * 30, day };
 }
