@@ -66,7 +66,7 @@ $("#go").onclick = async () => {
   catch (e) { $("#lmsg").textContent = "Giriş başarısız."; }
 };
 $("#pw").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#go").click(); });
-const tabs = { "İstatistikler": stats, "Oyuncular": players, "Şüpheli hesaplar": suspicious, "Klanlar": clans, "Klan günlüğü": clanLog, "Hesap olayları": accEvents, "Bankacılık": bankCfg, "Ekonomi / Denge": balance, "İşlem kayıtları": audit };
+const tabs = { "İstatistikler": stats, "Oyuncular": players, "Şüpheli hesaplar": suspicious, "Klanlar": clans, "Klan günlüğü": clanLog, "Hesap olayları": accEvents, "Bankacılık": bankCfg, "Ekonomi Denge Merkezi": econCenter, "Ekonomi / Denge": balance, "İşlem kayıtları": audit };
 function start() {
   $("#login").hidden = true; $("#app").hidden = false; $("#logout").hidden = false;
   const nav = $("#tabs"); nav.innerHTML = "";
@@ -87,12 +87,14 @@ async function players() {
   const rows = await api("/admin/players");
   $("#view").innerHTML = `<div class="card"><table><tr><th>Oyuncu</th><th>Net servet</th><th>Nakit</th><th>Son aktif</th><th>Durum</th><th></th></tr>` +
     rows.map((p) => `<tr><td>${esc(p.username || p.id.slice(0, 8))}</td><td>${fmt(p.validated_net_worth)}</td><td>${fmt(p.money)}</td><td>${esc(new Date(p.last_seen).toLocaleString("tr-TR"))}</td>
-    <td>${p.flagged ? '<span class="flag">işaretli</span>' : ""} ${p.banned_until && new Date(p.banned_until) > new Date() ? "yasaklı" : ""}</td>
-    <td><button data-detail="${esc(p.id)}">Ayrıntı</button> <button class="sec" data-ledger="${esc(p.id)}">Defter</button> <button class="bad" data-ban="${esc(p.id)}">24s yasakla</button> <button class="sec" data-unban="${esc(p.id)}">Yasağı kaldır</button></td></tr>`).join("") + `</table></div><div id="sub"></div>`;
+    <td>${p.is_test ? '<span class="flag" style="background:#456">TEST</span>' : ""}${p.econ_reset_pending ? " sıfırlama bekliyor" : ""} ${p.flagged ? '<span class="flag">işaretli</span>' : ""} ${p.banned_until && new Date(p.banned_until) > new Date() ? "yasaklı" : ""}</td>
+    <td><button data-detail="${esc(p.id)}">Ayrıntı</button> <button class="sec" data-ledger="${esc(p.id)}">Defter</button> <button class="bad" data-ban="${esc(p.id)}">24s yasakla</button> <button class="sec" data-unban="${esc(p.id)}">Yasağı kaldır</button> <button class="sec" data-test="${esc(p.id)}" data-val="${p.is_test ? 0 : 1}">${p.is_test ? "Test işaretini kaldır" : "Test hesabı yap"}</button> ${p.is_test ? `<button class="bad" data-econreset="${esc(p.id)}">Ekonomiyi sıfırla</button>` : ""}</td></tr>`).join("") + `</table></div><div id="sub"></div>`;
   $("#view").onclick = async (e) => {
     const t = e.target;
     if (t.dataset.ban) { await api(`/admin/players/${t.dataset.ban}/ban`, "POST", { hours: 24 }); run(players); }
     if (t.dataset.unban) { await api(`/admin/players/${t.dataset.unban}/ban`, "POST", { hours: 0 }); run(players); }
+    if (t.dataset.test) { await api(`/admin/users/${t.dataset.test}/test`, "PUT", { value: t.dataset.val === "1" }); run(players); }
+    if (t.dataset.econreset) { if (confirm("Bu TEST hesabının işletmeleri, parası ve XP'si bir sonraki açılışta sıfırlanacak (isim korunur). Emin misin?")) { await api(`/admin/users/${t.dataset.econreset}/economy-reset`, "POST"); run(players); } }
     if (t.dataset.detail) return run(() => playerDetail(t.dataset.detail));
     if (t.dataset.ledger) { const l = await api("/admin/ledger/" + t.dataset.ledger); $("#sub").innerHTML = `<div class="card"><h3 style="margin-top:0">İşlem defteri (son 200)</h3><table><tr><th>İşlem kimliği</th><th>Tutar</th><th>Neden</th><th>Bakiye</th><th>Zaman</th></tr>` + l.map((x) => `<tr><td>${esc(x.client_tx_id)}</td><td>${fmt(x.delta)}</td><td>${esc(x.reason)}</td><td>${fmt(x.balance_after)}</td><td>${esc(new Date(x.created_at).toLocaleString("tr-TR"))}</td></tr>`).join("") + "</table></div>"; }
   };
@@ -165,6 +167,22 @@ async function bankCfg() {
     <textarea id="bc" style="width:100%;height:340px;font-family:monospace">${esc(JSON.stringify(val, null, 2))}</textarea>
     <p><button id="save">Kaydet</button></p></div>`;
   $("#save").onclick = async () => { try { await api("/admin/bank", "PUT", JSON.parse($("#bc").value)); $("#msg").textContent = "Kaydedildi."; } catch (e) { $("#msg").textContent = "Hata: " + e.message; } };
+}
+const ECON_FIELDS = [["revMult", "Genel gelir çarpanı", 0.5, 2], ["opexMult", "Gider çarpanı", 0.5, 2], ["wageMult", "Maaş çarpanı", 0.5, 2], ["upgradeMult", "Geliştirme maliyeti çarpanı", 0.5, 2], ["xpRate", "XP çarpanı", 0.25, 3], ["bonusCap", "Bonus üst sınırı (yıldız×personel)", 1.5, 5], ["loanLimitMult", "Kredi limiti çarpanı (seviye tavanı)", 0.2, 3], ["offlineCapHours", "Çevrimdışı kazanç sınırı (saat)", 1, 12], ["dailyXpBase", "Günlük tekrar XP tabanı", 20, 1000], ["dailyXpPerLevel", "Seviye başına ek günlük XP", 0, 100]];
+async function econCenter() {
+  const cur = await api("/admin/economy"); const c = cur.config || {};
+  $("#view").innerHTML = `<div class="card"><h3 style="margin-top:0">Ekonomi Denge Merkezi</h3>
+    <p style="color:var(--mut)">Sürüm: <b>${cur.version}</b> · Son güncelleme: ${dt(cur.updated_at)}. Değerler sınırlar içinde doğrulanır; oyuncular uygulamayı açınca yeni ayarı alır. <b>İmzalanmış kredilerin şartları geriye dönük DEĞİŞMEZ.</b> Zaman hızı (5 dk = 1 oyun günü) bu panelden değişmez. Her kayıt "İşlem kayıtları"na eski/yeni değerle yazılır.</p>
+    <table>${ECON_FIELDS.map(([k, l, lo, hi]) => `<tr><td>${l}</td><td><input id="e_${k}" type="number" step="any" min="${lo}" max="${hi}" value="${c[k] ?? ""}" placeholder="varsayılan"> <small>(${lo}–${hi})</small></td></tr>`).join("")}</table>
+    <p>Sektör çarpanları (JSON, örn. {"cay":0.9,"market":1.1}; 0.3–3):<br><textarea id="e_sec" style="width:100%;height:60px;font-family:monospace">${esc(JSON.stringify(c.sectorMult || {}))}</textarea></p>
+    <p>Sektör açılış seviyeleri (JSON, örn. {"market":25}):<br><textarea id="e_unl" style="width:100%;height:60px;font-family:monospace">${esc(JSON.stringify(c.unlock || {}))}</textarea></p>
+    <p><button id="save">Kaydet</button> <button class="bad" id="defaults">Varsayılana dön</button></p></div>`;
+  $("#save").onclick = async () => { try {
+    const o = {}; for (const [k] of ECON_FIELDS) { const v = $("#e_" + k).value; if (v !== "") o[k] = Number(v); }
+    o.sectorMult = JSON.parse($("#e_sec").value || "{}"); o.unlock = JSON.parse($("#e_unl").value || "{}");
+    await api("/admin/economy", "PUT", o); $("#msg").textContent = "Kaydedildi."; run(econCenter);
+  } catch (e) { $("#msg").textContent = "Hata: " + e.message; } };
+  $("#defaults").onclick = async () => { if (confirm("Tüm ekonomi ayarları varsayılana dönsün mü?")) { await api("/admin/economy/defaults", "POST"); run(econCenter); } };
 }
 async function audit() {
   const rows = await api("/admin/audit");

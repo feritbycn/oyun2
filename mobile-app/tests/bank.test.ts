@@ -6,7 +6,7 @@ import { BANK_CFG, newBank } from "../src/engine/bank";
 const T0 = 1_700_000_000_000;
 function rich(cash = 200_000) {
   let s = E.newGame("B", T0); s.xp = 1e6; s.money = 100_000;
-  const r = E.buyBusiness(s, "bakkal", 6); if (!r.ok) throw new Error(r.error); s = r.s; s.money = cash; s.businesses[0].staff = 1;
+  const r = E.buyBusiness(s, "bakkal", 6); if (!r.ok) throw new Error(r.error); s = r.s; s.money = cash; s.businesses[0].staff = 1; s.businesses[0].level = 80;
   return s;
 }
 const ok = <T extends E.Result>(r: T) => { if (!r.ok) throw new Error((r as any).error); return r.s; };
@@ -21,9 +21,22 @@ describe("banka kilidi ve limit", () => {
   it("limit servetle büyür, sabit tavan yok; borçla azalır", () => {
     const a = rich(100_000), b = rich(1e12);
     expect(K.creditLimit(a).limit).toBeGreaterThanOrEqual(10_000);
-    expect(K.creditLimit(b).limit).toBeGreaterThan(1e11);
+    expect(K.creditLimit(b).limit).toBeGreaterThan(K.creditLimit(a).limit);
+    expect(K.creditLimit(b).limit).toBeLessThanOrEqual(K.levelLoanCap(E.playerLevel(b.xp)));   // seviye tavanı
     const s2 = ok(K.takeLoan(a, "isletme", 20_000, 12));
     expect(K.creditLimit(s2).available).toBeLessThan(K.creditLimit(a).available);
+  });
+});
+describe("kredi kuralları (denge)", () => {
+  it("taksit toplamı aylık net kârın %55'ini geçemez", () => {
+    const s = rich(1e9); const r = K.quoteLoan(s, "isletme", 5_000_000, 3); expect(r.ok).toBe(false); expect(r.err.join()).toMatch(/%55/);
+  });
+  it("art arda kredi bekleme süresine takılır; süre sonra çekilebilir", () => {
+    const s = ok(K.takeLoan(rich(1e7), "isletme", 10_000, 12)); const r = K.quoteLoan(s, "isletme", 10_000, 12);
+    expect(r.err.join()).toMatch(/beklemelisin/); const t = structuredClone(s); t.day += 8; expect(K.quoteLoan(t, "isletme", 10_000, 12).err.join()).not.toMatch(/beklemelisin/);
+  });
+  it("düşük seviyede limit seviye tavanıyla sınırlı", () => {
+    const s = rich(1e12); s.xp = 0; expect(K.creditLimit(s).limit).toBeLessThanOrEqual(K.levelLoanCap(1));
   });
 });
 describe("kredi çekme ve faiz", () => {
@@ -57,7 +70,7 @@ describe("otomatik taksit tahsilatı", () => {
   });
   it("çevrimdışıyken de taksitler işlenir (işletmesiz bile)", () => {
     let s = ok(K.takeLoan(rich(1_000_000), "isletme", 12_000, 12)); s.businesses = []; s.lastReal = T0;
-    const r = E.applyOffline(s, T0 + 3 * 3600 * 1000); expect(r.s.bank!.loans[0].paidN).toBeGreaterThanOrEqual(5); expect(r.report?.loanPaid).toBeGreaterThan(0);
+    const r = E.applyOffline(s, T0 + 8 * 3600 * 1000); expect(r.s.bank!.loans[0].paidN).toBeGreaterThanOrEqual(3); expect(r.report?.loanPaid).toBeGreaterThan(0);
   });
   it("saat geri alınınca ilerleme/tahsilat geriye gitmez", () => {
     let s = ok(K.takeLoan(rich(), "isletme", 12_000, 12)); const r = E.applyOffline(s, s.lastReal - 3 * 3600 * 1000);

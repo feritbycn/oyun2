@@ -1,6 +1,7 @@
 // Banka işlemleri (oyuncu eylemleri). Hepsi ya tamamen uygulanır ya hiç (kopya üzerinde çalışıp döner).
 import { BANK_CFG, MONTH, bankStep, debtOf, depositsTotal, newBank, round2, scoreMult, type BankState, type Loan } from "./bank";
 import * as E from "./economy";
+import { ECON, playerLevel } from "./xp";
 import type { GameState } from "./types";
 
 type R = E.Result;
@@ -24,13 +25,17 @@ export function tierOf(s: GameState) {
   for (const x of BANK_CFG.tiers) if (w >= x.worth && sc >= x.score) t = x;
   return t;
 }
+/** Oyuncu seviyesine bağlı mutlak kredi tavanı: 5.000 × seviye^2,2 (varlık/kâr kuralları bunun altında kalır). */
+export const levelLoanCap = (lvl: number) => Math.round(5000 * Math.pow(Math.max(1, lvl), 2.2) * ECON.loanLimitMult);
+export const INST_MAX_RATIO = 0.55, LOAN_COOLDOWN_DAYS = 7;
 export function creditLimit(s: GameState) {
   const assets = s.money + s.businesses.reduce((a, b) => a + E.businessValue(b), 0) + depositsTotal(s);
   const t = tierOf(s), c = BANK_CFG.limit;
   const raw = Math.max(BANK_CFG.startLimit, c.worthShare * assets + c.monthlyNetMult * Math.max(0, monthlyNet(s)));
-  const limit = Math.round(raw * scoreMult(bank(s).score) * (1 + t.id * 0.1) / 100) * 100;
+  const lvlCap = levelLoanCap(playerLevel(s.xp));
+  const limit = Math.min(lvlCap, Math.round(raw * scoreMult(bank(s).score) * (1 + t.id * 0.1) / 100) * 100);
   const debt = debtOf(s);
-  return { limit, debt, available: Math.max(0, limit - debt), tier: t };
+  return { limit, lvlCap, debt, available: Math.max(0, limit - debt), tier: t };
 }
 export const blocked = (s: GameState) => (bank(s).loans.some((l) => l.lateMonths >= BANK_CFG.lateBlockMonths) ? `Gecikmiş borcun ${BANK_CFG.lateBlockMonths}+ aydır ödenmedi: yeni kredi kapalı. Önce borcunu kapat veya yapılandır.` : null);
 export function interestRate(s: GameState, type: string, months: number, discNext: boolean) {
@@ -58,6 +63,9 @@ export function quoteLoan(s: GameState, type: string, amount: number, months: nu
   if (principal > cl.available) err.push(`Kullanılabilir limit ${fmt(cl.available)}`);
   const r = rate ?? 0, total = round2(principal * (1 + r)), inst = round2(total / months);
   const mn = monthlyNet(s), curInst = b.loans.reduce((a, l) => a + l.inst, 0);
+  if (curInst + inst > mn * INST_MAX_RATIO) err.push(`Toplam taksit aylık net kârın %${Math.round(INST_MAX_RATIO * 100)}'ini geçemez (bu kredi ile %${mn > 0 ? Math.round((curInst + inst) / mn * 100) : "∞"})`);
+  const last = b.loans.reduce((a, l) => Math.max(a, l.takenDay), -1e9);
+  if (s.day - last < LOAN_COOLDOWN_DAYS) err.push(`Yeni kredi için ${Math.ceil(LOAN_COOLDOWN_DAYS - (s.day - last))} oyun günü beklemelisin`);
   return { ok: err.length === 0, err, principal, rate: r, interest: round2(total - principal), total, months, inst, last: round2(total - inst * (months - 1)),
     firstDue: s.day + MONTH, lastDue: s.day + MONTH * months, monthlyNet: mn, ratio: mn > 0 ? (curInst + inst) / mn : Infinity, cashAfter: s.money + principal, adApplied: !!b.discNext };
 }

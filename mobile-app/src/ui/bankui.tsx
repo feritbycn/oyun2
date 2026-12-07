@@ -4,6 +4,7 @@ import * as K from "../engine/bankops";
 import * as E from "../engine/economy";
 import { gameDate, tl } from "../engine/format";
 import type { GameState } from "../engine/types";
+import { CONFIG } from "../engine/data";
 import { ConfirmBtn, SheetHead } from "./hire";
 
 type Act = (r: E.Result, e?: React.MouseEvent, fx?: string) => boolean;
@@ -68,7 +69,7 @@ function Take({ s, act, init, done }: { s: GameState; act: Act; init?: number; d
     <div className="chips" style={{ marginTop: 6 }}>{[0.25, 0.5, 1].map((f) => <button key={f} className="btn ghost" onClick={() => setAmount(Math.floor(Math.min(cl.available, ty.maxPrincipal) * f / 100) * 100)}>%{f * 100}</button>)}</div>
     <h2>Vade (oyun ayı)</h2>
     <div className="chips">{TERMS.filter((t) => t >= ty.minTerm && t <= ty.maxTerm).map((t) => <button key={t} className={"btn " + (t === months ? "gold" : "ghost")} onClick={() => setMonths(t)}>{t} ay</button>)}</div>
-    <small style={{ color: "var(--mut)" }}>1 oyun ayı = 30 gün = 30 gerçek dakika. {months} ay ≈ {months / 2} gerçek saat.</small>
+    <small style={{ color: "var(--mut)" }}>1 oyun ayı = 30 gün = {CONFIG.dayRealSec * 30 / 60} gerçek dakika. {months} ay ≈ {Math.round(months * CONFIG.dayRealSec * 30 / 3600 * 10) / 10} gerçek saat.</small>
     <div className="items" style={{ marginTop: 8 }}>
       <Row k="Çekilecek kredi" v={tl(q.principal)} /><Row k="Toplam faiz" v={tl(q.interest) + (q.adApplied ? " (reklam indirimi dahil)" : "")} />
       <Row k="Toplam geri ödeme" v={tl(q.total)} /><Row k="Aylık taksit" v={tl(q.inst)} /><Row k="Taksit sayısı" v={String(q.months)} />

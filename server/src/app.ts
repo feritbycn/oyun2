@@ -145,11 +145,11 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     const top = await db.query(
       `select u.id, coalesce(u.username, 'Oyuncu-' || substr(u.id::text,1,6)) as name, e.validated_net_worth as net_worth
        from player_economy e join users u on u.id=e.user_id
-       where u.flagged = false and (u.banned_until is null or u.banned_until < now())
+       where u.flagged = false and u.is_test = false and (u.banned_until is null or u.banned_until < now())
        order by e.validated_net_worth desc, u.created_at asc limit 100`);
     const me = await db.query<{ rank: string; net_worth: string }>(
       `select (select count(*) from player_economy e2 join users u2 on u2.id=e2.user_id
-               where u2.flagged=false and e2.validated_net_worth > e.validated_net_worth) + 1 as rank,
+               where u2.flagged=false and u2.is_test=false and e2.validated_net_worth > e.validated_net_worth) + 1 as rank,
               e.validated_net_worth as net_worth
        from player_economy e where e.user_id=$1`, [uid]);
     return { top: top.rows, me: me.rows[0] ? { rank: Number(me.rows[0].rank), net_worth: Number(me.rows[0].net_worth) } : null };
@@ -164,7 +164,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   });
   app.get("/admin/players", { preHandler: app.authAdmin }, async () => {
     const r = await db.query(
-      `select u.id, u.username, u.created_at, u.last_seen, u.flagged, u.flag_reason, u.banned_until,
+      `select u.id, u.username, u.created_at, u.last_seen, u.flagged, u.flag_reason, u.banned_until, u.is_test, u.econ_reset_pending,
               e.money, e.validated_net_worth, e.reported_net_worth
        from users u left join player_economy e on e.user_id=u.id order by e.validated_net_worth desc nulls last limit 200`);
     return r.rows;
@@ -223,6 +223,50 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     await db.query("insert into admin_audit(actor, action, detail) values ('admin','bank_config',$1)", [JSON.stringify(b.data).slice(0, 2000)]);
     return { ok: true };
   });
+  // ---------- Ekonomi Denge Merkezi ----------
+  // Sınırlar: istemci ayrıca kendi içinde kıstırır. Sürüm artınca eski ayarlar geriye dönük borç/kredi şartlarını DEĞİŞTİRMEZ (krediler imzalandığı andaki şartları istemcide saklar).
+  const ECON_LIMITS: Record<string, [number, number]> = { revMult: [0.5, 2], bonusCap: [1.5, 5], xpRate: [0.25, 3], opexMult: [0.5, 2], wageMult: [0.5, 2], upgradeMult: [0.5, 2], loanLimitMult: [0.2, 3], offlineCapHours: [1, 12], dailyXpBase: [20, 1000], dailyXpPerLevel: [0, 100] };
+  const econSchema = z.object({
+    revMult: z.number().optional(), bonusCap: z.number().optional(), xpRate: z.number().optional(), opexMult: z.number().optional(), wageMult: z.number().optional(),
+    upgradeMult: z.number().optional(), loanLimitMult: z.number().optional(), offlineCapHours: z.number().optional(), dailyXpBase: z.number().optional(), dailyXpPerLevel: z.number().optional(),
+    sectorMult: z.record(z.string().max(30), z.number().min(0.3).max(3)).optional(), unlock: z.record(z.string().max(30), z.number().int().min(1).max(200)).optional(),
+  }).strict();
+  const loadEcon = async () => ((await db.query("select config, version, updated_at from econ_config where id=1")).rows[0] as any) ?? { config: {}, version: 0, updated_at: null };
+  app.get("/v1/config/economy", async () => { const r = await loadEcon(); return { ...r.config, _v: r.version }; });
+  app.get("/admin/economy", { preHandler: app.authAdmin }, async () => loadEcon());
+  app.put("/admin/economy", { preHandler: app.authAdmin }, async (req, rep) => {
+    const b = econSchema.safeParse(req.body);
+    if (!b.success) return rep.code(400).send({ error: "invalid", detail: b.error.issues.slice(0, 3).map((i) => i.path.join(".") + ": " + i.message) });
+    for (const [k, [lo, hi]] of Object.entries(ECON_LIMITS)) { const v = (b.data as any)[k]; if (v !== undefined && (v < lo || v > hi)) return rep.code(400).send({ error: "out_of_range", detail: `${k} ${lo}–${hi} arasında olmalı` }); }
+    const cur = await loadEcon();
+    await db.query("insert into econ_config(id, config, version) values (1, $1, 1) on conflict (id) do update set config=$1, version=econ_config.version+1, updated_at=now()", [JSON.stringify(b.data)]);
+    await db.query("insert into admin_audit(actor, action, detail) values ('admin','economy_config',$1)", [JSON.stringify({ old: cur.config, new: b.data }).slice(0, 4000)]);
+    return { ok: true, version: cur.version + 1 };
+  });
+  app.post("/admin/economy/defaults", { preHandler: app.authAdmin }, async () => {
+    await db.query("insert into econ_config(id, config, version) values (1, '{}', 1) on conflict (id) do update set config='{}', version=econ_config.version+1, updated_at=now()");
+    await db.query("insert into admin_audit(actor, action, detail) values ('admin','economy_defaults','{}')");
+    return { ok: true };
+  });
+  // Test hesabı: sıralamadan çıkar. Ekonomi sıfırlama: bir sonraki oyun açılışında istemci ekonomiyi yeni oyuna çevirir (isim/avatar korunur).
+  app.put("/admin/users/:id/test", { preHandler: app.authAdmin }, async (req, rep) => {
+    const id = z.string().uuid().safeParse((req.params as any).id), b = z.object({ value: z.boolean() }).safeParse(req.body);
+    if (!id.success || !b.success) return rep.code(400).send({ error: "invalid" });
+    await db.query("update users set is_test=$2 where id=$1", [id.data, b.data.value]);
+    await db.query("insert into admin_audit(actor, action, detail) values ('admin','user_test',$1)", [JSON.stringify({ id: id.data, value: b.data.value })]);
+    return { ok: true };
+  });
+  app.post("/admin/users/:id/economy-reset", { preHandler: app.authAdmin }, async (req, rep) => {
+    const id = z.string().uuid().safeParse((req.params as any).id); if (!id.success) return rep.code(400).send({ error: "invalid" });
+    const u = await db.query<{ is_test: boolean }>("select is_test from users where id=$1", [id.data]);
+    if (!u.rows[0]) return rep.code(404).send({ error: "not_found" });
+    if (!u.rows[0].is_test) return rep.code(409).send({ error: "not_test_account", detail: "Ekonomi sıfırlama yalnızca test hesaplarına uygulanır (önce 'test hesabı' olarak işaretle)." });
+    await db.query("update users set econ_reset_pending=true where id=$1", [id.data]);
+    await db.query("insert into admin_audit(actor, action, detail) values ('admin','economy_reset',$1)", [JSON.stringify({ id: id.data })]);
+    return { ok: true };
+  });
+  app.get("/v1/me/econ-reset", { preHandler: app.authUser }, async (req) => ({ pending: !!((await db.query<{ econ_reset_pending: boolean }>("select econ_reset_pending from users where id=$1", [(req.user as { sub: string }).sub])).rows[0]?.econ_reset_pending) }));
+  app.post("/v1/me/econ-reset/ack", { preHandler: app.authUser }, async (req) => { await db.query("update users set econ_reset_pending=false where id=$1", [(req.user as { sub: string }).sub]); return { ok: true }; });
   app.get("/admin/balance", { preHandler: app.authAdmin }, async () => loadBalance());
   app.put("/admin/balance", { preHandler: app.authAdmin }, async (req, rep) => {
     const b = z.object({

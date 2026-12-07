@@ -47,7 +47,12 @@ export interface GameState {
   created?: number;          // ilk oyun başlangıcı (ms)
   costCutUntil?: number;     // malzeme paketi: işletme gideri −%25 bitiş günü
   renames?: number;
-  bank?: import("./bank").BankState;            // personel piyasası yenileme sayacı                // genel merkez ili (plaka)
+  bank?: import("./bank").BankState;
+  xpd?: { d: number; n: number };
+  seen?: { sec: string[]; city: number[]; first?: boolean };
+  q?: import("./xp").QuestState;
+  ev?: number;                 // ekonomi sürümü (2 = dengelenmiş)
+  econNote?: string;            // personel piyasası yenileme sayacı                // genel merkez ili (plaka)
 }
 export interface OfflineReport {
   loanPaid?: number;

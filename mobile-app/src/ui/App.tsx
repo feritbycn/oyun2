@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CONFIG, LEAGUES, priceList, PLANNED_SECTORS, SECTORS, SECTOR_MAP, STAR_NAMES, MAX_LEVEL } from "../engine/data";
 import * as E from "../engine/economy";
+import { applyEconCfg, claimQuest, ensureQuests, questProg } from "../engine/xp";
 import { CITY_MAP, plateStr } from "../engine/cities";
 import { dur, gameDate, tl } from "../engine/format";
 import { load, save, wipe } from "../engine/storage";
 import type { Business, GameState, OfflineReport } from "../engine/types";
-import { online, serverUrl, setServerUrl } from "../net";
+import { api, online, serverUrl, setServerUrl } from "../net";
 import * as N from "../notify";
 import { ConfirmBtn, HireSheet, SheetHead, Staff } from "./hire";
 import { Icon } from "./icons";
@@ -104,6 +105,12 @@ export default function App() {
       else N.cancelAll();
     };
     document.addEventListener("visibilitychange", onVis); return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+  useEffect(() => {
+    if (!online()) return;
+    fetch(serverUrl() + "/v1/config/economy").then((r) => r.json()).then((c) => applyEconCfg(c)).catch(() => {});
+    // yönetici test hesabının ekonomisini sıfırlattıysa: isim korunur, ekonomi yeni oyuna döner
+    api("/v1/me/econ-reset").then((r: any) => { if (r?.pending) { setS((cur) => cur ? { ...E.newGame(cur.name, Date.now()), econNote: "Yönetici bu test hesabının ekonomisini sıfırladı." } : cur); api("/v1/me/econ-reset/ack", "POST").catch(() => {}); } }).catch(() => {});
   }, []);
   useEffect(() => { if (online()) fetch(serverUrl() + "/v1/config/bank").then((r) => r.json()).then((c) => applyBankCfg(c)).catch(() => {}); }, []);
 
@@ -301,6 +308,9 @@ function Home({ s, act, setTab, setSheet }: { s: GameState; act: Act; setTab: (t
     </div>
     <div>
       {T.length > 0 && <><h2 style={{ marginTop: 0 }}>Patron Asistanı</h2>{T.map((t, i) => <div className="tip" key={i}>💡 {t}</div>)}</>}
+      {s.econNote && <div className="card"><b>⚖ Ekonomi güncellendi</b><br /><small style={{ color: "var(--mut)" }}>{s.econNote}</small><button className="btn ghost full" onClick={(e) => act({ ok: true, s: { ...s, econNote: undefined }, msg: "Tamam" }, e)}>Anladım</button></div>}
+      <h2>Günlük / haftalık görevler</h2>
+      <QuestList s={s} act={act} />
       <h2>Görevler</h2>
       {s.tasks.map((t) => { const d = E.TASKS.find((x) => x.id === t.id)!; return (
         <div key={t.id} className={`card task ${t.done ? "done" : ""}`}>
@@ -421,7 +431,7 @@ function Settings({ s, setS, close, say }: { s: GameState; setS: (x: GameState) 
       <h2>Sunucu adresi</h2>
       <input className="txt" placeholder="https://sunucum.example.com (boş = yerel demo)" value={url} onChange={(e) => setUrl(e.target.value)} />
       <div style={{ height: 6 }} /><button className="btn ghost full" onClick={() => { setServerUrl(url); location.reload(); }}>Kaydet ve yeniden yükle</button>
-      <div className="note">Adres sohbet, sıralama, klan, hesap aktarma ve yönetici yüklemeleri için kullanılır. Oyun ekonomisi hâlâ cihazda hesaplanır; sunucu yalnızca servet artış hızını denetler, tam hile koruması değildir. Oyun zamanı: 1 gerçek dakika = 1 oyun günü; çevrimdışı sınır {s.offlineCapHours} saat.</div>
+      <div className="note">Adres sohbet, sıralama, klan, hesap aktarma ve yönetici yüklemeleri için kullanılır. Oyun ekonomisi hâlâ cihazda hesaplanır; sunucu yalnızca servet artış hızını denetler, tam hile koruması değildir. Oyun zamanı: 5 gerçek dakika = 1 oyun günü; çevrimdışı sınır {s.offlineCapHours} saat.</div>
       {!conf ? <button className="btn red full" onClick={() => setConf(true)}>İlerlemeyi sıfırla</button>
         : <button className="btn red full" onClick={() => { wipe(); location.reload(); }}>Emin misin? Tüm ilerleme silinecek</button>}
       <div style={{ height: 8 }} /><button className="btn ghost full" onClick={close}>Kapat</button>
@@ -429,6 +439,15 @@ function Settings({ s, setS, close, say }: { s: GameState; setS: (x: GameState) 
   );
 }
 
+function QuestList({ s, act }: { s: GameState; act: Act }) {
+  ensureQuests(s); const q = s.q!, all = [...q.list, ...(q.wk ? [q.wk] : [])];
+  return <>{all.map((x) => { const p = questProg(s, x), done = p >= x.target; return (
+    <div key={x.id} className={`card task ${done ? "done" : ""}`}>
+      <div className="chk">{done ? "✓" : ""}</div>
+      <div className="sp"><b>{x.wk ? "Haftalık: " : ""}{x.t}</b><br /><small style={{ color: "var(--mut)" }}>{x.money ? `${tl(p)} / ${tl(x.target)}` : `${p} / ${x.target}`} · +{tl(x.xp)} XP</small></div>
+      {x.claimed ? <small>Alındı</small> : <button className="btn gold" disabled={!done} onClick={(e) => { const r = claimQuest(s, x.id); act(r.ok ? { ok: true, s: r.s, msg: r.msg } : { ok: false, error: r.error }, e, r.ok ? r.msg : undefined); }}>Al</button>}
+    </div>); })}</>;
+}
 function Detail({ s, b, close, act, setSheet }: { s: GameState; b: Business; close: () => void; act: Act; setSheet: (x: any) => void }) {
   const sec = SECTOR_MAP[b.type], [nm, setNm] = useState(b.name), [more, setMore] = useState(false), [conf, setConf] = useState(false), cm = E.compMap(s), comp = E.compOf(cm, b);
   const bl = E.starBlockers(s, b), sc = E.starCost(b), pr = E.problems(s, b), net = E.netPerDay(b, s.day, s.unpaid, comp);
@@ -439,6 +458,7 @@ function Detail({ s, b, close, act, setSheet }: { s: GameState; b: Business; clo
     ["Müşteri/gün", `${Math.round(E.servedPerDay(b, s.day, s.unpaid, comp))} / ${Math.round(E.capacityPerDay(b, s.day))}`], ["Müşteri ücreti", tl(E.ticketOf(b))],
     ["Personel", `${b.staff} / ${E.staffCap(b)} (min ${sec.minStaff})`], ["Memnuniyet", `%${E.satisfaction(b, s.unpaid)}`],
     ["Seviye", `${b.level} / ${MAX_LEVEL}`], ["Bina", `${E.floorsOf(b.level, b.stars)} katlı`],
+    ["Gelir çarpanları", `seviye ×${E.revenueParts(b).levelMult.toFixed(2)} · yıldız/personel ×${E.revenueParts(b).bonus.toFixed(2)}${E.revenueParts(b).capped ? " (sınırda)" : ""}`],
     ["İl", b.city ? `${CITY_MAP[b.city].name} (${plateStr(b.city)})` : "seçilmedi"], ["Toplam kazanç", tl(b.totalEarned)],
   ];
   return (
@@ -448,6 +468,7 @@ function Detail({ s, b, close, act, setSheet }: { s: GameState; b: Business; clo
       <div className="row" style={{ marginBottom: 8 }}><button className="btn sp" onClick={() => setSheet({ k: "hire", uid: b.uid })}>Personel ({b.staff}/{E.staffCap(b)})</button>
         <button className="btn gold sp" disabled={b.level >= MAX_LEVEL} onClick={(e) => act(E.upgrade(s, b.uid), e)}>Seviye · {tl(E.upgradeCost(b))}</button></div>
       {TR.hasTrade(b.type) && <button className="btn gold full" style={{ marginBottom: 8 }} onClick={() => setSheet({ k: "trade", uid: b.uid })}>Ticaret · stok ({TR.stockCount(b)}/{TR.stockCap(b)})</button>}
+      {E.levelBlockers(s, b).map((x, i) => <div key={i} className="warn">🔒 {x}</div>)}
       <button className="btn full" disabled={bl.length > 0} onClick={(e) => act(E.upgradeStar(s, b.uid), e)}>{sc ? `Yıldız yükselt · ${tl(sc)}` : "En yüksek yıldız"}</button>
       {bl.length > 0 && <small style={{ color: "var(--mut)", display: "block", marginTop: 4 }}>{bl.join(" · ")}</small>}
       {pr.map((p) => <div className="warn" key={p}>⚠ {p}</div>)}

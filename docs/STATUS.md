@@ -101,3 +101,22 @@
 - Ana sayfa taslağa göre: ülke/şehir seçici + "Şehir Haritası", seçili şehrin kartı (şube, günlük gelir/gider/net kâr), şehirdeki işletmeler sektöre göre gruplu (risk, geri dönüş, net kâr, şube sayısı; dokununca ayrıntı), Yeni Şube Aç / Personel Yönetimi / Banka & Kredi, "Şehirlerim" listesi ve "Büyüme Hedefi" (= ilk alınmamış görev, gerçek ödül). Üst çubukta Kasa + Net Servet. Eski 8'li istatistik "Genel durum" açılır kutusuna taşındı; reklam, grafik, asistan ve görevler korundu.
 - Taslaktaki küçük Türkiye haritası ana sayfaya konmadı (harita sekmesi var). Ülke seçici yalnız Türkiye'yi gösterir (başka ülke yok). Alt menü taslaktaki 5 yerine 7 sekme (Harita ve Personel ayrı).
 - Açılış ekranı: sizin görseliniz + ilerleme çubuğu (≈3,8 sn'de, yavaş-hızlı-yavaş dolar; hemen dolmaz). Giriş ekranında logo. Uygulama simgesi (Android launcher) sizin logonuzdan üretildi.
+
+## Ekonomi dengeleme güncellemesi (birim testlerle doğrulandı; telefonda denenmedi)
+**Yapılanlar (kod + test):**
+- Zaman: 5 gerçek dakika = 1 oyun günü (150 dk = 1 oyun ayı). Kredi vadesi/bildirim/reklam süreleri `CONFIG.dayRealSec`'ten hesaplanır; krediler oyun günüyle saklandığı için mevcut krediler korunur.
+- Kök neden düzeltmeleri: gelir ve gider artık seviyeyle **doğrusal** (1 + (L−1)×0,08); eski üstel çarpan kaldırıldı. Yıldız × personel bonusu ortak üst sınırla (varsayılan ×3) sınırlı; İşletme detayında çarpanlar gösterilir. Yeni sektörlerin müşteri ücreti tablosu eklendi (eskiden varsayılan 50 TL ⇒ 537 bin müşteri/gün).
+- Geliştirme maliyeti: kuruluş×0,35×(1+L/10)^2,2. Seviye kapıları (10, 20, 30, 40, 50, 75, 100): ekipman/otomasyon sistemi henüz olmadığı için personel, yıldız, memnuniyet ve uzman personel şartlarına bağlandı (gerçek ekipman sistemi YOK).
+- XP: kazanılan paradan XP verilmez. Kaynaklar: ilk işletme, yeni sektör/şehir (yalnız ilk kez), geliştirme/yıldız/işe alım (günlük yumuşak sınırlı), günlük+haftalık görevler (seviyeye ölçekli), mevcut görevler. Seviye eğrisi: bir sonraki seviye için 100+20×L^1,35 (L200 ≈ 25,6 bin); seviye sınırı kaldırıldı (1000 güvenlik tavanı).
+- Sektörler: açılış seviyeleri ve gelirler gerçek formüle göre ayarlandı; geri dönüş (net kâra göre) 24–390 oyun günü (tablo `docs/ECONOMY_SIM.md`). Seviyeye bağlı işletme sayısı sınırı: 3 + 0,8×seviye (yalnız yeni alımları etkiler).
+- Kredi: seviye tavanı 5000×L^2,2; toplam taksit aylık net kârın %55'ini aşamaz; krediler arası 7 oyun günü bekleme. Kredi XP vermez.
+- Reklam/mağaza gelir bonusu üst üste binmez; kalan süre en fazla 30 gerçek dakika. Çevrimdışı sınır 8 saat (yönetim panelinden 1–12).
+- Eski kayıt: ekonomi sürümü 2'ye geçişte işletme/para/borç korunur, XP kilometre taşlarından yeniden hesaplanır, işletme "yatırım" değeri yeni maliyet formülünü aşıyorsa düşürülür ve oyuncuya açıklama notu gösterilir.
+- Yönetim: "Ekonomi Denge Merkezi" (sınırlı/doğrulanmış çarpanlar, sektör çarpanı, sektör açılış seviyesi, sürüm, denetim kaydı, varsayılana dön), test hesabı işaretleme (sıralamadan çıkar) ve yalnız test hesabına ekonomi sıfırlama.
+- Simülatör: `mobile-app/tests/econ_sim.test.ts` 10 profil × 7 kontrol noktasını GERÇEK motorla çalıştırır ve `docs/ECONOMY_SIM.md` üretir.
+
+**Bilinen sınırlar (dürüst durum):**
+- Ekonomi hâlâ cihazda hesaplanır; sunucu tam hile koruması değildir (yalnız servet artış hızını denetler). Yönetim ayarı ve ekonomi sıfırlama istemciye "iyi niyetle" uygulanır.
+- Simülatördeki oyuncu basit bir bottur; seviye kapılarını (ör. 4★ uzman personel) kullanmadığı için orta seviyelerde takılıyor. Raporda normal profil 90. günde ~Sv 33, yoğun profil 180. günde ~Sv 117: hedeflerin (Sv 50: 1–2 ay, Sv 100: 3–6 ay) normal oyuncu için **yavaş** kaldığı görülüyor; XP/görev değerleri gerçek oyuncu verisiyle yeniden ayarlanmalı (panelden XP çarpanı değiştirilebilir). Servet büyümesi ise hâlâ hızlı (AFK profil 180 günde ~157 milyon TL).
+- Sistem sıfırdan gerçek oyuncuyla test edilmedi. Prestij, fabrikalar, ekipman/otomasyon, banka dışı para yutakları (lüks harcama vb.), aylık denge raporu ve sunucu doğrulamalı kredi YOK.
+- Bildirim/Android davranışı değişmedi; APK'da bu sürüm CI'dan geçince denenmelidir.

@@ -2,6 +2,7 @@
 // Marka adları kurgusaldır; gerçek markalarla ilgisi yoktur.
 import { CAR_CATALOG, SECTOR_MAP } from "./data";
 import * as E from "./economy";
+import { bump } from "./xp";
 import type { Business, GameState } from "./types";
 
 export interface Item { id: string; name: string; sub: string; base: number; seed: number }
@@ -60,7 +61,7 @@ export function instantSell(s: GameState, uid: string, id: string, qty: number, 
   const room = Math.floor(pool / price); if (room < 1) return fail("Bugünkü alıcı bütçesi doldu; online pazarı kullan ya da yarın dene");
   const sell = Math.min(q, room), income = sell * price, profit = income - sell * b.stock![id].cost;
   b.pool = Math.max(0, poolOf(n, b) - income); b.stock![id].n -= sell; if (b.stock![id].n <= 0) delete b.stock![id];
-  n.money += income; b.totalEarned += profit; n.xp += Math.max(0, profit) / 400;
+  n.money += income; b.totalEarned += profit; bump(n, "sell", sell);
   return { ok: true, s: n, msg: `${sell} adet satıldı: +${fmt(income)} (kâr ${fmt(profit)})${sell < q ? ` · alıcı bütçesi ${sell} adetle sınırladı` : ""}` };
 }
 export function listOnline(s: GameState, uid: string, id: string, qty: number, ratio: number): R {
@@ -86,14 +87,14 @@ export function tradeStep(s: GameState, b: Business, dt: number): number {
   const [bi, bo] = tradeBudget(s, b);
   b.pool = Math.min(bi * 1.5, (b.pool ?? bi * 1.5) + bi * dt);
   const ls = b.lst ?? []; if (!ls.length) return 0;
-  let income = 0, profit = 0; const budget = (bo * dt) / ls.length;
+  let income = 0, profit = 0, sold = 0; const budget = (bo * dt) / ls.length;
   for (const l of ls) {
     const price = listingPrice(b, l, s.day);
     l.acc += (budget * demandCurve(l.price)) / price;               // l.price = piyasaya oran
     const whole = Math.min(l.qty, Math.floor(l.acc));
-    if (whole > 0) { const net = whole * price * (1 - COMMISSION); l.acc -= whole; l.qty -= whole; l.sold += whole; income += net; profit += net - whole * l.cost; }
+    if (whole > 0) { const net = whole * price * (1 - COMMISSION); l.acc -= whole; l.qty -= whole; l.sold += whole; sold += whole; income += net; profit += net - whole * l.cost; }
   }
-  b.lst = ls.filter((l) => l.qty > 0); b.totalEarned += profit; s.xp += Math.max(0, profit) / 400;
+  b.lst = ls.filter((l) => l.qty > 0); b.totalEarned += profit; if (sold) bump(s, "sell", sold);
   return income;
 }
 /** Net servete yansıyan stok değeri: alış maliyeti (piyasa şişmesiyle sıralama manipülasyonu olmasın). */
