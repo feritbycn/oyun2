@@ -41,13 +41,14 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
-      - name: Android SDK kur
-        uses: android-actions/setup-android@v3
-
       - name: Android SDK paketlerini kur (platform, build-tools, NDK)
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platform-tools" "build-tools;${ANDROID_BUILD_TOOLS}" "platforms;${ANDROID_PLATFORM}" "ndk;${ANDROID_NDK}" "cmake;3.10.2.4988404"
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          SDKM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          echo "sdkmanager: $SDKM"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platform-tools" "build-tools;${ANDROID_BUILD_TOOLS}" "platforms;${ANDROID_PLATFORM}" "ndk;${ANDROID_NDK}" "cmake;3.10.2.4988404"
 
       - name: Godot ve dışa aktarma şablonlarını önbellekten al
         id: godot_cache
