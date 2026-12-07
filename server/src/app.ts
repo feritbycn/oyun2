@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyReply } from "fastify";
 import jwt from "@fastify/jwt";
 import rateLimit from "@fastify/rate-limit";
+import cors from "@fastify/cors";
 import fstatic from "@fastify/static";
 import path from "node:path";
 import fs from "node:fs";
@@ -20,6 +21,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: opts.logger ?? false });
   const db = opts.db;
   app.decorate("db", db);
+  // Uygulama (APK / web önizleme) farklı kökenden çağırır. Kimlik doğrulama çerezle değil Bearer jetonuyla yapıldığından açık köken güvenlidir.
+  await app.register(cors, { origin: true, methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"], allowedHeaders: ["Authorization", "Content-Type"], maxAge: 86400 });
   await app.register(rateLimit, { max: 120, timeWindow: "1 minute" });
   await app.register(jwt, { secret: opts.jwtSecret });
 

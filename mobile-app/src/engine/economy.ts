@@ -50,16 +50,24 @@ export function grossPerDay(b: Business, day: number, unpaid = 0): number {
   const sat = 0.7 + (0.5 * satisfaction(b, unpaid)) / 100;
   return base * staffEff(b) * sat * marketFactor(day, sec) * (unpaid > 0 ? 0.9 : 1);
 }
+/** Bilet (müşteri başı) fiyatı; seviye ve yıldızla büyür. */
+const TICKET: Record<string, number> = { cay: 12, manav: 35, bakkal: 30, aksesuar: 90, yikama: 60, eticaret: 120, kafe: 45, tamir: 150, restoran: 110, market: 70 };
+export const ticketOf = (b: Business) => (TICKET[b.type] ?? 50) * (1 + 0.02 * (b.level - 1)) * (1 + 0.08 * (b.stars - 1));
+/** Günde karşılanan müşteri sayısı (gerçek gelirden türetilir). */
+export const servedPerDay = (b: Business, day: number, unpaid = 0) => grossPerDay(b, day, unpaid) / ticketOf(b);
+/** Binanın tam kadroyla karşılayabileceği müşteri/gün: seviye ve personel kapasitesiyle büyür. */
+export function capacityPerDay(b: Business, day: number): number {
+  const full: Business = { ...b, staff: staffCap(b) };
+  return Math.max(1, grossPerDay(full, day, 0) / ticketOf(b));
+}
+/** Bina görünümü: seviye arttıkça kat sayısı artar (1 katlı başlar). */
+export const floorsOf = (level: number, stars = 1) => Math.min(8, 1 + Math.floor((level - 1) / 8) + Math.floor((stars - 1) / 2));
 export function opexPerDay(b: Business): number {
   const sec = SECTOR_MAP[b.type];
   return sec.opexPerDay * (sec.growth ** (b.level - 1)) ** 0.85 * (1 + 0.05 * (b.stars - 1));
 }
 export const salaryPerDay = (b: Business) => (b.staff * CONFIG.workerSalary) / CONFIG.payCycleDays;
 export const netPerDay = (b: Business, day: number, unpaid = 0) => grossPerDay(b, day, unpaid) - opexPerDay(b) - salaryPerDay(b);
-export const capDays = (b: Business) => SECTOR_MAP[b.type].capDays + b.level * 0.05;
-export function pendingCap(b: Business, day: number): number {
-  return Math.max(50, (grossPerDay(b, day) - opexPerDay(b)) * capDays(b));
-}
 export const businessValue = (b: Business) => Math.round(b.invested * 0.85);
 export const upgradeCost = (b: Business) => Math.round(SECTOR_MAP[b.type].cost * 0.45 * 1.15 ** (b.level - 1));
 export function starCost(b: Business): number | null {
@@ -97,7 +105,8 @@ export function problems(s: GameState, b: Business): string[] {
   const sec = SECTOR_MAP[b.type], out: string[] = [];
   if (b.staff < sec.minStaff) out.push(`Personel eksik (${b.staff}/${sec.minStaff}): üretim yavaş`);
   if (s.unpaid > 0) out.push("Ödenmemiş maaş: verimlilik ve memnuniyet düşük");
-  if (b.pending >= pendingCap(b, s.day) * 0.999) out.push("Depo dolu: geliri toplayın");
+  const cap = capacityPerDay(b, s.day);
+  if (b.staff < staffCap(b) && servedPerDay(b, s.day, s.unpaid) < cap * 0.8 && b.staff >= sec.minStaff) out.push("Kapasite boş: personel alırsan daha çok müşteri karşılanır");
   if (netPerDay(b, s.day, s.unpaid) < 0) out.push("Bu işletme zarar ediyor");
   return out;
 }
@@ -113,22 +122,23 @@ function logDay(s: GameState, day: number, patch: Partial<{ income: number; sala
   e.income += patch.income ?? 0; e.salary += patch.salary ?? 0; e.opex += patch.opex ?? 0; e.collected += patch.collected ?? 0;
 }
 
-/** days oyun günü ilerletir. direct=true: net gelir doğrudan kasaya (çevrimdışı), değilse işletmelerde birikir. */
-export function advance(s: GameState, days: number, direct = false): { revenue: number; opex: number; salary: number } {
+/** days oyun günü ilerletir. Net gelir her zaman doğrudan kasaya akar (Topla gerekmez). */
+export function advance(s: GameState, days: number): { revenue: number; opex: number; salary: number } {
   const tot = { revenue: 0, opex: 0, salary: 0 };
   let remaining = days, guard = 0;
   while (remaining > 1e-9 && guard++ < 100000) {
     let dt = Math.min(remaining, Math.floor(s.day) + 1 - s.day);
     if (dt < 1e-9) dt = Math.min(remaining, 1);
     const dayIdx = Math.floor(s.day);
+    const boost = (s.boostUntil ?? 0) > s.day ? 2 : 1;
     for (const b of s.businesses) {
-      const gross = grossPerDay(b, s.day, s.unpaid) * dt;
+      const gross = grossPerDay(b, s.day, s.unpaid) * dt * boost;
       const ox = Math.min(gross, opexPerDay(b) * dt);
       const net = gross - ox;
       tot.revenue += gross; tot.opex += ox;
-      logDay(s, dayIdx, { income: gross, opex: ox });
-      if (direct) { s.money += net; b.totalEarned += net; }
-      else b.pending = Math.min(pendingCap(b, s.day), b.pending + net);
+      logDay(s, dayIdx, { income: gross, opex: ox, collected: net });
+      s.money += net; b.totalEarned += net; b.pending = 0;
+      s.xp += net / 400;
     }
     const before = Math.floor(s.day / CONFIG.payCycleDays);
     s.day += dt;
@@ -145,7 +155,6 @@ export function advance(s: GameState, days: number, direct = false): { revenue: 
       }
     }
   }
-  if (!direct) for (const b of s.businesses) b.pending = Math.min(b.pending, pendingCap(b, s.day));
   return tot;
 }
 
@@ -166,7 +175,7 @@ export function applyOffline(s: GameState, now: number): { s: GameState; report:
   if (elapsed < 60 || n.businesses.length === 0) return { s: n, report: null };
   const sec = Math.min(elapsed, n.offlineCapHours * 3600);
   const was = new Map(n.businesses.map((b) => [b.uid, b.totalEarned]));
-  const t = advance(n, sec / CONFIG.dayRealSec, true);
+  const t = advance(n, sec / CONFIG.dayRealSec);
   const items = n.businesses.map((b) => ({ name: b.name, amount: b.totalEarned - (was.get(b.uid) ?? 0) }));
   const report: OfflineReport = { seconds: sec, days: sec / CONFIG.dayRealSec, revenue: t.revenue, opex: t.opex, salary: t.salary, net: t.revenue - t.opex - t.salary, doubled: false, items };
   return { s: updateTasks(n), report };
@@ -234,26 +243,48 @@ export function upgradeStar(s: GameState, uid: string): Result {
   n.money -= cost; b.stars++; b.invested += cost; n.xp += Math.round(cost / 30);
   return { ok: true, s: updateTasks(n), msg: `${b.stars} yıldız oldu` };
 }
-export function collect(s: GameState, uid: string): Result<GameState> & { amount?: number } {
-  const b0 = s.businesses.find((b) => b.uid === uid);
-  if (!b0) return fail("İşletme bulunamadı");
-  const amt = Math.floor(b0.pending);
-  if (amt < 1) return fail("Toplanacak kazanç yok");
-  const n = clone(s); const b = find(n, uid)!;
-  n.money += amt; b.pending -= amt; b.totalEarned += amt; n.stats.collected++; n.xp += Math.max(1, Math.round(amt / 100));
-  logDay(n, Math.floor(n.day), { collected: amt });
-  return { ok: true, s: updateTasks(n), msg: `+${amt}`, amount: amt };
+// ---------- reklam ödülleri (DEMO sağlayıcı: gerçek AdMob bağlı değil) ----------
+export const AD = { dailyLimit: 6, cooldownSec: 45, boostRealMin: 10 };
+const dayKey = (ms: number) => new Date(ms + 3 * 3600_000).toISOString().slice(0, 10);
+export function adStatus(s: GameState, now: number) {
+  const a = s.ads && s.ads.day === dayKey(now) ? s.ads : { day: dayKey(now), count: 0, lastAt: s.ads?.lastAt ?? 0, total: s.ads?.total ?? 0 };
+  const wait = Math.max(0, Math.ceil((a.lastAt + AD.cooldownSec * 1000 - now) / 1000));
+  return { left: Math.max(0, AD.dailyLimit - a.count), wait, boostLeftSec: Math.max(0, ((s.boostUntil ?? 0) - s.day) * CONFIG.dayRealSec) };
 }
-export function collectAll(s: GameState): Result & { amount?: number } {
-  let cur = s, total = 0;
-  for (const b of s.businesses) { const r = collect(cur, b.uid); if (r.ok) { cur = r.s; total += r.amount ?? 0; } }
-  return total > 0 ? { ok: true, s: cur, amount: total } : fail("Toplanacak kazanç yok");
+/** Reklam izleyince nakit: o anki net gelirin ~10 oyun günü kadarı (en az 1.000 ₺). */
+export function adCashReward(s: GameState): number {
+  const net = s.businesses.reduce((a, b) => a + Math.max(0, netPerDay(b, s.day, s.unpaid)), 0);
+  return Math.max(1000, Math.round((net * 10) / 100) * 100);
+}
+function adGate(s: GameState, now: number): string | null {
+  const st = adStatus(s, now);
+  if (st.left <= 0) return "Bugünkü reklam hakkın bitti";
+  if (st.wait > 0) return `${st.wait} sn sonra tekrar izleyebilirsin`;
+  return null;
+}
+function adMark(n: GameState, now: number) {
+  const cur = n.ads && n.ads.day === dayKey(now) ? n.ads : { day: dayKey(now), count: 0, lastAt: 0, total: n.ads?.total ?? 0 };
+  n.ads = { day: cur.day, count: cur.count + 1, lastAt: now, total: cur.total + 1 };
+}
+export function adReward(s: GameState, now: number): Result & { amount?: number } {
+  const g = adGate(s, now); if (g) return fail(g);
+  const n = clone(s), amt = adCashReward(s);
+  n.money += amt; adMark(n, now);
+  return { ok: true, s: n, msg: `+${amt}`, amount: amt };
+}
+export function adBoost(s: GameState, now: number): Result {
+  const g = adGate(s, now); if (g) return fail(g);
+  if (s.businesses.length === 0) return fail("Önce bir işletme kur");
+  const n = clone(s);
+  n.boostUntil = Math.max(n.boostUntil ?? 0, n.day) + AD.boostRealMin * (60 / CONFIG.dayRealSec);
+  adMark(n, now);
+  return { ok: true, s: n, msg: `Gelir ×2 · ${AD.boostRealMin} dk` };
 }
 export function sell(s: GameState, uid: string): Result {
   const b0 = s.businesses.find((b) => b.uid === uid);
   if (!b0) return fail("İşletme bulunamadı");
   const n = clone(s);
-  n.money += businessValue(b0) + Math.floor(b0.pending);
+  n.money += businessValue(b0);
   n.businesses = n.businesses.filter((b) => b.uid !== uid);
   return { ok: true, s: n, msg: "İşletme satıldı" };
 }
@@ -270,7 +301,7 @@ export interface TaskDef { id: string; title: string; hint: string; reward: numb
 export const TASKS: TaskDef[] = [
   { id: "buy1", title: "İlk işletmeni kur", hint: "İşletmeler sekmesinden bir işletme satın al.", reward: 500, check: (s) => s.businesses.length >= 1 },
   { id: "hire1", title: "İlk personelini işe al", hint: "İşletme kartına dokun → Personel işe al.", reward: 500, check: (s) => s.stats.hired >= 1 },
-  { id: "collect1", title: "İlk kazancını topla", hint: "İşletme kartındaki Para Topla düğmesine dokun.", reward: 500, check: (s) => s.stats.collected >= 1 },
+  { id: "collect1", title: "İlk kazancını elde et", hint: "Gelir otomatik kasana akar; bir işletme kurup bekle.", reward: 500, check: (s) => s.businesses.some((b) => b.totalEarned > 0) },
   { id: "upgrade1", title: "İşletmeni geliştir", hint: "İşletme detayında Seviye yükselt.", reward: 1000, check: (s) => s.stats.upgrades >= 1 },
   { id: "buy2", title: "İkinci işletmeni kur", hint: "Farklı sektörlere yatırım yap.", reward: 1500, check: (s) => s.businesses.length >= 2 },
   { id: "league", title: "Esnaf ligine yüksel", hint: "Net servetini 25.000 ₺'ye çıkar.", reward: 2000, check: (s) => netWorth(s) >= 25_000 },
@@ -291,6 +322,12 @@ export function claimTask(s: GameState, id: string): Result {
   return { ok: true, s: n, msg: `+${def.reward}` };
 }
 
+/** Eski kayıtları yeni modele taşır: birikmiş gelir kasaya eklenir. */
+export function migrate(s: GameState): GameState {
+  const n = clone(s);
+  for (const b of n.businesses) if (b.pending > 0) { n.money += b.pending; b.totalEarned += b.pending; b.pending = 0; }
+  return n;
+}
 export function incomeSummary(s: GameState) {
   const day = Math.floor(s.day);
   const gross = s.businesses.reduce((a, b) => a + grossPerDay(b, s.day, s.unpaid), 0);

@@ -4,7 +4,8 @@ import * as E from "../engine/economy";
 import { dur, gameDate, tl } from "../engine/format";
 import { load, save, wipe } from "../engine/storage";
 import type { Business, GameState, OfflineReport } from "../engine/types";
-import { serverUrl, setServerUrl, useChat } from "../net";
+import { serverUrl, setServerUrl } from "../net";
+import { AccountBox, AdPanel, Chat, ClanTab, Rank, useSync } from "./social";
 import { Portrait, workerName } from "./avatar";
 import { BuildingArt, LeagueBadge, SceneArt, Stars } from "./art";
 
@@ -13,7 +14,7 @@ type Sheet = null | { k: "detail"; uid: string } | { k: "market" } | { k: "setti
 type Fx = { id: number; x: number; y: number; text: string };
 const TITLES: Record<Tab, [string, string]> = {
   home: ["HOLDİNG", "Ofisim"], biz: ["İŞLETMELER", "Şirketlerim"], staff: ["EKİBİM", "Personel"],
-  rank: ["LİDERLİK TABLOSU", "Servet ligleri"], clan: ["KLAN", "Klan"], social: ["SOSYAL", "Sohbet ve arkadaşlar"],
+  rank: ["LİDERLİK TABLOSU", "Sıralama"], clan: ["KLAN", "Klan"], social: ["SOSYAL", "Sohbet ve arkadaşlar"],
 };
 const NAV: [Tab, string, string][] = [["home", "🏠", "Ana ekran"], ["biz", "🏢", "İşletmeler"], ["staff", "👥", "Personel"], ["rank", "🏆", "Sıralama"], ["clan", "🛡", "Klan"], ["social", "💬", "Sosyal"]];
 
@@ -71,6 +72,8 @@ export default function App() {
     return true;
   }, [say, burst]);
 
+  useSync(s, setS as any, say);
+
   if (!s) return <Welcome onStart={(name) => { const g = E.newGame(name); setS(g); save(g); }} />;
 
   const worth = E.netWorth(s), lg = E.leagueOf(worth), lvl = E.playerLevel(s.xp);
@@ -101,14 +104,14 @@ export default function App() {
           {tab === "biz" && <Biz s={s} act={act} setSheet={setSheet} />}
           {tab === "staff" && <Staff s={s} act={act} setTab={setTab} />}
           {tab === "rank" && <Rank s={s} />}
-          {tab === "clan" && <Soon title="Klan" phase="Aşama 6–7" items={["Klan kurma, başvuru, yetkiler", "Klan kasası ve İttifak Altını", "Ekonomik klan savaşları ve ortak projeler"]} />}
+          {tab === "clan" && <ClanTab s={s} say={say} />}
           {tab === "social" && <Social s={s} />}
         </div>
       </div>
 
       {sheet?.k === "market" && <Market s={s} close={() => setSheet(null)} act={act} />}
       {detail && <Detail s={s} b={detail} close={() => setSheet(null)} act={act} />}
-      {sheet?.k === "settings" && <Settings s={s} setS={setS} close={() => setSheet(null)} />}
+      {sheet?.k === "settings" && <Settings s={s} setS={setS} close={() => setSheet(null)} say={say} />}
       {report && <Offline s={s} r={report} close={() => setReport(null)} onDouble={() => { const d = E.doubleOffline(s, report); if (d.ok) { setS(d.s.s); setReport(d.s.r); say("Demo ödülü verildi"); } else say(d.error, true); }} />}
       {toast && <div className={`toast ${toast.err ? "err" : ""}`}>{toast.t}</div>}
       {fx.map((f) => <span key={f.id} className="float" style={{ left: f.x - 30, top: f.y - 20 }}>{f.text}</span>)}
@@ -143,7 +146,7 @@ function tips(s: GameState): string[] {
   for (const b of s.businesses) {
     const sec = SECTOR_MAP[b.type];
     if (b.staff < sec.minStaff) out.push(`${b.name}: ${sec.minStaff - b.staff} personel eksik, üretim yavaş.`);
-    else if (b.pending >= E.pendingCap(b, s.day) * 0.9) out.push(`${b.name} deposu dolmak üzere; geliri toplayın.`);
+    else if (b.staff < E.staffCap(b) && E.servedPerDay(b, s.day, s.unpaid) < E.capacityPerDay(b, s.day) * 0.8) out.push(`${b.name}: kapasite %${Math.round((E.servedPerDay(b, s.day, s.unpaid) / E.capacityPerDay(b, s.day)) * 100)} dolu; personel alırsan daha çok müşteri gelir.`);
     if (E.netPerDay(b, s.day, s.unpaid) < 0) out.push(`${b.name} zarar ediyor.`);
   }
   const nl = E.nextLeague(E.netWorth(s)); if (nl) out.push(`Bir üst lige (${nl.name}) ulaşmak için ${tl(nl.min - E.netWorth(s))} gerekiyor.`);
@@ -155,7 +158,6 @@ function tips(s: GameState): string[] {
 
 function Home({ s, act, setTab, setSheet }: { s: GameState; act: Act; setTab: (t: Tab) => void; setSheet: (x: any) => void }) {
   const inc = E.incomeSummary(s), worth = E.netWorth(s), lg = E.leagueOf(worth), nx = E.nextLeague(worth);
-  const pending = s.businesses.reduce((a, b) => a + b.pending, 0);
   const staff = s.businesses.reduce((a, b) => a + b.staff, 0);
   const left = CONFIG.payCycleDays - (s.day % CONFIG.payCycleDays);
   const last = s.ledger.slice(-14), max = Math.max(1, ...last.map((d) => d.income));
@@ -170,13 +172,13 @@ function Home({ s, act, setTab, setSheet }: { s: GameState; act: Act; setTab: (t
         <div className="stat"><small>Günlük gelir (ciro)</small><b className="pos">{tl(inc.dailyIncome)}</b></div>
         <div className="stat"><small>Günlük gider</small><b className="neg">{tl(inc.dailyExpense)}</b></div>
         <div className="stat"><small>Aylık tahmini net kâr</small><b className={inc.monthlyNet >= 0 ? "pos" : "neg"}>{tl(inc.monthlyNet)}</b></div>
-        <div className="stat"><small>Toplanmayı bekleyen</small><b>{tl(pending)}</b></div>
+        <div className="stat"><small>Saniyede kasaya akan</small><b className="pos">+{tl(inc.dailyIncome / CONFIG.dayRealSec * ((s.boostUntil ?? 0) > s.day ? 2 : 1) - inc.dailyExpense / CONFIG.dayRealSec)}</b></div>
         <div className="stat"><small>İşletme / personel</small><b>{s.businesses.length} / {staff}</b></div>
         <div className="stat"><small>Yaklaşan maaş</small><b>{staff ? `${tl(E.payroll(s))} · ${Math.ceil(left)} gün` : "—"}</b></div>
         <div className="stat"><small>Banka borçları</small><b>0 ₺</b></div>
         <div className="stat"><small>Ödenmemiş maaş</small><b className={s.unpaid ? "neg" : ""}>{tl(s.unpaid)}</b></div>
       </div>
-      {pending >= 1 && <button className="btn green full" style={{ marginTop: 12 }} onClick={(e) => act(E.collectAll(s), e, `+${tl(pending)}`)}>Tüm Kazançları Topla ({tl(pending)})</button>}
+      <AdPanel s={s} act={act} />
       {s.businesses.length === 0 && <button className="btn gold full" style={{ marginTop: 12 }} onClick={() => setSheet({ k: "market" })}>İlk işletmeni kur</button>}
       <h2>Gelir – Gider (son 14 gün)</h2>
       <div className="card">
@@ -203,12 +205,12 @@ function Home({ s, act, setTab, setSheet }: { s: GameState; act: Act; setTab: (t
 }
 
 function BizMini({ s, b, on, pick }: { s: GameState; b: Business; on: boolean; pick: () => void }) {
-  const pct = Math.min(100, (b.pending / E.pendingCap(b, s.day)) * 100);
+  const served = E.servedPerDay(b, s.day, s.unpaid), cap = E.capacityPerDay(b, s.day), pct = Math.min(100, (served / cap) * 100);
   return (
     <div className={`mini ${on ? "on" : ""}`} onClick={pick}>
       <div className="scene"><SceneArt type={b.type} stars={b.stars} level={b.level} name={b.name} uid={b.uid} phase={s.day % 1} /></div>
-      <small className="k">{b.pending >= 1 ? "TOPLANABİLİR" : "ÇALIŞIYOR"}</small>
-      <b>{b.name}</b><small style={{ color: "var(--mut)" }}>Sv {b.level} · {tl(b.pending)}</small>
+      <small className="k">{E.problems(s, b).length ? "DİKKAT" : "ÇALIŞIYOR"}</small>
+      <b>{b.name}</b><small style={{ color: "var(--mut)" }}>Sv {b.level} · +{tl(E.netPerDay(b, s.day, s.unpaid))}/gün</small>
       <div className={`bar ${pct >= 99 ? "full" : ""}`}><i style={{ width: `${pct}%` }} /></div>
     </div>
   );
@@ -216,16 +218,14 @@ function BizMini({ s, b, on, pick }: { s: GameState; b: Business; on: boolean; p
 
 function Biz({ s, act, setSheet }: { s: GameState; act: Act; setSheet: (x: any) => void }) {
   const [sel, setSel] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"all" | "cash" | "issue">("all");
-  const pending = s.businesses.reduce((a, b) => a + b.pending, 0);
-  const list = s.businesses.filter((b) => filter === "all" || (filter === "cash" ? b.pending >= 1 : E.problems(s, b).length > 0));
+  const [filter, setFilter] = useState<"all" | "issue">("all");
+  const list = s.businesses.filter((b) => filter === "all" || E.problems(s, b).length > 0);
   const cur = s.businesses.find((b) => b.uid === sel) ?? list[0];
   return (<>
     <div className="row" style={{ flexWrap: "wrap" }}>
-      {([["all", `Tümü · ${s.businesses.length}`], ["cash", `Para bekleyen · ${s.businesses.filter((b) => b.pending >= 1).length}`], ["issue", `Sorunlu · ${s.businesses.filter((b) => E.problems(s, b).length).length}`]] as const).map(([k, l]) =>
+      {([["all", `Tümü · ${s.businesses.length}`], ["issue", `Sorunlu · ${s.businesses.filter((b) => E.problems(s, b).length).length}`]] as const).map(([k, l]) =>
         <button key={k} className={`pillbtn ${filter === k ? "on" : ""}`} onClick={() => setFilter(k)}>{l}</button>)}
       <div className="sp" />
-      <button className="btn green" disabled={pending < 1} onClick={(e) => act(E.collectAll(s), e, `+${tl(pending)}`)}>Tümünü Topla</button>
       <button className="btn gold" onClick={() => setSheet({ k: "market" })}>＋ Yeni İşletme</button>
     </div>
     {s.businesses.length === 0 && <div className="note" style={{ marginTop: 12 }}>Henüz işletmen yok. Başlangıç sermayen {tl(s.money)}; "Yeni İşletme" ile ilk işletmeni kur.</div>}
@@ -237,13 +237,13 @@ function Biz({ s, act, setSheet }: { s: GameState; act: Act; setSheet: (x: any) 
           <h3>{cur.name}</h3><Stars n={cur.stars} /> <small style={{ color: "var(--mut)" }}>{STAR_NAMES[cur.stars]} · Sv {cur.level} · {cur.staff} personel</small>
           <div className="kv3">
             <div><small>GÜNLÜK NET</small><b className={E.netPerDay(cur, s.day, s.unpaid) >= 0 ? "pos" : "neg"}>{tl(E.netPerDay(cur, s.day, s.unpaid))}</b></div>
-            <div><small>BİRİKEN</small><b>{tl(cur.pending)}</b></div>
+            <div><small>KAPASİTE</small><b>{Math.round(E.servedPerDay(cur, s.day, s.unpaid))}/{Math.round(E.capacityPerDay(cur, s.day))}</b></div>
             <div><small>DEĞER</small><b>{tl(E.businessValue(cur))}</b></div>
           </div>
-          <div className={`bar ${cur.pending >= E.pendingCap(cur, s.day) * 0.99 ? "full" : ""}`}><i style={{ width: `${Math.min(100, (cur.pending / E.pendingCap(cur, s.day)) * 100)}%` }} /></div>
+          <div className="bar"><i style={{ width: `${Math.min(100, (E.servedPerDay(cur, s.day, s.unpaid) / E.capacityPerDay(cur, s.day)) * 100)}%` }} /></div><small style={{ color: "var(--mut)" }}>Müşteri doluluğu · gelir kasana otomatik akar</small>
           {E.problems(s, cur).slice(0, 2).map((p) => <div className="warn" key={p}>⚠ {p}</div>)}
           <div className="row" style={{ marginTop: 8 }}>
-            <button className="btn green sp" disabled={cur.pending < 1} onClick={(e) => act(E.collect(s, cur.uid), e, `+${tl(cur.pending)}`)}>Para Topla</button>
+            <button className="btn sp" onClick={(e) => act(E.hire(s, cur.uid), e)}>＋ Personel ({tl(CONFIG.workerHire)})</button>
             <button className="btn gold sp" onClick={() => setSheet({ k: "detail", uid: cur.uid })}>Yönet ›</button>
           </div>
         </div>
@@ -286,87 +286,20 @@ function Staff({ s, act, setTab }: { s: GameState; act: Act; setTab: (t: Tab) =>
   </div>);
 }
 
-function Rank({ s }: { s: GameState }) {
-  const w = E.netWorth(s), lg = E.leagueOf(w), nx = E.nextLeague(w);
-  return (<div className="cols">
-    <div>
-      <div className="hero"><div className="row"><LeagueBadge name={lg.name} color={lg.color} size={56} /><div><small>Senin grubun</small><br /><b style={{ fontSize: 22 }}>{lg.name.toUpperCase()}</b></div></div>
-        <div style={{ height: 8 }} /><small>Net servet</small><div className="cash">{tl(w)}</div>
-        {nx && <><div className="bar"><i style={{ width: `${Math.min(100, ((w - lg.min) / (nx.min - lg.min)) * 100)}%` }} /></div><small>{nx.name} için {tl(nx.min - w)} kaldı</small></>}</div>
-      <div className="note">Dünya, bireysel grup ve klan sıralaması sunucu gerektirir (Aşama 4). Yerel demo modunda başka oyuncu yoktur; bu yüzden uydurma sıralama gösterilmez. Sağdaki lig basamakları gerçektir.</div>
-    </div>
-    <div className="card">
-      <h2 style={{ marginTop: 0 }}>15 servet ligi</h2>
-      {[...LEAGUES].reverse().map((l) => (
-        <div key={l.id} className={`lig ${l.id === lg.id ? "me" : ""}`} style={{ opacity: w >= l.min ? 1 : 0.6 }}>
-          <LeagueBadge name={l.name} color={l.color} size={34} /><div className="sp"><b>{l.name}</b><br /><small style={{ color: "var(--mut)" }}>{tl(l.min)}+</small></div>{l.id === lg.id && <b style={{ color: "var(--gold)" }}>SEN</b>}
-        </div>))}
-    </div>
-  </div>);
-}
-
 function Soon({ title, phase, items }: { title: string; phase: string; items: string[] }) {
   return (<><h2 style={{ marginTop: 0 }}>{title}</h2>
     <div className="note"><b>{phase} — henüz yapılmadı.</b> Bu bölüm bilerek boş bırakıldı; sahte düğme veya sahte kullanıcı yok. Sunucu ve hesap sistemi gerektirir.</div>
     {items.map((i) => <div className="card" key={i}>{i}</div>)}</>);
 }
 
-const ROOMS: [string, string][] = [["genel", "Genel sohbet"], ["ihale", "İhale odası"], ["pazar", "Ticaret pazarı"]];
-const QUICK = ["Selam patronlar 👋", "Tebrikler 👏", "Ortak arıyorum 🤝", "GG", "İyi oyunlar"];
-
 function Social({ s }: { s: GameState }) {
   const [sub, setSub] = useState<"chat" | "friends">("chat");
   return (<>
-    <div className="row"><button className={`pillbtn ${sub === "chat" ? "on" : ""}`} onClick={() => setSub("chat")}>Sohbet</button>
-      <button className={`pillbtn ${sub === "friends" ? "on" : ""}`} onClick={() => setSub("friends")}>Arkadaşlar</button></div>
+    <div className="seg"><button className={sub === "chat" ? "on" : ""} onClick={() => setSub("chat")}>Sohbet</button>
+      <button className={sub === "friends" ? "on" : ""} onClick={() => setSub("friends")}>Arkadaşlar</button></div>
     <div style={{ height: 12 }} />
-    {sub === "chat" ? <Chat s={s} /> : <Soon title="Arkadaşlar" phase="Aşama 5" items={["Davet kodu ile arkadaş ekleme", "Özel mesaj ve hediye", "Ortak şirket kurma, limitli para gönderme"]} />}
+    {sub === "chat" ? <Chat s={s} /> : <Soon title="Arkadaşlar" phase="Sonraki aşama" items={["Davet kodu ile arkadaş ekleme", "Özel mesaj ve hediye", "Ortak şirket kurma, limitli para gönderme"]} />}
   </>);
-}
-
-function Chat({ s }: { s: GameState }) {
-  const [room, setRoom] = useState("genel");
-  const [text, setText] = useState("");
-  const box = useRef<HTMLDivElement>(null);
-  const c = useChat(true, s.name, room);
-  const url = serverUrl();
-  useEffect(() => { box.current?.scrollTo({ top: 1e9 }); }, [c.msgs.length]);
-  const go = () => { const t = text.trim(); if (t && c.status === "live") { c.send(t); setText(""); } };
-  const hhmm = (ts: number) => new Date(ts).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-  const color = (n: string) => `hsl(${[...n].reduce((a, ch) => a + ch.charCodeAt(0) * 7, 0) % 360} 55% 50%)`;
-  return (
-    <div className="chat">
-      <div className="chan">
-        <small className="k">KANALLAR</small>
-        {ROOMS.map(([id, lb]) => <button key={id} className={room === id ? "on" : ""} onClick={() => setRoom(id)}>{lb}</button>)}
-        <small className="k" style={{ marginTop: 14 }}>ÖZEL MESAJ</small>
-        <div className="note" style={{ margin: 0 }}>Özel mesaj hesap sistemi gerektirir (Aşama 5).</div>
-      </div>
-      <div className="conv">
-        <div className="row" style={{ marginBottom: 6 }}>
-          <b>{ROOMS.find((r) => r[0] === room)![1]}{c.status === "live" ? ` · Oda ${c.shard}` : ""}</b><div className="sp" />
-          {c.status === "live" && <small className="pos">● {c.users} patron bu odada</small>}
-          <small style={{ color: "var(--mut)" }}>🛡 Küfür filtresi açık</small>
-        </div>
-        {c.status === "offline" ? (
-          <div className="note"><b>Sunucu bağlı değil.</b> Sohbet gerçek oyuncular arasındadır; demo modunda sahte mesaj gösterilmez.<br />Sunucuyu kurup adresini <b>Ayarlar → Sunucu adresi</b> alanına yazın (https sayfada <code>https://…</code> adresi gerekir). Kurulum: README §6.</div>
-        ) : c.status === "connecting" ? <div className="note">Bağlanılıyor…</div>
-        : c.status === "error" ? <div className="warn">⚠ {c.error || "Bağlantı koptu"} — adresi kontrol edin: {url}</div> : null}
-        <div className="msgs" ref={box}>
-          {c.msgs.map((m) => <div className="msg" key={m.id}><span className="av" style={{ background: color(m.name) }}>{m.name.slice(0, 2).toUpperCase()}</span>
-            <span className="bub"><b>{m.name}</b> {m.text}</span><small>{hhmm(m.ts)}</small></div>)}
-          {c.status === "live" && c.msgs.length === 0 && <small style={{ color: "var(--mut)" }}>Henüz mesaj yok. İlk mesajı sen yaz.</small>}
-        </div>
-        <div className="quick">{QUICK.map((q) => <button key={q} disabled={c.status !== "live"} onClick={() => c.send(q)}>{q}</button>)}</div>
-        {c.error && c.status === "live" && <div className="warn">{c.error}</div>}
-        <div className="row">
-          <input className="txt sp" maxLength={120} placeholder="Mesaj yaz… (en fazla 120 karakter)" value={text} disabled={c.status !== "live"} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} />
-          <button className="btn gold" disabled={c.status !== "live" || !text.trim()} onClick={go}>Gönder</button>
-        </div>
-        <small style={{ color: "var(--mut)" }}>Oyuncu adı: {s.name} (hesap sistemi gelene kadar doğrulanmamış)</small>
-      </div>
-    </div>
-  );
 }
 
 function Offline({ s, r, close, onDouble }: { s: GameState; r: OfflineReport; close: () => void; onDouble: () => void }) {
@@ -392,7 +325,8 @@ function Offline({ s, r, close, onDouble }: { s: GameState; r: OfflineReport; cl
   );
 }
 
-function Settings({ s, setS, close }: { s: GameState; setS: (x: GameState) => void; close: () => void }) {
+function Settings({ s, setS, close, say }: { s: GameState; setS: (x: GameState) => void; close: () => void; say: (t: string, e?: boolean) => void }) {
+  const [nm, setNm] = useState(s.name);
   const [conf, setConf] = useState(false);
   const [url, setUrl] = useState(serverUrl());
   return (
@@ -400,10 +334,14 @@ function Settings({ s, setS, close }: { s: GameState; setS: (x: GameState) => vo
       <h3>Ayarlar</h3>
       <div className="row"><button className="btn ghost sp" onClick={() => setS({ ...s, theme: s.theme === "dark" ? "light" : "dark" })}>Tema: {s.theme === "dark" ? "Koyu" : "Açık"}</button>
         <button className="btn ghost sp" onClick={() => setS({ ...s, sound: !s.sound })}>Ses: {s.sound ? "Açık" : "Kapalı"}</button></div>
+      <h2>Oyuncu adı</h2>
+      <div className="row"><input className="txt sp" maxLength={18} value={nm} onChange={(e) => setNm(e.target.value)} /><button className="btn ghost" disabled={nm.trim().length < 2} onClick={() => { setS({ ...s, name: nm.trim() }); say("Ad kaydedildi"); }}>Kaydet</button></div>
+      <h2>Hesap</h2>
+      <AccountBox s={s} load={(g) => { save(g); location.reload(); }} say={say} />
       <h2>Sunucu adresi</h2>
       <input className="txt" placeholder="https://sunucum.example.com (boş = yerel demo)" value={url} onChange={(e) => setUrl(e.target.value)} />
       <div style={{ height: 6 }} /><button className="btn ghost full" onClick={() => { setServerUrl(url); location.reload(); }}>Kaydet ve yeniden yükle</button>
-      <div className="note">Şu an adres yalnızca <b>sohbet</b> için kullanılır. Oyun ekonomisi hâlâ cihazda hesaplanır ve hile korumalı değildir (Aşama 4). Oyun zamanı: 1 gerçek dakika = 1 oyun günü; çevrimdışı sınır {s.offlineCapHours} saat.</div>
+      <div className="note">Adres sohbet, sıralama, klan, hesap aktarma ve yönetici yüklemeleri için kullanılır. Oyun ekonomisi hâlâ cihazda hesaplanır; sunucu yalnızca servet artış hızını denetler, tam hile koruması değildir. Oyun zamanı: 1 gerçek dakika = 1 oyun günü; çevrimdışı sınır {s.offlineCapHours} saat.</div>
       {!conf ? <button className="btn red full" onClick={() => setConf(true)}>İlerlemeyi sıfırla</button>
         : <button className="btn red full" onClick={() => { wipe(); location.reload(); }}>Emin misin? Tüm ilerleme silinecek</button>}
       <div style={{ height: 8 }} /><button className="btn ghost full" onClick={close}>Kapat</button>
@@ -443,7 +381,7 @@ function Market({ s, close, act }: { s: GameState; close: () => void; act: Act }
           <span>Tahmini günlük gider</span><span>{tl(sec.opexPerDay + (sec.minStaff * CONFIG.workerSalary) / CONFIG.payCycleDays)}</span>
           <span>Minimum personel</span><span>{sec.minStaff} (maaş {tl(CONFIG.workerSalary)}/ay)</span>
           <span>Gerekli ekipman</span><span>{sec.equipment}</span>
-          <span>Üretim kapasitesi</span><span>{sec.capDays} günlük depo</span>
+          <span>Başlangıç kapasitesi</span><span>~{Math.round(sec.revPerDay / 20)} müşteri/gün · seviye ve personelle büyür</span>
           <span>Geri dönüş süresi</span><span>~{E.paybackDays(sec)} oyun günü</span>
           <span>Risk seviyesi</span><span>{sec.risk}</span>
         </div>
@@ -466,23 +404,7 @@ function Detail({ s, b, close, act }: { s: GameState; b: Business; close: () => 
       <div className="row"><input className="txt sp" value={nm} maxLength={28} onChange={(e) => setNm(e.target.value)} />
         <button className="btn ghost" onClick={() => act(E.rename(s, b.uid, nm))}>Adı kaydet</button></div>
       <div style={{ textAlign: "center", margin: "6px 0" }}><Stars n={b.stars} /> <small style={{ color: "var(--mut)" }}>{STAR_NAMES[b.stars]} · {sec.name}</small></div>
-      {pr.map((p) => <div className="warn" key={p}>⚠ {p}</div>)}
-      <div className="kv">
-        <span>Seviye</span><span>{b.level} / {MAX_LEVEL}</span>
-        <span>İşletme değeri</span><span>{tl(E.businessValue(b))}</span>
-        <span>Günlük ciro</span><span>{tl(E.grossPerDay(b, s.day, s.unpaid))}</span>
-        <span>İşletme gideri (hammadde, enerji, vergi)</span><span>{tl(E.opexPerDay(b))}</span>
-        <span>Personel gideri (günlük)</span><span>{tl(E.salaryPerDay(b))}</span>
-        <span>Günlük net kâr</span><span className={E.netPerDay(b, s.day, s.unpaid) >= 0 ? "pos" : "neg"}>{tl(E.netPerDay(b, s.day, s.unpaid))}</span>
-        <span>Aylık net kâr</span><span>{tl(E.netPerDay(b, s.day, s.unpaid) * 30)}</span>
-        <span>Müşteri memnuniyeti</span><span>%{E.satisfaction(b, s.unpaid)}</span>
-        <span>Personel</span><span>{b.staff} / {E.staffCap(b)} (min {sec.minStaff})</span>
-        <span>Birikim kapasitesi</span><span>{tl(E.pendingCap(b, s.day))}</span>
-        <span>Kuruluş</span><span>{gameDate(b.founded)}</span>
-        <span>Toplam kazanç</span><span>{tl(b.totalEarned)}</span>
-      </div>
-      <div style={{ height: 12 }} />
-      <div className="row"><button className="btn green sp" disabled={b.pending < 1} onClick={(e) => act(E.collect(s, b.uid), e, `+${tl(b.pending)}`)}>Para Topla · {tl(b.pending)}</button></div>
+      <div className="actbar">
       <div style={{ height: 8 }} />
       <div className="row">
         <button className="btn sp" onClick={(e) => act(E.hire(s, b.uid), e)}>Personel al ({tl(CONFIG.workerHire)})</button>
@@ -494,9 +416,27 @@ function Detail({ s, b, close, act }: { s: GameState; b: Business; close: () => 
       <button className="btn full" disabled={bl.length > 0} onClick={(e) => act(E.upgradeStar(s, b.uid), e)}>{sc ? `Yıldız yükselt · ${tl(sc)}` : "En yüksek yıldız"}</button>
       {bl.map((x) => <div className="note" key={x}>{x}</div>)}
       <div style={{ height: 8 }} />
+      </div>
+      {pr.map((p) => <div className="warn" key={p}>⚠ {p}</div>)}
+      <div className="kv">
+        <span>Seviye</span><span>{b.level} / {MAX_LEVEL}</span>
+        <span>İşletme değeri</span><span>{tl(E.businessValue(b))}</span>
+        <span>Günlük ciro</span><span>{tl(E.grossPerDay(b, s.day, s.unpaid))}</span>
+        <span>İşletme gideri (hammadde, enerji, vergi)</span><span>{tl(E.opexPerDay(b))}</span>
+        <span>Personel gideri (günlük)</span><span>{tl(E.salaryPerDay(b))}</span>
+        <span>Günlük net kâr</span><span className={E.netPerDay(b, s.day, s.unpaid) >= 0 ? "pos" : "neg"}>{tl(E.netPerDay(b, s.day, s.unpaid))}</span>
+        <span>Aylık net kâr</span><span>{tl(E.netPerDay(b, s.day, s.unpaid) * 30)}</span>
+        <span>Müşteri memnuniyeti</span><span>%{E.satisfaction(b, s.unpaid)}</span>
+        <span>Personel</span><span>{b.staff} / {E.staffCap(b)} (min {sec.minStaff})</span>
+        <span>Müşteri / gün (karşılanan)</span><span>{Math.round(E.servedPerDay(b, s.day, s.unpaid))} / kapasite {Math.round(E.capacityPerDay(b, s.day))}</span>
+        <span>Müşteri başı ücret</span><span>{tl(E.ticketOf(b))}</span>
+        <span>Bina</span><span>{E.floorsOf(b.level, b.stars)} katlı</span>
+        <span>Kuruluş</span><span>{gameDate(b.founded)}</span>
+        <span>Toplam kazanç</span><span>{tl(b.totalEarned)}</span>
+      </div>
       {!conf ? <button className="btn red full" onClick={() => setConf(true)}>İşletmeyi sat</button>
         : <div className="row"><button className="btn ghost sp" onClick={() => setConf(false)}>Vazgeç</button>
-          <button className="btn red sp" onClick={() => { if (act(E.sell(s, b.uid))) close(); }}>Evet, {tl(E.businessValue(b) + Math.floor(b.pending))} karşılığında sat</button></div>}
+          <button className="btn red sp" onClick={() => { if (act(E.sell(s, b.uid))) close(); }}>Evet, {tl(E.businessValue(b))} karşılığında sat</button></div>}
       <div style={{ height: 8 }} /><button className="btn ghost full" onClick={close}>Kapat</button>
     </div></div>
   );

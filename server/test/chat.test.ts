@@ -13,8 +13,8 @@ describe("sohbet filtreleri", () => {
   });
   it("hız sınırı ve tekrar engeli", () => {
     const hub = new ChatHub(); const sent: any[] = [];
-    const c: any = { ws: { send: (s: string) => sent.push(JSON.parse(s)) }, name: "A", room: "genel", shard: 1, verified: false, times: [], last: "" };
-    hub.join(c, "genel");
+    const c: any = { ws: { send: (s: string) => sent.push(JSON.parse(s)) }, name: "A", room: "lobi", shard: 1, verified: false, times: [], last: "" };
+    hub.join(c, "lobi");
     expect(hub.post(c, "merhaba", 1000)).toBeNull();
     expect(hub.post(c, "ikinci", 1500)).toMatch(/hızlı/);
     expect(hub.post(c, "merhaba", 3000)).toMatch(/Aynı/);
@@ -22,9 +22,9 @@ describe("sohbet filtreleri", () => {
   });
   it("oda 50 kişiyi geçince yeni odaya yönlendirir", () => {
     const hub = new ChatHub();
-    for (let i = 0; i < SHARD_SIZE; i++) hub.join({ ws: { send() {} }, name: "u", room: "genel", shard: 1, verified: false, times: [], last: "" } as any, "genel");
-    const c: any = { ws: { send() {} }, name: "x", room: "genel", shard: 1, verified: false, times: [], last: "" };
-    hub.join(c, "genel"); expect(c.shard).toBe(2);
+    for (let i = 0; i < SHARD_SIZE; i++) hub.join({ ws: { send() {} }, name: "u", room: "lobi", shard: 1, verified: false, times: [], last: "" } as any, "lobi");
+    const c: any = { ws: { send() {} }, name: "x", room: "lobi", shard: 1, verified: false, times: [], last: "" };
+    hub.join(c, "lobi"); expect(c.shard).toBe(2);
   });
 });
 describe("websocket sohbet (uçtan uca)", () => {

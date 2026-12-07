@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import websocket from "@fastify/websocket";
 import type { WebSocket } from "ws";
 
-export const ROOMS = ["genel", "ihale", "pazar"] as const;
+export const ROOMS = ["lobi", "ortak", "borsa"] as const;
 export type RoomId = (typeof ROOMS)[number];
 export const SHARD_SIZE = 50;
 export const MAX_LEN = 120;
@@ -67,8 +67,8 @@ export async function chatPlugin(app: FastifyInstance) {
     const q = req.query as { name?: string; token?: string };
     let verified = false, name = cleanName(q.name);
     if (q.token) { try { app.jwt.verify(q.token); verified = true; } catch { /* anonim kalır */ } }
-    const c: Client = { ws, name, room: "genel", shard: 1, verified, times: [], last: "" };
-    hub.join(c, "genel");
+    const c: Client = { ws, name, room: "lobi", shard: 1, verified, times: [], last: "" };
+    hub.join(c, "lobi");
     ws.on("message", (buf) => {
       let d: any; try { d = JSON.parse(String(buf)); } catch { return; }
       if (d?.t === "join" && (ROOMS as readonly string[]).includes(d.room)) hub.join(c, d.room, Number(d.shard) || undefined);

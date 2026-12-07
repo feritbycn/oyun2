@@ -14,6 +14,16 @@
 - Gerçek çevrimiçi sohbet: `server/src/chat.ts` (WebSocket, 3 kanal, oda bölme, filtre, hız sınırı) + istemci. Sunucuda 4 yeni test (uçtan uca iki istemci dahil) geçiyor; istemci yerelde gerçek sunucuya bağlanıp mesaj gönderilerek tarayıcıda denendi.
 - Sohbette bilinen sınırlar: oyuncu adı doğrulanmıyor, özel mesaj yok, moderasyon/şikâyet/engelleme yok, filtre listesi kısa.
 
+## Eklendi (otomatik gelir, büyüme, reklam, sıralama, klan, hesap)
+- **Otomatik gelir:** net gelir her saniye kasaya akar; "Topla" ve birikim kaldırıldı. Eski kayıtlardaki birikmiş gelir açılışta kasaya taşınır.
+- **Kapasite modeli:** karşılanan müşteri/gün = gelir ÷ müşteri başı ücret; kapasite seviye ve personel sınırıyla büyür. Personel arttıkça doluluk ve gelir artar. Bina 1 katla başlar, seviye/yıldızla katlanır (sahne çiziminde de). Testli.
+- **Reklam ödülleri:** nakit ödül + 10 dk gelir ×2, günlük 6 hak, 45 sn bekleme. **DEMO sağlayıcı: gerçek reklam ağı (AdMob) bağlı değil**, düğme ödülü doğrudan verir. Çevrimdışı özette "ikiye kat" aynı şekilde demo.
+- **Sunucu (`server/src/social.ts`, migration 003), 25 test geçiyor:** sıralama (genel/günlük/aylık, lige göre, klan), klan sistemi (kur/ara/katıl/başvuru/ayrıl/at/rütbe/düzenle; simge, arka plan rengi, kapak), klan giriş-çıkış günlüğü, hesap aktarma kodu + bulut kayıt, yönetici para yüklemesi (oyuncu bir kez alır; defter + denetim kaydı), CORS.
+- **Yönetim paneli:** oyuncu ayrıntısı (kazanç defteri, klan geçmişi, hesap olayları), para yükleme, klan listesi, klan günlüğü, hesap olayları, hile eşikleri.
+- **İstemci:** ok'lu lig geçişi (açılışta kendi ligin), Günlük/Aylık/Genel, Bireysel/Klan sıralaması; Klan sekmesinde Klanım/Klan bul/Klan sıralaması; yeni tasarım sohbet (odalar: Lobi, Ortak Arayış, Borsa Köşesi); Ayarlar'da ad ve hesap aktarma. Yerel sunucuyla tarayıcıda uçtan uca denendi (ekran görüntüleriyle).
+- Yerelde bulunan gerçek hata: sunucuda CORS yoktu (tarayıcı/APK çağrıları engellenirdi) ve gövdesiz POST'lar reddediliyordu; ikisi de düzeltildi, CORS testli.
+- Sınırlar: ekonomi hâlâ cihazda hesaplanır; sunucu yalnızca servet artış hızını denetler (tam hile koruması değil). Günlük/aylık kazanç = doğrulanmış servet farkı. Yönetici yüklemesi alınırken uygulama çökerse tutar kaybolabilir. Klan sohbet odası, klan kasası/savaşı, arkadaşlık yok. Hesap aktarmada kod ile bulut kaydı kullanılır (e-posta/şifre girişi yok).
+
 ## Doğrulanmayan
 - Gerçek Android cihazda çalışma (APK CI'da derlenir; cihazda denenmedi).
 - Oyun dengesi uzun oturumda (yüksek seviyelerde rakamlar çok büyür; ayar gerekir).
@@ -25,4 +35,4 @@
 - Aşama 4–5: sunucu, hesaplar, sıralama, sohbet, arkadaşlık, para transferi, ortak şirketler.
 - Aşama 6–7: klan sistemi, savaşlar, projeler, sezonlar.
 - Aşama 8–9: mini oyunlar, gerçek reklam (AdMob), satın alma, bildirimler (FCM), yönetim paneli, hile önleme.
-- Sıralama/Klan/Sosyal sekmeleri bilerek "yapılmadı" olarak işaretlidir; sahte veri yoktur.
+- Arkadaşlar sekmesi bilerek "yapılmadı" işaretlidir. Sunucu yokken Sıralama/Klan/Sohbet uydurma veri göstermez.

@@ -5,7 +5,7 @@ export interface Business {
   level: number;
   stars: number;
   staff: number;
-  pending: number;      // toplanmayı bekleyen net gelir
+  pending: number;      // eski sürüm uyumu için; artık hep 0 (gelir doğrudan kasaya akar)
   founded: number;      // kuruluş günü
   invested: number;     // satın alma + geliştirme toplamı
   totalEarned: number;
@@ -30,6 +30,9 @@ export interface GameState {
   sound: boolean;
   offlineCapHours: number;
   stats: { collected: number; upgrades: number; hired: number };
+  boostUntil?: number;        // gelir ×2 bitiş günü (oyun günü)
+  ads?: { day: string; count: number; lastAt: number; total: number };
+  clanId?: number | null;
 }
 export interface OfflineReport {
   seconds: number; days: number; revenue: number; opex: number; salary: number; net: number; doubled: boolean; items: { name: string; amount: number }[];

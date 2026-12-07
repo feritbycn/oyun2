@@ -1,3 +1,4 @@
+import { floorsOf } from "../engine/economy";
 import type { ReactNode } from "react";
 import { SECTOR_MAP } from "../engine/data";
 
@@ -85,7 +86,7 @@ export function BuildingArt({ type, stars, level, size = 120 }: { type: string; 
   const [main, light] = sec.tint;
   const wide = type === "market" || type === "restoran" || type === "tamir";
   const W = wide ? 54 : 46, D = wide ? 46 : 42, bx = (70 - W) / 2, by = (70 - D) / 2;
-  const floors = Math.min(5, 1 + Math.floor((stars + 1) / 2) + (level > 50 ? 1 : 0));
+  const floors = Math.min(5, floorsOf(level, stars));
   const FH = 15, H = floors * FH + 12;
   const frontY = by + D, rightX = bx + W;
   const wins: ReactNode[] = [];
@@ -159,8 +160,8 @@ export function SceneArt({ type, stars, level, name, phase = 0.5, uid = "x" }: {
   const r = rnd([...uid + type].reduce((a, c) => a + c.charCodeAt(0), 7));
   const night = Math.max(0, Math.min(1, 1 - Math.abs(phase - 0.5) * 3)); // 0 gündüz .. 1 gece
   const top = mix("#5fb4ff", "#0b1230", night), bot = mix("#cfeaff", "#e8895a", night * 0.8);
-  const floors = Math.min(9, 2 + stars + Math.floor(level / 25));
-  const bw = type === "market" || type === "restoran" ? 200 : 150, bx = 160 - bw / 2 + 30, gy = 232;
+  const floors = floorsOf(level, stars);
+  const bw = (type === "market" || type === "restoran" ? 170 : 120) + Math.min(50, Math.floor((level - 1) / 6) * 6), bx = 160 - bw / 2 + 30, gy = 232;
   const fh = 20, bh = floors * fh + 18, by = gy - bh;
   const wins: JSX.Element[] = [];
   for (let f = 0; f < floors; f++) for (let i = 0; i < Math.floor((bw - 16) / 26); i++) {

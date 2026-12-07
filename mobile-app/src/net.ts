@@ -44,3 +44,40 @@ export function useChat(active: boolean, name: string, room: string) {
   const send = (text: string) => { if (ws.current?.readyState === 1) ws.current.send(JSON.stringify({ t: "msg", text })); };
   return { status, msgs, users, shard, error, send };
 }
+
+// ---------- sunucu API (hesap, sıralama, klan, aktarma) ----------
+const DEV = "patronlar-device", TOK = "patronlar-token";
+export const online = () => !!serverUrl();
+const ls = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* */ } }, del: (k: string) => { try { localStorage.removeItem(k); } catch { /* */ } } };
+export function deviceId(): string {
+  let d = ls.get(DEV);
+  if (!d) { d = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join(""); ls.set(DEV, d); }
+  return d;
+}
+async function http(path: string, method: string, body: unknown, token?: string): Promise<{ status: number; json: any }> {
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 10000);
+  try {
+    const r = await fetch(serverUrl().replace(/\/+$/, "") + path, { method, signal: ctl.signal, headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...(token ? { Authorization: "Bearer " + token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: r.status, json: await r.json().catch(() => ({})) };
+  } finally { clearTimeout(to); }
+}
+async function login(): Promise<string> {
+  const r = await http("/v1/auth/guest", "POST", { device_id: deviceId() });
+  if (r.status !== 200) throw new Error(r.json.error || "Giriş başarısız");
+  ls.set(TOK, r.json.token); return r.json.token;
+}
+/** Oturum açık değilse misafir olarak giriş yapar; 401'de bir kez yeniden dener. */
+export async function api<T = any>(path: string, method = "GET", body?: unknown): Promise<T> {
+  if (!online()) throw new Error("Sunucu adresi ayarlı değil");
+  let tok = ls.get(TOK) || (await login());
+  let r = await http(path, method, body, tok);
+  if (r.status === 401) { tok = await login(); r = await http(path, method, body, tok); }
+  if (r.status >= 400) throw new Error(r.json.error || `Sunucu hatası (${r.status})`);
+  return r.json as T;
+}
+/** Aktarma kodu ile bu cihazı mevcut hesaba bağlar. */
+export async function transferLogin(code: string): Promise<{ name: string | null; has_cloud_save: boolean }> {
+  const r = await http("/v1/auth/transfer", "POST", { code: code.trim().toUpperCase(), device_id: deviceId() });
+  if (r.status !== 200) throw new Error(r.json.error || "Kod kabul edilmedi");
+  ls.set(TOK, r.json.token); return { name: r.json.name, has_cloud_save: r.json.has_cloud_save };
+}

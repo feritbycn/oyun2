@@ -37,14 +37,14 @@ npm test         # ekonomi testleri
 npm run build    # web derlemesi (dist/)
 ```
 
-## 4. Sohbet sunucusu (gerçek çevrimiçi sohbet)
-Sohbet gerçek oyuncular arasındadır; sunucu yoksa sahte mesaj gösterilmez.
+## 4. Sunucu (sohbet, sıralama, klan, hesap aktarma, yönetim paneli)
+Sohbet, sıralama ve klan gerçek oyunculardandır; sunucu yoksa sahte veri gösterilmez. Yönetim paneli sunucu adresinin kökünde (`/`) açılır: oyuncu ayrıntısı, kazanç defteri, klan giriş/çıkış günlüğü, **oyuncuya para yükleme**, şüpheli hesaplar.
 ```
 cd server && npm ci && npm test       # sohbet testleri dahil
 npm run dev                            # yerelde ws://localhost:3000/chat (env: bkz. .env.example)
 ```
 Sunucuyu bir VPS/konteynerde çalıştırın (`docker-compose.yml`), HTTPS arkasına alın (Pages/https sayfası yalnızca `wss://` kabul eder). Sonra oyunda **Ayarlar → Sunucu adresi** alanına `https://sunucum.example.com` yazın ya da derlemede `GAME_SERVER_URL` değişkenini kullanın.
-Özellikler: 3 kanal, oda başına 50 kişi (dolunca yeni oda), 120 karakter, küfür filtresi, hız ve tekrar sınırı, son 50 mesaj geçmişi. **Sınırlama:** oyuncu adı henüz doğrulanmıyor (hesap sistemi Aşama 4–5).
+Özellikler: 3 kanal (Lobi, Ortak Arayış, Borsa Köşesi), oda başına 50 kişi (dolunca yeni oda), 120 karakter, küfür filtresi, hız ve tekrar sınırı, son 50 mesaj geçmişi. **Sınırlama:** oyuncu adı henüz doğrulanmıyor (hesap sistemi Aşama 4–5).
 
 ## 5. Klasörler
 | Klasör | İçerik |

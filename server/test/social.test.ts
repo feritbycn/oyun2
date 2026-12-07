@@ -34,6 +34,14 @@ async function progress(token: string, nw: number, money = nw) {
   return call("PUT", "/v1/progress", token, { net_worth: nw, money, stats: {}, ledger: [] });
 }
 
+describe("CORS", () => {
+  it("farklı kökenden gelen ön kontrol (preflight) kabul edilir", async () => {
+    const r = await app.inject({ method: "OPTIONS", url: "/v1/leaderboard", headers: { origin: "http://localhost", "access-control-request-method": "PUT", "access-control-request-headers": "authorization,content-type" } });
+    expect(r.statusCode).toBeLessThan(300);
+    expect(r.headers["access-control-allow-origin"]).toBeTruthy();
+    expect(String(r.headers["access-control-allow-headers"]).toLowerCase()).toContain("authorization");
+  });
+});
 describe("hesap aktarma ve bulut kayıt", () => {
   it("kod ile yeni cihaza taşınır, kod tek kullanımlık, kayıt gelir", async () => {
     const a = await guest("device-aaaaaaaa");
