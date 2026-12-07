@@ -1,4 +1,0 @@
-{
-  "server_url": "",
-  "_note": "Sunucu adresi. Boş ise oyun çevrimdışı (yerel) modda çalışır. Derleme sırasında GAME_SERVER_URL ile veya user://server.json ile değiştirilebilir."
-}

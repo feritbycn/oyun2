@@ -1,0 +1,36 @@
+export interface Business {
+  uid: string;
+  type: string;
+  name: string;
+  level: number;
+  stars: number;
+  staff: number;
+  pending: number;      // toplanmayı bekleyen net gelir
+  founded: number;      // kuruluş günü
+  invested: number;     // satın alma + geliştirme toplamı
+  totalEarned: number;
+}
+export interface LedgerDay { day: number; income: number; salary: number; opex: number; collected: number }
+export interface TaskState { id: string; done: boolean; claimed: boolean }
+export interface GameState {
+  v: 1;
+  name: string;
+  money: number;
+  diamonds: number;
+  xp: number;
+  day: number;                // oyun günü (kesirli)
+  lastReal: number;           // son kayıt anı (ms)
+  businesses: Business[];
+  unpaid: number;             // ödenmemiş maaş
+  ledger: LedgerDay[];
+  tasks: TaskState[];
+  netWorthPeak: number;
+  seq: number;
+  theme: "dark" | "light";
+  sound: boolean;
+  offlineCapHours: number;
+  stats: { collected: number; upgrades: number; hired: number };
+}
+export interface OfflineReport {
+  seconds: number; days: number; revenue: number; opex: number; salary: number; net: number; doubled: boolean;
+}

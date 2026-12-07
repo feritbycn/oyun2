@@ -1,0 +1,76 @@
+name: Android (APK / AAB)
+on:
+  workflow_dispatch:
+    inputs:
+      tip:
+        description: "Derleme türü"
+        type: choice
+        default: debug-apk
+        options: [debug-apk, release-apk, release-aab]
+      sunucu_adresi:
+        description: "Oyun sunucusu adresi (boş = yerel demo modu)"
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    paths: ["mobile-app/**", ".github/workflows/android.yml"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: mobile-app } }
+    env:
+      VITE_SERVER_URL: ${{ inputs.sunucu_adresi || vars.GAME_SERVER_URL || '' }}
+      TIP: ${{ inputs.tip || 'debug-apk' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile-app/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Gradle önbelleği
+        uses: gradle/actions/setup-gradle@v4
+      - name: Debug APK
+        if: env.TIP == 'debug-apk'
+        working-directory: mobile-app/android
+        run: ./gradlew --no-daemon assembleDebug
+      - name: Release derlemesi (imzasız)
+        if: env.TIP != 'debug-apk'
+        working-directory: mobile-app/android
+        run: ./gradlew --no-daemon ${{ env.TIP == 'release-aab' && 'bundleRelease' || 'assembleRelease' }}
+      - name: İmzala (Secrets varsa)
+        if: env.TIP != 'debug-apk'
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p ../out
+          if [ -z "$KS_B64" ]; then
+            echo "::warning::ANDROID_KEYSTORE_BASE64 yok: release çıktısı İMZASIZ bırakıldı (kurulamaz). README'deki imzalama adımlarına bakın."
+            find android/app/build/outputs -name "*release*" \( -name "*.apk" -o -name "*.aab" \) -exec cp {} ../out/ \;
+            exit 0
+          fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          if [ "$TIP" = "release-aab" ]; then
+            f=$(find android/app/build/outputs/bundle -name "*.aab" | head -1)
+            jarsigner -keystore "$RUNNER_TEMP/release.keystore" -storepass "$KS_PASS" "$f" "$KS_ALIAS"
+            cp "$f" ../out/patronlar-savasi-release.aab
+          else
+            f=$(find android/app/build/outputs/apk/release -name "*.apk" | head -1)
+            "$BT/zipalign" -f -p 4 "$f" "$RUNNER_TEMP/aligned.apk"
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.keystore" --ks-pass "pass:$KS_PASS" --ks-key-alias "$KS_ALIAS" --out ../out/patronlar-savasi-release.apk "$RUNNER_TEMP/aligned.apk"
+            "$BT/apksigner" verify ../out/patronlar-savasi-release.apk
+          fi
+      - name: Debug çıktısını topla
+        if: env.TIP == 'debug-apk'
+        run: mkdir -p ../out && cp android/app/build/outputs/apk/debug/app-debug.apk ../out/patronlar-savasi-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: patronlar-savasi-${{ env.TIP }}
+          path: out/*
+          if-no-files-found: error

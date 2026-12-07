@@ -1,62 +1,28 @@
 name: Web Önizleme (GitHub Pages)
-
 on:
-  workflow_dispatch:
   push:
     branches: [main]
-    paths: ["game/**", ".github/workflows/pages.yml"]
-
+    paths: ["mobile-app/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
 permissions:
   contents: read
   pages: write
   id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: true
-
-env:
-  GODOT_RELEASE: "4.3-stable"
-  GODOT_VERSION: "4.3"
-
+concurrency: { group: pages, cancel-in-progress: true }
 jobs:
-  build:
-    runs-on: ubuntu-22.04
+  deploy:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.deployment.outputs.page_url }}" }
+    defaults: { run: { working-directory: mobile-app } }
     steps:
       - uses: actions/checkout@v4
-      - name: Godot ve şablonları indir
-        run: |
-          mkdir -p ~/godot-bin ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
-          cd ~/godot-bin
-          BASE="https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}"
-          wget -q "${BASE}/Godot_v${GODOT_RELEASE}_linux.x86_64.zip"
-          wget -q "${BASE}/Godot_v${GODOT_RELEASE}_export_templates.tpz"
-          unzip -q "Godot_v${GODOT_RELEASE}_linux.x86_64.zip"
-          mv "Godot_v${GODOT_RELEASE}_linux.x86_64" godot
-          chmod +x godot
-          unzip -q "Godot_v${GODOT_RELEASE}_export_templates.tpz"
-          cp -r templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
-          echo "$HOME/godot-bin" >> "$GITHUB_PATH"
-      - name: İçe aktar
-        run: |
-          godot --headless --path game --import || true
-          godot --headless --path game --import
-      - name: Web'e aktar
-        run: |
-          mkdir -p build/web
-          godot --headless --path game --export-release "Web" ../build/web/index.html
-          ls -la build/web
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile-app/package-lock.json }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
-        with:
-          path: build/web
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-22.04
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
+        with: { path: mobile-app/dist }
       - id: deployment
         uses: actions/deploy-pages@v4
