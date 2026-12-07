@@ -72,6 +72,13 @@ function Props({ type, W, D, FH, top, bx, by }: { type: string; W: number; D: nu
       out.push(<g key="r">{sign("#fff", 30)}{FaceL(frontY, bx + 6, bx + 20, FH * 0.15, FH * 0.65, "#ffe3a3")}{FaceL(frontY, bx + 30, bx + 44, FH * 0.15, FH * 0.65, "#ffe3a3")}
         <circle cx={P(bx + W / 2, frontY, FH * 0.88).split(",")[0]} cy={P(bx + W / 2, frontY, FH * 0.88).split(",")[1]} r="3.6" fill="#c22d4a" /></g>);
       break;
+    case "galeri": case "luxgaleri": case "araba":
+      out.push(<g key="g">{FaceL(frontY, bx + 4, bx + W - 4, 0, FH * 0.75, type === "luxgaleri" ? "#10131c" : "#b9d6ee", 0.9)}
+        {[0, 1].map((i) => <Box key={i} x={bx + 8 + i * 22} y={frontY + 4} w={16} d={7} h={4} c={i ? "#e84a3a" : "#2f6fe0"} />)}{sign(type === "luxgaleri" ? "#c6a85a" : "#fff", 30)}</g>);
+      break;
+    case "fastfood": case "kiralama": case "akaryakit": case "otel": case "avm":
+      out.push(<g key="x">{sign(type === "otel" ? "#f4d27a" : "#fff", 34)}{FaceL(frontY, bx + 6, bx + W - 6, FH * 0.12, FH * 0.6, "#cfeaff", 0.85)}</g>);
+      break;
     case "market":
       out.push(<g key="s">{sign("#e84a3a", 36)}{FaceL(frontY, bx + 5, bx + W - 5, FH * 0.1, FH * 0.62, "#c8f1ff", 0.85)}
         {[0, 1, 2].map((i) => <Box key={i} x={bx + 4 + i * 11} y={frontY + 4} w={7} d={5} h={6} c="#2fa24a" />)}</g>);
@@ -84,7 +91,7 @@ function Props({ type, W, D, FH, top, bx, by }: { type: string; W: number; D: nu
 export function BuildingArt({ type, stars, level, size = 120 }: { type: string; stars: number; level: number; size?: number }) {
   const sec = SECTOR_MAP[type];
   const [main, light] = sec.tint;
-  const wide = type === "market" || type === "restoran" || type === "tamir";
+  const wide = ["market", "restoran", "tamir", "avm", "araba", "otel", "luxgaleri", "galeri"].includes(type);
   const W = wide ? 54 : 46, D = wide ? 46 : 42, bx = (70 - W) / 2, by = (70 - D) / 2;
   const floors = Math.min(5, floorsOf(level, stars));
   const FH = 15, H = floors * FH + 12;
@@ -161,7 +168,7 @@ export function SceneArt({ type, stars, level, name, phase = 0.5, uid = "x" }: {
   const night = Math.max(0, Math.min(1, 1 - Math.abs(phase - 0.5) * 3)); // 0 gündüz .. 1 gece
   const top = mix("#5fb4ff", "#0b1230", night), bot = mix("#cfeaff", "#e8895a", night * 0.8);
   const floors = floorsOf(level, stars);
-  const bw = (type === "market" || type === "restoran" ? 170 : 120) + Math.min(50, Math.floor((level - 1) / 6) * 6), bx = 160 - bw / 2 + 30, gy = 232;
+  const bw = (["market", "restoran", "avm", "araba", "otel"].includes(type) ? 170 : 120) + Math.min(50, Math.floor((level - 1) / 6) * 6), bx = 160 - bw / 2 + 30, gy = 232;
   const fh = 20, bh = floors * fh + 18, by = gy - bh;
   const wins: JSX.Element[] = [];
   for (let f = 0; f < floors; f++) for (let i = 0; i < Math.floor((bw - 16) / 26); i++) {

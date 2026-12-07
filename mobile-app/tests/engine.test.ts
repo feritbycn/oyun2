@@ -283,3 +283,22 @@ describe("mağaza ve profil", () => {
   });
   it("oynama süresi tick ile birikir", () => { let s = E.newGame("T", T0); s = E.tick(s, 30); s = E.tick(s, 30); expect(s.playSec).toBe(60); });
 });
+
+describe("genişletilmiş sektörler", () => {
+  it("her sektör makul geri dönüşle kârlı; fiyat listeleri var; sınır değerleri tutarlı", async () => {
+    const { SECTORS, priceList } = await import("../src/engine/data");
+    expect(SECTORS.length).toBe(18);
+    for (const x of SECTORS) {
+      const p = E.projection(x.id, 34);
+      expect(p.net, x.id).toBeGreaterThan(0);
+      expect(x.cost / p.net, x.id).toBeLessThan(120);
+    }
+    expect(priceList("luxgaleri", "x")!.every((c) => c.price >= 3_000_000)).toBe(true);
+    expect(priceList("araba", "BNC")![0].name).toContain("BNC");
+    expect(priceList("bakkal", "x")).toBeNull();
+  });
+  it("kayıt eski sürümden yeni sektörlerle bozulmadan yüklenir", () => {
+    const s0 = E.newGame("T", T0); s0.xp = 1e9; s0.money = 1e9; const rr = E.buyBusiness(s0, "galeri", 6); if (!rr.ok) throw new Error(rr.error); const j = JSON.parse(JSON.stringify(rr.s)); delete j.playSec; delete j.created;
+    expect(E.migrate(j).businesses[0].type).toBe("galeri");
+  });
+});

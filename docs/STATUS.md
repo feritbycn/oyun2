@@ -69,3 +69,8 @@
 - Profil: varlık, sıra (sunucu bağlıysa), lig, oynama süresi, gün, ad değiştirme (30 altın).
 - Puanlama: Google Play bağlantısı oyun yayınlanana kadar açılmaz; e-posta için VITE_FEEDBACK_EMAIL gerekir.
 - İşletme ayrıntı ekranı kompakt 2 sütunlu kartlara çevrildi.
+
+## Yeni sektörler ve güncelleme (cihazda denenmedi)
+- 8 yeni sektör: Fast Food, Araç Galerisi, Araç Kiralama, Akaryakıt, Lüks Galeri, Otel, AVM, Otomobil Firması (toplam 18). Önceden vardı: oto yıkama, oto tamir, süpermarket.
+- Araç markaları kurgusaldır (BNC, Marsides, Audo...); fiyat listesi ayrıntı ekranında. Tek tek araç alım-satımı/stok YOK: gelir sektör modeliyle hesaplanır.
+- Güncelleme kaydı: kayıt telefonda localStorage'da durur; APK artık sabit debug anahtarıyla imzalanır ve sürüm numarası her derlemede artar, yani sonraki APK eskisinin üzerine kurulur ve kayıt silinmez. Bu değişiklikten ÖNCEKİ APK farklı anahtarla imzalıydı: bir kez kaldırıp yeniden kurmak gerekir (önce Ayarlar'dan hesap aktarma kodu al).

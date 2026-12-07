@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CONFIG, LEAGUES, PLANNED_SECTORS, SECTORS, SECTOR_MAP, STAR_NAMES, MAX_LEVEL } from "../engine/data";
+import { CONFIG, LEAGUES, priceList, PLANNED_SECTORS, SECTORS, SECTOR_MAP, STAR_NAMES, MAX_LEVEL } from "../engine/data";
 import * as E from "../engine/economy";
 import { CITY_MAP, plateStr } from "../engine/cities";
 import { dur, gameDate, tl } from "../engine/format";
@@ -363,6 +363,7 @@ function Detail({ s, b, close, act, setSheet }: { s: GameState; b: Business; clo
       {bl.length > 0 && <small style={{ color: "var(--mut)", display: "block", marginTop: 4 }}>{bl.join(" · ")}</small>}
       {pr.map((p) => <div className="warn" key={p}>⚠ {p}</div>)}
       <div className="kv2" style={{ marginTop: 10 }}>{rows.map(([k, v, c]) => <div key={k}><small>{k}</small><b className={c}>{v}</b></div>)}</div>
+      {priceList(b.type, b.name) && <div className="note" style={{ marginTop: 10 }}><b>{b.type === "araba" ? "Üretim modelleri" : "Satış fiyat listesi"}</b>{priceList(b.type, b.name)!.map((c) => <div className="row" key={c.name} style={{ justifyContent: "space-between" }}><span>{c.name} <small style={{ color: "var(--mut)" }}>{c.sub}</small></span><b>{tl(c.price)}</b></div>)}<small style={{ color: "var(--mut)" }}>Fiyat listesi bilgi amaçlıdır; satış geliri sektör modeliyle hesaplanır, tek tek araç alım-satımı henüz yok.</small></div>}
       <button className="btn ghost full" style={{ marginTop: 10 }} onClick={() => setMore(!more)}>{more ? "Diğer işlemleri gizle ▴" : "Diğer işlemler ▾"}</button>
       {more && <div style={{ marginTop: 8 }}>
         <div className="row"><input className="txt sp" value={nm} maxLength={40} onChange={(e) => setNm(e.target.value)} /><button className="btn ghost" onClick={() => act(E.rename(s, b.uid, nm))}>Adı kaydet</button></div>

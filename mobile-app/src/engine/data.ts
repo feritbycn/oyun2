@@ -30,16 +30,24 @@ export const SECTORS: SectorDef[] = [
   { id: "tamir", name: "Oto Tamir", cost: 26000, reqLevel: 5, revPerDay: 1700, opexPerDay: 600, minStaff: 3, equipment: "Lift, diagnostik cihaz", risk: "Düşük", growth: 1.15, volatility: 0.06, season: 0.05, capDays: 3, tint: ["#5b6577", "#dfe3ec"], blurb: "Usta personel gerektirir, talep istikrarlı." },
   { id: "restoran", name: "Restoran", cost: 45000, reqLevel: 7, revPerDay: 2800, opexPerDay: 1100, minStaff: 4, equipment: "Endüstriyel mutfak", risk: "Yüksek", growth: 1.18, volatility: 0.2, season: 0.18, capDays: 1.5, tint: ["#c22d4a", "#ffd6de"], blurb: "Yüksek ciro ama yüksek gider ve personel ihtiyacı." },
   { id: "market", name: "Süpermarket", cost: 90000, reqLevel: 10, revPerDay: 5200, opexPerDay: 2600, minStaff: 6, equipment: "Soğuk hava deposu, kasa hattı", risk: "Orta", growth: 1.15, volatility: 0.07, season: 0.08, capDays: 3, tint: ["#2c7a3f", "#d3f0dc"], blurb: "İnce marj, büyük hacim, geniş depo." },
+  { id: "fastfood", name: "Fast Food Zinciri Şubesi", cost: 60000, reqLevel: 8, revPerDay: 3900, opexPerDay: 1800, minStaff: 5, equipment: "Izgara hattı, sipariş kiosku", risk: "Orta", growth: 1.17, volatility: 0.14, season: 0.1, capDays: 1.5, tint: ["#e0402d", "#ffe0a8"], blurb: "Yüksek hacimli, düşük marjlı hızlı servis. Kalabalık illerde parlar." },
+  { id: "galeri", name: "Araç Galerisi", cost: 120000, reqLevel: 12, revPerDay: 6800, opexPerDay: 3600, minStaff: 4, equipment: "Vitrin alanı, ekspertiz bölümü", risk: "Orta", growth: 1.16, volatility: 0.2, season: 0.12, capDays: 4, tint: ["#2f4a7a", "#d3def5"], blurb: "İkinci el ve sıfır araç alım-satımı. Fiyat listesi ayrıntı ekranında." },
+  { id: "kiralama", name: "Araç Kiralama", cost: 150000, reqLevel: 13, revPerDay: 7800, opexPerDay: 4300, minStaff: 3, equipment: "Filo, sigorta, teslim noktası", risk: "Orta", growth: 1.15, volatility: 0.16, season: 0.35, capDays: 3, tint: ["#d98a1a", "#fdecc8"], blurb: "Turistik illerde yazın çok kazandırır." },
+  { id: "akaryakit", name: "Akaryakıt İstasyonu", cost: 250000, reqLevel: 15, revPerDay: 11500, opexPerDay: 7400, minStaff: 5, equipment: "Pompa adaları, depo, market", risk: "Düşük", growth: 1.14, volatility: 0.06, season: 0.1, capDays: 3, tint: ["#d63a3a", "#ffe1e1"], blurb: "Düzenli ama dar marjlı; ana yollar üzerindeki illerde güçlü." },
+  { id: "luxgaleri", name: "Lüks Araç Galerisi", cost: 900000, reqLevel: 22, revPerDay: 38000, opexPerDay: 24000, minStaff: 6, equipment: "Cam vitrin, VIP salon, özel servis", risk: "Yüksek", growth: 1.2, volatility: 0.35, season: 0.1, capDays: 6, tint: ["#1d1f2b", "#c6a85a"], blurb: "Milyonluk arabalar. Az müşteri, büyük satış; talep dalgalıdır." },
+  { id: "otel", name: "Otel", cost: 1200000, reqLevel: 25, revPerDay: 52000, opexPerDay: 33000, minStaff: 12, equipment: "Odalar, resepsiyon, restoran", risk: "Orta", growth: 1.16, volatility: 0.15, season: 0.4, capDays: 3, tint: ["#2a7f8f", "#d8f2f6"], blurb: "Turizm potansiyeli yüksek illerde ve yaz aylarında kazandırır." },
+  { id: "avm", name: "Alışveriş Merkezi", cost: 2500000, reqLevel: 30, revPerDay: 95000, opexPerDay: 56000, minStaff: 20, equipment: "Mağaza katları, otopark, sinema", risk: "Orta", growth: 1.15, volatility: 0.08, season: 0.1, capDays: 4, tint: ["#8a4fe0", "#e9ddff"], blurb: "Büyük yatırım; kiracılardan istikrarlı gelir. Büyük şehirlerde çok daha iyi." },
+  { id: "araba", name: "Otomobil Firması", cost: 6000000, reqLevel: 40, revPerDay: 210000, opexPerDay: 130000, minStaff: 40, equipment: "Montaj hattı, Ar-Ge, bayi ağı", risk: "Yüksek", growth: 1.19, volatility: 0.25, season: 0.08, capDays: 6, tint: ["#3b3f55", "#cfd5ee"], blurb: "Kendi markanı üret, bayilere sat. Model fiyat listesi ayrıntı ekranında." },
 ];
 
 export const SECTOR_MAP: Record<string, SectorDef> = Object.fromEntries(SECTORS.map((s) => [s.id, s]));
 
 // Şartnamedeki 42 sektör: şu an kodlananlar yukarıdaki 10'dur. Kalanı Aşama 3'te açılacak (kilitli liste).
 export const PLANNED_SECTORS: string[] = [
-  "Süpermarket zinciri", "Fast food zinciri", "Otomobil galerisi", "Araç kiralama", "Otomobil fabrikası", "Akaryakıt istasyonu",
+  "Süpermarket zinciri",
   "İnşaat şirketi", "Emlak şirketi", "Gayrimenkul yatırımları", "Kereste fabrikası", "Mobilya fabrikası", "Beton fabrikası",
   "Demir-çelik fabrikası", "Tekstil fabrikası", "Gıda fabrikası", "Elektronik fabrikası", "Tarım", "Hayvancılık",
-  "Lojistik şirketi", "Kargo şirketi", "Otel", "Turizm şirketi", "Alışveriş merkezi", "Bankacılık", "Enerji üretimi",
+  "Lojistik şirketi", "Kargo şirketi", "Turizm şirketi", "Bankacılık", "Enerji üretimi",
   "Madencilik", "Teknoloji şirketi", "Havayolu şirketi", "Liman işletmeciliği", "Deniz taşımacılığı", "Sağlık sektörü",
   "Eğitim sektörü", "Telekomünikasyon", "Futbol kulübü", "Uzay teknolojileri", "Uluslararası ticaret",
 ];
@@ -85,3 +93,23 @@ export const CONFIG = {
   collectCapBase: 2,
   startDate: Date.UTC(2026, 0, 1),
 };
+
+// ---------- araç fiyat listeleri (marka adları kurgusaldır; gerçek markalarla ilgisi yoktur) ----------
+export interface CarModel { brand: string; model: string; price: number; tier: "Ekonomik" | "Orta" | "Lüks" | "Süper lüks" }
+export const CAR_CATALOG: CarModel[] = [
+  { brand: "Fiyat", model: "Kent 1.3", price: 620_000, tier: "Ekonomik" }, { brand: "Renolt", model: "Clio X", price: 710_000, tier: "Ekonomik" },
+  { brand: "Hyundal", model: "i20 Plus", price: 780_000, tier: "Ekonomik" }, { brand: "Tayota", model: "Corolla S", price: 1_050_000, tier: "Orta" },
+  { brand: "Foard", model: "Fokus ST", price: 1_150_000, tier: "Orta" }, { brand: "Volksvagen", model: "Pasat 2.0", price: 1_650_000, tier: "Orta" },
+  { brand: "BNC", model: "320x Sedan", price: 4_200_000, tier: "Lüks" }, { brand: "Marsides", model: "C-Klas Pro", price: 4_800_000, tier: "Lüks" },
+  { brand: "Audo", model: "A5 Quattra", price: 4_000_000, tier: "Lüks" }, { brand: "Porshe", model: "Karrera 911", price: 9_500_000, tier: "Süper lüks" },
+  { brand: "Bentlay", model: "Kontinental GT", price: 18_000_000, tier: "Süper lüks" }, { brand: "Lamborgin", model: "Urkan", price: 22_000_000, tier: "Süper lüks" },
+  { brand: "Ferrary", model: "Roma Sport", price: 25_000_000, tier: "Süper lüks" }, { brand: "Rolls Roys", model: "Hayalet", price: 35_000_000, tier: "Süper lüks" },
+];
+const OWN: [string, number][] = [["Şehir (mini)", 450_000], ["Sedan", 900_000], ["SUV", 1_700_000], ["Spor", 3_600_000], ["Lüks amiral", 6_800_000]];
+/** Sektörün satış/üretim listesi; yoksa null. Araba firmasında marka adı işletmenin adıdır. */
+export function priceList(type: string, bizName: string): { name: string; sub: string; price: number }[] | null {
+  if (type === "galeri") return CAR_CATALOG.filter((c) => c.tier === "Ekonomik" || c.tier === "Orta").map((c) => ({ name: `${c.brand} ${c.model}`, sub: c.tier, price: c.price }));
+  if (type === "luxgaleri") return CAR_CATALOG.filter((c) => c.tier === "Lüks" || c.tier === "Süper lüks").map((c) => ({ name: `${c.brand} ${c.model}`, sub: c.tier, price: c.price }));
+  if (type === "araba") return OWN.map(([m, p]) => ({ name: `${bizName} ${m}`, sub: "Kendi markan", price: p }));
+  return null;
+}

@@ -10,3 +10,6 @@ mobile-app/android/app/src/main/assets/capacitor*.json
 *.keystore
 *.jks
 .env
+
+# Sabit debug anahtarı (gizli değil; güncellemelerin üzerine kurulması için)
+!mobile-app/android/app/debug.keystore
