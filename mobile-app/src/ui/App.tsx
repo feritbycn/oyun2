@@ -8,13 +8,14 @@ import type { Business, GameState, OfflineReport } from "../engine/types";
 import { serverUrl, setServerUrl } from "../net";
 import { ConfirmBtn, HireSheet, SheetHead, Staff } from "./hire";
 import { Icon } from "./icons";
+import { Gold, ProfileSheet, ShopSheet } from "./profile";
 import { BuyWizard, CityDetail, CityPickBanner, MapTab } from "./map";
 import { AccountBox, AdPanel, Chat, ClanTab, Rank, useSync } from "./social";
 import { Portrait, workerName } from "./avatar";
 import { BuildingArt, LeagueBadge, SceneArt, Stars } from "./art";
 
 type Tab = "home" | "biz" | "map" | "staff" | "rank" | "clan" | "social";
-type Sheet = null | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
+type Sheet = null | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
 type Fx = { id: number; x: number; y: number; text: string };
 const TITLES: Record<Tab, [string, string]> = {
   home: ["HOLDİNG", "Ofisim"], map: ["TÜRKİYE", "Şehirler ve yatırım"], biz: ["İŞLETMELER", "Şirketlerim"], staff: ["EKİBİM", "Personel"],
@@ -107,9 +108,11 @@ export default function App() {
           <div className="chips-top">
             <div className="chip-top" title={`Net servet ${tl(worth)}`}><LeagueBadge name={lg.name} color={lg.color} size={22} /> {lg.name}</div>
             <div className="chip-top">Sv {lvl}<div className="lvbar"><i style={{ width: `${Math.min(100, ((s.xp - curXp) / (nxtXp - curXp)) * 100)}%` }} /></div></div>
-            <div className="chip-top">💎 {s.diamonds}</div>
+            <div className="chip-top" title="Altın"><Gold n={s.diamonds} /></div>
+            <button className="iconbtn" onClick={() => setSheet({ k: "shop" })} aria-label="Mağaza"><Icon n="shop" size={20} /></button>
+            <button className="iconbtn" onClick={() => setSheet({ k: "profile" })} aria-label="Profil"><Icon n="user" size={20} /></button>
             <button className="iconbtn" onClick={() => setSheet({ k: "settings" })} aria-label="Ayarlar"><Icon n="gear" size={20} /></button>
-            <div className="chip-top date">📅 {gameDate(s.day)}<div className="lvbar"><i style={{ width: `${(s.day % 1) * 100}%` }} /></div></div>
+            <div className="chip-top date" title={gameDate(s.day)}>Gün {Math.floor(s.day) + 1}<small style={{ opacity: 0.7 }}>{gameDate(s.day)}</small><div className="lvbar"><i style={{ width: `${(s.day % 1) * 100}%` }} /></div></div>
           </div>
         </header>
 
@@ -124,6 +127,8 @@ export default function App() {
         </div>
       </div>
 
+      {sheet?.k === "shop" && <ShopSheet s={s} close={() => setSheet(null)} act={act} />}
+      {sheet?.k === "profile" && <ProfileSheet s={s} close={() => setSheet(null)} act={act} />}
       {sheet?.k === "hire" && <HireSheet s={s} uid={sheet.uid} close={() => setSheet(null)} act={act} />}
       {sheet?.k === "market" && <BuyWizard s={s} close={() => setSheet(null)} act={act} startCity={sheet.city} />}
       {sheet?.k === "city" && <CityDetail s={s} id={sheet.id} close={() => setSheet(null)} act={act} newBiz={(city) => setSheet({ k: "market", city })} openBiz={(uid) => setSheet({ k: "detail", uid })} />}
@@ -337,53 +342,37 @@ function Settings({ s, setS, close, say }: { s: GameState; setS: (x: GameState) 
 }
 
 function Detail({ s, b, close, act, setSheet }: { s: GameState; b: Business; close: () => void; act: Act; setSheet: (x: any) => void }) {
-  const sec = SECTOR_MAP[b.type], [nm, setNm] = useState(b.name), [conf, setConf] = useState(false), cm = E.compMap(s);
-  const bl = E.starBlockers(s, b), sc = E.starCost(b), pr = E.problems(s, b);
+  const sec = SECTOR_MAP[b.type], [nm, setNm] = useState(b.name), [more, setMore] = useState(false), [conf, setConf] = useState(false), cm = E.compMap(s), comp = E.compOf(cm, b);
+  const bl = E.starBlockers(s, b), sc = E.starCost(b), pr = E.problems(s, b), net = E.netPerDay(b, s.day, s.unpaid, comp);
+  const rows: [string, string, string?][] = [
+    ["Günlük ciro", tl(E.grossPerDay(b, s.day, s.unpaid, comp))], ["Günlük net", tl(net), net >= 0 ? "pos" : "neg"],
+    ["İşletme gideri", tl(E.opexPerDay(b))], ["Personel gideri", tl(E.salaryPerDay(b))],
+    ["Aylık net", tl(net * 30)], ["Değer", tl(E.businessValue(b))],
+    ["Müşteri/gün", `${Math.round(E.servedPerDay(b, s.day, s.unpaid, comp))} / ${Math.round(E.capacityPerDay(b, s.day))}`], ["Müşteri ücreti", tl(E.ticketOf(b))],
+    ["Personel", `${b.staff} / ${E.staffCap(b)} (min ${sec.minStaff})`], ["Memnuniyet", `%${E.satisfaction(b, s.unpaid)}`],
+    ["Seviye", `${b.level} / ${MAX_LEVEL}`], ["Bina", `${E.floorsOf(b.level, b.stars)} katlı`],
+    ["İl", b.city ? `${CITY_MAP[b.city].name} (${plateStr(b.city)})` : "seçilmedi"], ["Toplam kazanç", tl(b.totalEarned)],
+  ];
   return (
     <div className="sheet-bg" onClick={close}><div className="sheet" onClick={(e) => e.stopPropagation()}>
-      <SheetHead title={b.name} sub={`${sec.name}${b.city ? " · " + CITY_MAP[b.city].name : ""}`} close={close} />
-      <div className="scene" style={{ height: 170, marginBottom: 10 }}><SceneArt type={b.type} stars={b.stars} level={b.level} name={b.name} uid={b.uid} phase={s.day % 1} /></div>
-      <div className="row"><input className="txt sp" value={nm} maxLength={28} onChange={(e) => setNm(e.target.value)} />
-        <button className="btn ghost" onClick={() => act(E.rename(s, b.uid, nm))}>Adı kaydet</button></div>
-      <div style={{ textAlign: "center", margin: "6px 0" }}><Stars n={b.stars} /> <small style={{ color: "var(--mut)" }}>{STAR_NAMES[b.stars]} · {sec.name}</small></div>
-      <div className="actbar">
-      <div style={{ height: 8 }} />
-      <div className="row">
-        <button className="btn sp" onClick={() => setSheet({ k: "hire", uid: b.uid })}>Personel piyasası</button>
-      </div>
-      <div style={{ height: 8 }} />
-      <button className="btn gold full" disabled={b.level >= MAX_LEVEL} onClick={(e) => act(E.upgrade(s, b.uid), e)}>Seviye yükselt · {tl(E.upgradeCost(b))}</button>
-      <div style={{ height: 8 }} />
+      <SheetHead title={b.name} sub={`${sec.name}${b.city ? " · " + CITY_MAP[b.city].name : ""} · ${STAR_NAMES[b.stars]}`} close={close} />
+      <div className="scene" style={{ height: 130, marginBottom: 8 }}><SceneArt type={b.type} stars={b.stars} level={b.level} name={b.name} uid={b.uid} phase={s.day % 1} /></div>
+      <div className="row" style={{ marginBottom: 8 }}><button className="btn sp" onClick={() => setSheet({ k: "hire", uid: b.uid })}>Personel ({b.staff}/{E.staffCap(b)})</button>
+        <button className="btn gold sp" disabled={b.level >= MAX_LEVEL} onClick={(e) => act(E.upgrade(s, b.uid), e)}>Seviye · {tl(E.upgradeCost(b))}</button></div>
       <button className="btn full" disabled={bl.length > 0} onClick={(e) => act(E.upgradeStar(s, b.uid), e)}>{sc ? `Yıldız yükselt · ${tl(sc)}` : "En yüksek yıldız"}</button>
-      {bl.map((x) => <div className="note" key={x}>{x}</div>)}
-      <div style={{ height: 8 }} />
-      </div>
+      {bl.length > 0 && <small style={{ color: "var(--mut)", display: "block", marginTop: 4 }}>{bl.join(" · ")}</small>}
       {pr.map((p) => <div className="warn" key={p}>⚠ {p}</div>)}
-      <div className="kv">
-        <span>İl</span><span>{b.city ? `${CITY_MAP[b.city].name} (${plateStr(b.city)})` : "seçilmedi"}</span>
-        <span>Seviye</span><span>{b.level} / {MAX_LEVEL}</span>
-        <span>İşletme değeri</span><span>{tl(E.businessValue(b))}</span>
-        <span>Günlük ciro</span><span>{tl(E.grossPerDay(b, s.day, s.unpaid, E.compOf(cm, b)))}</span>
-        <span>İşletme gideri (hammadde, enerji, vergi)</span><span>{tl(E.opexPerDay(b))}</span>
-        <span>Personel gideri (günlük)</span><span>{tl(E.salaryPerDay(b))}</span>
-        <span>Günlük net kâr</span><span className={E.netPerDay(b, s.day, s.unpaid, E.compOf(cm, b)) >= 0 ? "pos" : "neg"}>{tl(E.netPerDay(b, s.day, s.unpaid, E.compOf(cm, b)))}</span>
-        <span>Aylık net kâr</span><span>{tl(E.netPerDay(b, s.day, s.unpaid, E.compOf(cm, b)) * 30)}</span>
-        <span>Müşteri memnuniyeti</span><span>%{E.satisfaction(b, s.unpaid)}</span>
-        <span>Personel</span><span>{b.staff} / {E.staffCap(b)} (min {sec.minStaff})</span>
-        <span>Müşteri / gün (karşılanan)</span><span>{Math.round(E.servedPerDay(b, s.day, s.unpaid, E.compOf(cm, b)))} / kapasite {Math.round(E.capacityPerDay(b, s.day))}</span>
-        <span>Müşteri başı ücret</span><span>{tl(E.ticketOf(b))}</span>
-        <span>Bina</span><span>{E.floorsOf(b.level, b.stars)} katlı</span>
-        <span>Kuruluş</span><span>{gameDate(b.founded)}</span>
-        <span>Toplam kazanç</span><span>{tl(b.totalEarned)}</span>
-      </div>
-      <button className="btn ghost full" onClick={() => act(E.setPaused(s, b.uid, !b.paused))}>{b.paused ? "Faaliyeti yeniden başlat" : "Faaliyeti geçici durdur"}</button>
-      {!b.paused && <small style={{ color: "var(--mut)" }}>Durdurursan gelir durur; kira/bakımın %40'ı ({tl(E.pausedCost(b))}/gün) ve personel maaşı ({tl(E.salaryPerDay(b))}/gün) sürer.</small>}
-      <div style={{ height: 8 }} />
-      {!conf ? <button className="btn red full" onClick={() => setConf(true)}>İşletmeyi sat</button>
-        : <div className="row"><button className="btn ghost sp" onClick={() => setConf(false)}>Vazgeç</button>
-          <button className="btn red sp" onClick={() => { if (act(E.sell(s, b.uid))) close(); }}>Evet, {tl(E.businessValue(b))} karşılığında sat</button></div>}
-      <div style={{ height: 8 }} /><button className="btn ghost full" onClick={close}>Kapat</button>
+      <div className="kv2" style={{ marginTop: 10 }}>{rows.map(([k, v, c]) => <div key={k}><small>{k}</small><b className={c}>{v}</b></div>)}</div>
+      <button className="btn ghost full" style={{ marginTop: 10 }} onClick={() => setMore(!more)}>{more ? "Diğer işlemleri gizle ▴" : "Diğer işlemler ▾"}</button>
+      {more && <div style={{ marginTop: 8 }}>
+        <div className="row"><input className="txt sp" value={nm} maxLength={40} onChange={(e) => setNm(e.target.value)} /><button className="btn ghost" onClick={() => act(E.rename(s, b.uid, nm))}>Adı kaydet</button></div>
+        <div style={{ height: 8 }} />
+        <ConfirmBtn cls="btn ghost full" label={b.paused ? "Faaliyeti yeniden başlat" : "Faaliyeti geçici durdur"} ask={b.paused ? "Faaliyet yeniden başlasın mı?" : `Gelir durur; kira/bakımın %40'ı (${tl(E.pausedCost(b))}/gün) ve maaşlar (${tl(E.salaryPerDay(b))}/gün) sürer. Durdurulsun mu?`} onYes={() => act(E.setPaused(s, b.uid, !b.paused))} />
+        <div style={{ height: 8 }} />
+        {!conf ? <button className="btn red full" onClick={() => setConf(true)}>İşletmeyi sat</button>
+          : <div className="row"><button className="btn ghost sp" onClick={() => setConf(false)}>Vazgeç</button>
+            <button className="btn red sp" onClick={() => { if (act(E.sell(s, b.uid))) close(); }}>Evet, {tl(E.businessValue(b))} karşılığında sat</button></div>}
+      </div>}
     </div></div>
   );
 }
-

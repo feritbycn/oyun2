@@ -38,7 +38,11 @@ export interface GameState {
   ads?: { day: string; count: number; lastAt: number; total: number };
   clanId?: number | null;
   hq?: number;
-  market?: number;            // personel piyasası yenileme sayacı                // genel merkez ili (plaka)
+  market?: number;
+  playSec?: number;           // toplam oynama süresi (uygulama açıkken)
+  created?: number;          // ilk oyun başlangıcı (ms)
+  costCutUntil?: number;     // malzeme paketi: işletme gideri −%25 bitiş günü
+  renames?: number;            // personel piyasası yenileme sayacı                // genel merkez ili (plaka)
 }
 export interface OfflineReport {
   seconds: number; days: number; revenue: number; opex: number; salary: number; net: number; doubled: boolean; items: { name: string; amount: number }[];

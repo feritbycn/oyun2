@@ -60,3 +60,12 @@
 - Aşama 6–7: klan sistemi, savaşlar, projeler, sezonlar.
 - Aşama 8–9: mini oyunlar, gerçek reklam (AdMob), satın alma, bildirimler (FCM), yönetim paneli, hile önleme.
 - Arkadaşlar sekmesi bilerek "yapılmadı" işaretlidir. Sunucu yokken Sıralama/Klan/Sohbet uydurma veri göstermez.
+
+## Mağaza, profil, gün sayacı (cihazda denenmedi)
+- Mağaza (altınla): Gelir ×2 30 dk, işletme gideri −%25 30 dk, nakit paketi, personel piyasası yenileme. Çalışır; testlidir.
+- Reklam kaldırılmadı; reklamla +5 altın seçeneği eklendi (hâlâ DEMO, gerçek reklam ağı yok).
+- Altın satın alma (gerçek para) YOK; Google Play Faturalandırma bağlanınca eklenecek. Stok/malzeme sistemi yok.
+- Üst sağ çip: "Gün N" (oyunda geçen gün) + takvim tarihi.
+- Profil: varlık, sıra (sunucu bağlıysa), lig, oynama süresi, gün, ad değiştirme (30 altın).
+- Puanlama: Google Play bağlantısı oyun yayınlanana kadar açılmaz; e-posta için VITE_FEEDBACK_EMAIL gerekir.
+- İşletme ayrıntı ekranı kompakt 2 sütunlu kartlara çevrildi.

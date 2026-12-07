@@ -194,3 +194,10 @@ select.txt{appearance:auto}
 .cand{display:flex;gap:10px;align-items:center;background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:8px}
 .cand .confirm{max-width:190px}
 .worker .confirm{align-items:stretch;text-align:left}
+
+/* kompakt ayrıntı tablosu, altın, profil */
+.kv2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.kv2>div{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:7px 10px;display:flex;flex-direction:column;min-width:0}
+.kv2 small{color:var(--mut);font-size:11px}.kv2 b{font-size:14px;overflow-wrap:anywhere}
+.goldchip{display:inline-flex;gap:4px;align-items:center;color:var(--gold);font-weight:800}
+.chip-top.date{display:flex;flex-direction:column;align-items:stretch;line-height:1.1;font-weight:800}.chip-top.date small{font-size:10px;font-weight:600}

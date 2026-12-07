@@ -46,6 +46,7 @@ export function AdPanel({ s, act }: { s: GameState; act: (r: E.Result, e?: React
       <div className="row" style={{ marginTop: 8 }}>
         <button className="btn gold sp" disabled={lock} onClick={(e) => act(E.adReward(s, Date.now()), e, `+${tl(reward)}`)}>İzle · +{tl(reward)}</button>
         <button className="btn sp" disabled={lock || s.businesses.length === 0} onClick={(e) => act(E.adBoost(s, Date.now()), e)}>İzle · Gelir ×2 ({E.AD.boostRealMin} dk)</button>
+        <button className="btn sp" disabled={lock} onClick={(e) => act(E.adGold(s, Date.now()), e, `+${E.AD_GOLD} altın`)}>İzle · +{E.AD_GOLD} altın</button>
       </div>
       {st.boostLeftSec > 0 && <small className="pos">⚡ Gelir ×2 aktif · {dur(st.boostLeftSec)} kaldı</small>}
       {st.wait > 0 && <small style={{ color: "var(--mut)" }}> Sonraki reklam {st.wait} sn sonra</small>}

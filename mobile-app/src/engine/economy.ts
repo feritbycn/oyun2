@@ -8,7 +8,7 @@ const clone = <T,>(x: T): T => structuredClone(x);
 
 export function newGame(name = "Patron", now = Date.now()): GameState {
   return {
-    v: 1, name, money: CONFIG.startCash, diamonds: CONFIG.startDiamonds, xp: 0, day: 0, lastReal: now,
+    v: 1, name, created: now, playSec: 0, money: CONFIG.startCash, diamonds: CONFIG.startDiamonds, xp: 0, day: 0, lastReal: now,
     businesses: [], unpaid: 0, ledger: [], tasks: TASKS.map((t) => ({ id: t.id, done: false, claimed: false })),
     netWorthPeak: CONFIG.startCash, seq: 1, theme: "dark", sound: true, offlineCapHours: CONFIG.offlineCapHours,
     stats: { collected: 0, upgrades: 0, hired: 0 },
@@ -166,7 +166,7 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
     const cm = compMap(s);
     for (const b of s.businesses) {
       const gross = grossPerDay(b, s.day, s.unpaid, compOf(cm, b)) * dt * boost;
-      const ox = b.paused ? pausedCost(b) * dt : Math.min(gross, opexPerDay(b) * dt);
+      const ox = (b.paused ? pausedCost(b) * dt : Math.min(gross, opexPerDay(b) * dt)) * ((s.costCutUntil ?? 0) > s.day ? 0.75 : 1);
       const net = gross - ox;
       tot.revenue += gross; tot.opex += ox;
       logDay(s, dayIdx, { income: gross, opex: ox, collected: net });
@@ -195,6 +195,7 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
 export function tick(s: GameState, realSec: number): GameState {
   const n = clone(s);
   advance(n, realSec / CONFIG.dayRealSec);
+  n.playSec = (n.playSec ?? 0) + realSec;
   n.lastReal += realSec * 1000;
   n.netWorthPeak = Math.max(n.netWorthPeak, netWorth(n));
   return updateTasks(n);
@@ -402,6 +403,12 @@ export function adReward(s: GameState, now: number): Result & { amount?: number 
   n.money += amt; adMark(n, now);
   return { ok: true, s: n, msg: `+${amt}`, amount: amt };
 }
+export const AD_GOLD = 5;
+export function adGold(s: GameState, now: number): Result {
+  const g = adGate(s, now); if (g) return fail(g);
+  const n = clone(s); n.diamonds += AD_GOLD; adMark(n, now);
+  return { ok: true, s: n, msg: `+${AD_GOLD} altın` };
+}
 export function adBoost(s: GameState, now: number): Result {
   const g = adGate(s, now); if (g) return fail(g);
   if (s.businesses.length === 0) return fail("Önce bir işletme kur");
@@ -464,4 +471,40 @@ export function incomeSummary(s: GameState) {
   const gross = s.businesses.reduce((a, b) => a + grossPerDay(b, s.day, s.unpaid, compOf(cm, b)), 0);
   const exp = s.businesses.reduce((a, b) => a + (b.paused ? pausedCost(b) : opexPerDay(b)) + salaryPerDay(b), 0);
   return { dailyIncome: gross, dailyExpense: exp, monthlyNet: (gross - exp) * 30, day };
+}
+
+// ---------- mağaza (altın ile) ----------
+export interface ShopItem { id: string; name: string; desc: string; price: number }
+export const SHOP: ShopItem[] = [
+  { id: "boost30", name: "Gelir ×2 · 30 dk", desc: "Tüm işletmelerin cirosu 30 dakika iki katı.", price: 10 },
+  { id: "supply30", name: "Toplu malzeme alımı · 30 dk", desc: "Hammadde, enerji ve kira gibi işletme giderleri 30 dakika %25 daha az.", price: 6 },
+  { id: "cash", name: "Nakit paketi", desc: "Mevcut net gelirinin 30 oyun günü kadarı hemen kasana (en az 5.000 TL).", price: 8 },
+  { id: "market", name: "Personel piyasasını yenile (tüm işletmeler)", desc: "Bütün işletmelerde 10 yeni aday.", price: 2 },
+];
+export function shopCash(s: GameState): number {
+  const net = s.businesses.reduce((a, b) => a + Math.max(0, netPerDay(b, s.day, s.unpaid)), 0);
+  return Math.max(5000, Math.round((net * 30) / 100) * 100);
+}
+export function buyShop(s: GameState, id: string): Result {
+  const it = SHOP.find((x) => x.id === id);
+  if (!it) return fail("Ürün yok");
+  if (s.diamonds < it.price) return fail("Yetersiz altın");
+  if ((id === "boost30" || id === "supply30") && s.businesses.length === 0) return fail("Önce bir işletme kur");
+  const n = clone(s); n.diamonds -= it.price;
+  const span = 30 * (60 / CONFIG.dayRealSec);
+  if (id === "boost30") n.boostUntil = Math.max(n.boostUntil ?? 0, n.day) + span;
+  else if (id === "supply30") n.costCutUntil = Math.max(n.costCutUntil ?? 0, n.day) + span;
+  else if (id === "cash") n.money += shopCash(s);
+  else if (id === "market") n.market = (n.market ?? 0) + 1;
+  return { ok: true, s: n, msg: `${it.name} satın alındı` };
+}
+export const RENAME_COST = 30;
+export function renamePlayer(s: GameState, name: string): Result {
+  const clean = name.trim().replace(/\s+/g, " ");
+  if (clean.length < 2 || clean.length > 18) return fail("Ad 2–18 karakter olmalı");
+  if (!/^[\p{L}\p{N} ._-]+$/u.test(clean)) return fail("Adda yalnızca harf, rakam, boşluk . _ - kullanılabilir");
+  if (clean === s.name) return fail("Ad zaten bu");
+  if (s.diamonds < RENAME_COST) return fail(`Ad değiştirmek ${RENAME_COST} altın ister`);
+  const n = clone(s); n.diamonds -= RENAME_COST; n.name = clean; n.renames = (n.renames ?? 0) + 1;
+  return { ok: true, s: n, msg: "Ad değişti" };
 }

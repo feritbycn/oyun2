@@ -76,7 +76,7 @@ export const LEAGUES: LeagueDef[] = [
 
 export const CONFIG = {
   startCash: 10_000,
-  startDiamonds: 20,
+  startDiamonds: 50,
   dayRealSec: 60,            // 1 gerçek dakika = 1 oyun günü
   payCycleDays: 30,          // maaş döngüsü
   workerSalary: 4_000,       // aylık (Aşama 1: genel işçi; Aşama 2'de yıldızlı personel sistemi)

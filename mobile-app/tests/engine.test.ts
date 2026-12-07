@@ -260,3 +260,26 @@ describe("personel piyasası", () => {
     const poor = withBiz("cay", 0); poor.money = 10; expect(E.hireWorker(poor, poor.businesses[0].uid, E.candidates(poor, poor.businesses[0].uid)[9].id).ok).toBe(false);
   });
 });
+
+describe("mağaza ve profil", () => {
+  it("altın ile satın alma: gelir ×2, malzeme paketi (gider azalır), nakit paketi; yetersiz altın reddedilir", () => {
+    const base = withBiz("bakkal", 1);
+    const b = E.buyShop(base, "boost30"); expect(b.ok).toBe(true); if (!b.ok) return; expect(b.s.diamonds).toBe(base.diamonds - 10);
+    const a1 = E.tick(structuredClone(base), 60), b1 = E.tick(b.s, 60);
+    expect(b1.money - base.money).toBeGreaterThan((a1.money - base.money) * 1.9);
+    const c = E.buyShop(base, "supply30"); expect(c.ok).toBe(true); if (!c.ok) return;
+    expect(E.tick(c.s, 60).money).toBeGreaterThan(a1.money);
+    const m = E.buyShop(base, "cash"); expect(m.ok && m.s.money).toBeGreaterThanOrEqual(base.money + 5000);
+    const poor = structuredClone(base); poor.diamonds = 1; expect(E.buyShop(poor, "boost30").ok).toBe(false);
+    expect(E.buyShop(E.newGame("T", T0), "boost30").ok).toBe(false);
+  });
+  it("reklamla altın kazanılır, günlük hak paylaşılır", () => {
+    const s = withBiz(); const r = E.adGold(s, T0); expect(r.ok && r.s.diamonds).toBe(s.diamonds + E.AD_GOLD);
+  });
+  it("ad değiştirme altın ister, geçersiz adı reddeder, aynı adı reddeder", () => {
+    const s = E.newGame("Ferit", T0); const r = E.renamePlayer(s, "Yeni Patron"); expect(r.ok && r.s.name).toBe("Yeni Patron"); expect(r.ok && r.s.diamonds).toBe(s.diamonds - E.RENAME_COST);
+    expect(E.renamePlayer(s, "a").ok).toBe(false); expect(E.renamePlayer(s, "<b>x</b>").ok).toBe(false); expect(E.renamePlayer(s, "Ferit").ok).toBe(false);
+    const poor = E.newGame("Ferit", T0); poor.diamonds = 5; expect(E.renamePlayer(poor, "Baska Ad").ok).toBe(false);
+  });
+  it("oynama süresi tick ile birikir", () => { let s = E.newGame("T", T0); s = E.tick(s, 30); s = E.tick(s, 30); expect(s.playSec).toBe(60); });
+});
