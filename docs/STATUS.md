@@ -9,6 +9,11 @@
 - Net servet, 15 lig, görev ve ödül sistemi.
 - Testler: `mobile-app/tests/engine.test.ts` → 19 test geçiyor.
 
+## Eklendi (arayüz yenileme + sohbet)
+- Yatay/dikey uyumlu yeni arayüz: yan menü (geniş ekran) / alt menü (dar ekran), üst bilgi çubuğu (kasa, lig, seviye, elmas, oyun tarihi), sekmeler, illüstrasyonlu sahne kartları (gün/gece döngüsü), Personel ekranı, iki sütunlu çevrimdışı özet.
+- Gerçek çevrimiçi sohbet: `server/src/chat.ts` (WebSocket, 3 kanal, oda bölme, filtre, hız sınırı) + istemci. Sunucuda 4 yeni test (uçtan uca iki istemci dahil) geçiyor; istemci yerelde gerçek sunucuya bağlanıp mesaj gönderilerek tarayıcıda denendi.
+- Sohbette bilinen sınırlar: oyuncu adı doğrulanmıyor, özel mesaj yok, moderasyon/şikâyet/engelleme yok, filtre listesi kısa.
+
 ## Doğrulanmayan
 - Gerçek Android cihazda çalışma (APK CI'da derlenir; cihazda denenmedi).
 - Oyun dengesi uzun oturumda (yüksek seviyelerde rakamlar çok büyür; ayar gerekir).

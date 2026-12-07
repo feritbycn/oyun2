@@ -37,7 +37,16 @@ npm test         # ekonomi testleri
 npm run build    # web derlemesi (dist/)
 ```
 
-## 4. Klasörler
+## 4. Sohbet sunucusu (gerçek çevrimiçi sohbet)
+Sohbet gerçek oyuncular arasındadır; sunucu yoksa sahte mesaj gösterilmez.
+```
+cd server && npm ci && npm test       # sohbet testleri dahil
+npm run dev                            # yerelde ws://localhost:3000/chat (env: bkz. .env.example)
+```
+Sunucuyu bir VPS/konteynerde çalıştırın (`docker-compose.yml`), HTTPS arkasına alın (Pages/https sayfası yalnızca `wss://` kabul eder). Sonra oyunda **Ayarlar → Sunucu adresi** alanına `https://sunucum.example.com` yazın ya da derlemede `GAME_SERVER_URL` değişkenini kullanın.
+Özellikler: 3 kanal, oda başına 50 kişi (dolunca yeni oda), 120 karakter, küfür filtresi, hız ve tekrar sınırı, son 50 mesaj geçmişi. **Sınırlama:** oyuncu adı henüz doğrulanmıyor (hesap sistemi Aşama 4–5).
+
+## 5. Klasörler
 | Klasör | İçerik |
 |---|---|
 | `mobile-app/` | Oyun (React/TS), ekonomi motoru (`src/engine`), arayüz (`src/ui`), testler, `android/` (Capacitor projesi) |
@@ -47,5 +56,5 @@ npm run build    # web derlemesi (dist/)
 
 Not: Önceki Godot (karakterli) oyun bu konsept değişikliğinde kaldırıldı; git geçmişinde durur.
 
-## 5. Güvenlik notu
+## 6. Güvenlik notu
 Şu an tüm ekonomi cihazda hesaplanır; bu yüzden hile korumalı **değildir**. Sunucu doğrulaması Aşama 4'tür. Gerçek anahtar/şifreleri koda yazmayın; Secrets kullanın.

@@ -32,5 +32,5 @@ export interface GameState {
   stats: { collected: number; upgrades: number; hired: number };
 }
 export interface OfflineReport {
-  seconds: number; days: number; revenue: number; opex: number; salary: number; net: number; doubled: boolean;
+  seconds: number; days: number; revenue: number; opex: number; salary: number; net: number; doubled: boolean; items: { name: string; amount: number }[];
 }

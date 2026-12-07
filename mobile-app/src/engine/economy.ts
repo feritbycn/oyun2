@@ -165,8 +165,10 @@ export function applyOffline(s: GameState, now: number): { s: GameState; report:
   n.lastReal = Math.max(now, n.lastReal);
   if (elapsed < 60 || n.businesses.length === 0) return { s: n, report: null };
   const sec = Math.min(elapsed, n.offlineCapHours * 3600);
+  const was = new Map(n.businesses.map((b) => [b.uid, b.totalEarned]));
   const t = advance(n, sec / CONFIG.dayRealSec, true);
-  const report: OfflineReport = { seconds: sec, days: sec / CONFIG.dayRealSec, revenue: t.revenue, opex: t.opex, salary: t.salary, net: t.revenue - t.opex - t.salary, doubled: false };
+  const items = n.businesses.map((b) => ({ name: b.name, amount: b.totalEarned - (was.get(b.uid) ?? 0) }));
+  const report: OfflineReport = { seconds: sec, days: sec / CONFIG.dayRealSec, revenue: t.revenue, opex: t.opex, salary: t.salary, net: t.revenue - t.opex - t.salary, doubled: false, items };
   return { s: updateTasks(n), report };
 }
 /** Demo reklam: çevrimdışı net kazancı bir kez ikiye katlar. */

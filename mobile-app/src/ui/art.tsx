@@ -144,3 +144,63 @@ export function LeagueBadge({ name, color, size = 40 }: { name: string; color: s
     </svg>
   );
 }
+
+// ---------- yatay sahne (kart / detay görseli) ----------
+function mix(a: string, b: string, t: number): string {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const ch = (s: number) => Math.round(((pa >> s) & 255) * (1 - t) + ((pb >> s) & 255) * t);
+  return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+}
+function rnd(seed: number) { let s = seed; return () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296); }
+
+/** Düz (flat) vektör sokak sahnesi: gökyüzü oyun saatine göre değişir, bina yıldız/seviyeyle büyür. */
+export function SceneArt({ type, stars, level, name, phase = 0.5, uid = "x" }: { type: string; stars: number; level: number; name: string; phase?: number; uid?: string }) {
+  const sec = SECTOR_MAP[type]; const [main, light] = sec.tint;
+  const r = rnd([...uid + type].reduce((a, c) => a + c.charCodeAt(0), 7));
+  const night = Math.max(0, Math.min(1, 1 - Math.abs(phase - 0.5) * 3)); // 0 gündüz .. 1 gece
+  const top = mix("#5fb4ff", "#0b1230", night), bot = mix("#cfeaff", "#e8895a", night * 0.8);
+  const floors = Math.min(9, 2 + stars + Math.floor(level / 25));
+  const bw = type === "market" || type === "restoran" ? 200 : 150, bx = 160 - bw / 2 + 30, gy = 232;
+  const fh = 20, bh = floors * fh + 18, by = gy - bh;
+  const wins: JSX.Element[] = [];
+  for (let f = 0; f < floors; f++) for (let i = 0; i < Math.floor((bw - 16) / 26); i++) {
+    const lit = night > 0.35 && r() > 0.45;
+    wins.push(<rect key={`${f}-${i}`} x={bx + 10 + i * 26} y={by + 10 + f * fh} width="16" height="12" rx="1.5" fill={lit ? "#ffe9a0" : "#cfe8ff"} opacity={lit ? 1 : 0.75} />);
+  }
+  const bg = (x: number, w: number, h: number, c: string, k: number) => (
+    <g key={k}><rect x={x} y={gy - h} width={w} height={h} fill={c} />
+      {Array.from({ length: Math.floor(h / 22) }, (_, f) => Array.from({ length: Math.floor((w - 8) / 20) }, (_, i) => (
+        <rect key={`${f}${i}`} x={x + 6 + i * 20} y={gy - h + 8 + f * 22} width="11" height="9" fill={night > 0.4 && (f + i + k) % 3 === 0 ? "#ffe9a0" : "#e8f3ff"} opacity=".7" />)))}</g>);
+  const label = name.length > 18 ? name.slice(0, 17) + "…" : name;
+  return (
+    <svg viewBox="0 0 360 260" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden>
+      <defs><linearGradient id={`sky${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={top} /><stop offset="1" stopColor={bot} /></linearGradient></defs>
+      <rect width="360" height="260" fill={`url(#sky${uid})`} />
+      {night > 0.5 && Array.from({ length: 14 }, (_, i) => <circle key={i} cx={r() * 360} cy={r() * 90} r="1" fill="#fff" opacity=".8" />)}
+      <circle cx={night > 0.5 ? 300 : 70} cy={night > 0.5 ? 40 : 38} r="14" fill={night > 0.5 ? "#f4f1d0" : "#fff1a8"} opacity=".95" />
+      <ellipse cx="250" cy="52" rx="34" ry="9" fill="#fff" opacity=".55" /><ellipse cx="90" cy="76" rx="26" ry="7" fill="#fff" opacity=".45" />
+      {bg(-6, 70, 120, mix("#8aa6c8", "#27334f", night), 1)}{bg(60, 54, 90, mix("#b8c7da", "#2f3b57", night), 2)}
+      {bg(bx + bw + 8, 66, 130, mix("#d99a7a", "#3a3150", night), 3)}{bg(bx + bw + 70, 60, 96, mix("#9bc4a8", "#2a4048", night), 4)}
+      <rect x="0" y={gy} width="360" height="40" fill="#5b6270" /><rect x="0" y={gy} width="360" height="8" fill="#b9bfca" />
+      {Array.from({ length: 7 }, (_, i) => <rect key={i} x={8 + i * 54} y={gy + 22} width="28" height="3" fill="#e5e7eb" opacity=".75" />)}
+      {/* ana bina */}
+      <rect x={bx} y={by} width={bw} height={bh} fill={main} /><rect x={bx} y={by - 8} width={bw} height="10" fill={mix(light, "#000000", 0.12)} />
+      <rect x={bx + 6} y={by - 20} width="26" height="14" fill="#9aa7b8" />{stars >= 3 && <rect x={bx + bw - 40} y={by - 26} width="22" height="20" fill={mix(main, "#000000", 0.25)} />}
+      {stars >= 5 && <g><line x1={bx + bw / 2} y1={by - 8} x2={bx + bw / 2} y2={by - 44} stroke="#e5e7eb" strokeWidth="2" /><polygon points={`${bx + bw / 2},${by - 44} ${bx + bw / 2 + 18},${by - 38} ${bx + bw / 2},${by - 31}`} fill="#ffd84d" /></g>}
+      {wins}
+      {/* zemin kat: dükkân */}
+      <rect x={bx} y={gy - 34} width={bw} height="34" fill={mix(main, "#000000", 0.25)} />
+      <rect x={bx + 8} y={gy - 28} width={bw * 0.5} height="26" fill={night > 0.35 ? "#ffe9a0" : "#bfe6ff"} opacity=".9" />
+      <rect x={bx + bw * 0.62} y={gy - 30} width="22" height="30" fill="#3b2f2a" /><rect x={bx + bw * 0.62 + 4} y={gy - 26} width="14" height="20" fill={night > 0.35 ? "#ffd27a" : "#9fd3ee"} />
+      {Array.from({ length: 10 }, (_, i) => <rect key={i} x={bx + i * (bw / 10)} y={gy - 42} width={bw / 10} height="10" fill={i % 2 ? "#ffffff" : "#e84a5f"} />)}
+      <rect x={bx + bw / 2 - 58} y={gy - 64} width="116" height="18" rx="4" fill="#101a38" stroke={light} strokeWidth="1.5" />
+      <text x={bx + bw / 2} y={gy - 51} textAnchor="middle" fontSize="10.5" fontWeight="800" fill="#ffd84d" fontFamily="system-ui,sans-serif">{label}</text>
+      {/* ağaç, lamba */}
+      {[28, 336].map((x, i) => <g key={x}><rect x={x - 2} y={gy - 22} width="4" height="22" fill="#7a4a24" /><circle cx={x} cy={gy - 30} r="15" fill={i ? "#3aa564" : "#2f9e5f"} /></g>)}
+      <rect x={bx - 22} y={gy - 58} width="3" height="58" fill="#4b5563" /><circle cx={bx - 20} cy={gy - 60} r="4" fill={night > 0.35 ? "#ffe9a0" : "#d1d5db"} />
+      {/* araba ve yayalar */}
+      <g transform={`translate(${40 + ((uid.length * 37) % 120)} ${gy + 14})`}><rect width="46" height="12" rx="4" fill={mix(main, "#ff4a4a", 0.5)} /><rect x="9" y="-8" width="26" height="10" rx="3" fill="#cfe8ff" /><circle cx="11" cy="12" r="5" fill="#222" /><circle cx="35" cy="12" r="5" fill="#222" /></g>
+      {[0, 1, 2].map((i) => { const x = bx + 10 + i * 34 + r() * 10; return <g key={i}><circle cx={x} cy={gy - 15} r="3.5" fill="#f2c9a0" /><rect x={x - 3.5} y={gy - 11} width="7" height="11" rx="2" fill={["#e84a5f", "#3b82e0", "#2fa24a"][i]} /></g>; })}
+    </svg>
+  );
+}

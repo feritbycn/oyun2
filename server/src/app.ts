@@ -7,6 +7,7 @@ import fs from "node:fs";
 import { z } from "zod";
 import { type Db } from "./db.js";
 import { DEFAULT_BALANCE } from "./config.js";
+import { chatPlugin } from "./chat.js";
 
 declare module "fastify" {
   interface FastifyInstance { db: Db; authUser: (req: FastifyRequest, rep: FastifyReply) => Promise<void>; authAdmin: (req: FastifyRequest, rep: FastifyReply) => Promise<void>; }
@@ -206,6 +207,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
               (select count(*) from users where flagged) as flagged`);
     return r.rows[0];
   });
+
+  await app.register(chatPlugin);
 
   // yönetim paneli statik dosyaları
   const adminDir = opts.adminDir ?? path.resolve(process.cwd(), "../admin");
