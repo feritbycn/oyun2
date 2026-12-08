@@ -21,7 +21,7 @@ export function useDaily() {
   return { d, setD, open, setOpen };
 }
 
-export function DailySheet({ s, d, setD, close, setS, say }: { s: GameState; d: Daily; setD: (x: Daily) => void; close: () => void; setS: (x: (c: GameState) => GameState) => void; say: (m: string, bad?: boolean) => void }) {
+export function DailyPanel({ s, d, setD, close, setS, say, hideHead }: { hideHead?: boolean; s: GameState; d: Daily; setD: (x: Daily) => void; close: () => void; setS: (x: (c: GameState) => GameState) => void; say: (m: string, bad?: boolean) => void }) {
   const [busy, setBusy] = useState(false);
   const claim = async () => {
     setBusy(true);
@@ -33,15 +33,18 @@ export function DailySheet({ s, d, setD, close, setS, say }: { s: GameState; d: 
     setBusy(false);
   };
   return (
-    <div className="sheet-bg" onClick={close}><div className="sheet" onClick={(e) => e.stopPropagation()}>
-      <SheetHead title="Günlük giriş ödülü" sub={d.streak > 0 ? `${d.streak} günlük seri` : "Seriyi başlat"} close={close} />
+    <div>
+      {hideHead ? <b>🎁 Günlük giriş ödülü · {d.streak > 0 ? `${d.streak} günlük seri` : "Seriyi başlat"}</b> : null}
+      {!hideHead && <SheetHead title="Günlük giriş ödülü" sub={d.streak > 0 ? `${d.streak} günlük seri` : "Seriyi başlat"} close={close} />}
       <div className="kv2">{d.rewards.map((r, i) => {
         const cur = i === d.day_index, done = i < d.day_index || (cur && d.claimed);
         return <div key={i} style={{ borderColor: cur ? "var(--gold)" : undefined, opacity: done && !cur ? 0.55 : 1 }}><small>{i + 1}. gün {done ? "✓" : ""}</small><b>{r.gold} altın</b><small>+{tl(E.dailyCash(s, r.cashDays))}</small></div>;
       })}</div>
       <button className="btn gold full" style={{ marginTop: 10 }} disabled={d.claimed || busy} onClick={claim}>{d.claimed ? `Alındı · sonraki ödül ${dur(d.seconds_to_next)} sonra` : "Ödülü al"}</button>
       <div className="note" style={{ marginTop: 8 }}>Gün ve saat sunucudan takip edilir (İstanbul saati, gece 00:00'da yenilenir). Telefon saatini değiştirmek işe yaramaz. Bir gün atlarsan seri sıfırlanır.</div>
-      <button className="btn ghost full" onClick={close}>Kapat</button>
-    </div></div>
+    </div>
   );
+}
+export function DailySheet(p: Parameters<typeof DailyPanel>[0]) {
+  return <div className="sheet-bg" onClick={p.close}><div className="sheet" onClick={(e) => e.stopPropagation()}><DailyPanel {...p} /><button className="btn ghost full" onClick={p.close}>Kapat</button></div></div>;
 }

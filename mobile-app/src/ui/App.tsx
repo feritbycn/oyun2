@@ -14,7 +14,7 @@ import { debtOf } from "../engine/bank";
 import { TradeSheet } from "./tradeui";
 import * as TR from "../engine/trade";
 import { BankSheet } from "./bankui";
-import { DailySheet, useDaily } from "./daily";
+import { DailyPanel, DailySheet, useDaily } from "./daily";
 import { applyBankCfg } from "../engine/bank";
 import { Gold, ProfileSheet, ShopSheet } from "./profile";
 import { BuyWizard, CityDetail, CityPickBanner, MapTab } from "./map";
@@ -22,11 +22,11 @@ import { AccountBox, AdPanel, Chat, ClanTab, Rank, useSync } from "./social";
 import { Portrait, workerName } from "./avatar";
 import { BuildingArt, LeagueBadge, SceneArt, Stars } from "./art";
 
-type Tab = "home" | "biz" | "map" | "staff" | "rank" | "clan" | "social";
+type Tab = "tasks" | "home" | "biz" | "map" | "staff" | "rank" | "clan" | "social";
 type Sheet = null | { k: "trade"; uid: string } | { k: "bank"; amount?: number } | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
 type Fx = { id: number; x: number; y: number; text: string };
 const TITLES: Record<Tab, [string, string]> = {
-  home: ["HOLDİNG", "Ofisim"], map: ["TÜRKİYE", "Şehirler ve yatırım"], biz: ["İŞLETMELER", "Şirketlerim"], staff: ["EKİBİM", "Personel"],
+  tasks: ["GÖREVLER", "Günlük ödül ve görevler"], home: ["HOLDİNG", "Ofisim"], map: ["TÜRKİYE", "Şehirler ve yatırım"], biz: ["İŞLETMELER", "Şirketlerim"], staff: ["EKİBİM", "Personel"],
   rank: ["LİDERLİK TABLOSU", "Sıralama"], clan: ["KLAN", "Klan"], social: ["SOSYAL", "Sohbet ve arkadaşlar"],
 };
 const NAV: [Tab, string, string][] = [["home", "home", "Ana ekran"], ["biz", "biz", "İşletmeler"], ["map", "map", "Harita"], ["staff", "staff", "Personel"], ["rank", "rank", "Sıralama"], ["clan", "clan", "Klan"], ["social", "chat", "Sosyal"]];
@@ -146,9 +146,9 @@ export default function App() {
           <div className="cashbox"><div><small>KASA</small><b>{tl(s.money)}</b></div><div className="nw"><small>NET SERVET</small><b>{tl(worth)}</b></div></div>
           <div className="chips-top">
             <div className="chip-top" title="Altın"><Gold n={s.diamonds} /></div>
-            <div className="chip-top date" title={`Oyunda geçen: ${Math.floor(s.day)} gün`}>📅 {gameDate(s.day)} · <b>Gün {Math.floor(s.day) + 1}</b><div className="lvbar"><i style={{ width: `${(s.day % 1) * 100}%` }} /></div></div>
+            <div className="chip-top date" title={`Oyunda geçen: ${Math.floor(s.day)} gün`}>📅 {gameDate(s.day).replace(/ \d{4}$/, "")} · <b>Gün {Math.floor(s.day) + 1}</b><div className="lvbar"><i style={{ width: `${(s.day % 1) * 100}%` }} /></div></div>
             <span className="sp" />
-            {online() && daily.d && <button className="iconbtn" onClick={() => daily.setOpen(true)} aria-label="Günlük ödül" style={{ position: "relative" }}>🎁{!daily.d.claimed && <i style={{ position: "absolute", top: 4, right: 4, width: 9, height: 9, borderRadius: 9, background: "var(--red)" }} />}</button>}
+            <button className="iconbtn" onClick={() => setTab("tasks")} aria-label="Görevler" style={{ position: "relative" }}>📋{(E.claimableCount(s) > 0 || (daily.d && !daily.d.claimed)) && <i style={{ position: "absolute", top: 4, right: 4, width: 9, height: 9, borderRadius: 9, background: "var(--red)" }} />}</button>
             <button className="iconbtn" onClick={() => setSheet({ k: "bank" })} aria-label="Banka"><Icon n="bank" size={20} /></button>
             <button className="iconbtn" onClick={() => setSheet({ k: "shop" })} aria-label="Mağaza"><Icon n="shop" size={20} /></button>
             <button className="iconbtn" onClick={() => setSheet({ k: "settings" })} aria-label="Ayarlar"><Icon n="gear" size={20} /></button>
@@ -156,6 +156,7 @@ export default function App() {
         </header>
 
         <div className="scroll" key={tab}>
+          {tab === "tasks" && <TasksTab s={s} act={act} daily={daily} setS={setS as any} say={say} />}
           {tab === "home" && <Home s={s} act={act} setTab={setTab} setSheet={setSheet} />}
           {tab === "biz" && <Biz s={s} act={act} setSheet={setSheet} />}
           {tab === "map" && <MapTab s={s} onSel={(id) => setSheet({ k: "city", id })} />}
@@ -309,15 +310,6 @@ function Home({ s, act, setTab, setSheet }: { s: GameState; act: Act; setTab: (t
     <div>
       {T.length > 0 && <><h2 style={{ marginTop: 0 }}>Patron Asistanı</h2>{T.map((t, i) => <div className="tip" key={i}>💡 {t}</div>)}</>}
       {s.econNote && <div className="card"><b>⚖ Ekonomi güncellendi</b><br /><small style={{ color: "var(--mut)" }}>{s.econNote}</small><button className="btn ghost full" onClick={(e) => act({ ok: true, s: { ...s, econNote: undefined }, msg: "Tamam" }, e)}>Anladım</button></div>}
-      <h2>Günlük / haftalık görevler</h2>
-      <QuestList s={s} act={act} />
-      <h2>Görevler</h2>
-      {s.tasks.map((t) => { const d = E.TASKS.find((x) => x.id === t.id)!; return (
-        <div key={t.id} className={`card task ${t.done ? "done" : ""}`}>
-          <div className="chk">{t.done ? "✓" : ""}</div>
-          <div className="sp"><b>{d.title}</b><br /><small style={{ color: "var(--mut)" }}>{d.hint}</small></div>
-          {t.claimed ? <small>Alındı</small> : <button className="btn gold" disabled={!t.done} onClick={(e) => act(E.claimTask(s, t.id), e, `+${tl(d.reward)}`)}>{tl(d.reward)}</button>}
-        </div>); })}
       <button className="btn ghost full" onClick={() => setTab("biz")}>İşletmelerime git</button>
     </div>
   </div>);
@@ -439,6 +431,30 @@ function Settings({ s, setS, close, say }: { s: GameState; setS: (x: GameState) 
   );
 }
 
+function TasksTab({ s, act, daily, setS, say }: { s: GameState; act: Act; daily: ReturnType<typeof useDaily>; setS: (x: (c: GameState) => GameState) => void; say: (m: string, bad?: boolean) => void }) {
+  ensureQuests(s);
+  const n = E.claimableCount(s);
+  const all = (e: React.MouseEvent) => { const r = E.claimAll(s); act(r, e, r.ok ? r.msg : undefined); };
+  return (
+    <div className="two">
+      <div>
+        {online() && daily.d ? <div className="card"><DailyPanel s={s} d={daily.d} setD={daily.setD} close={() => {}} setS={setS} say={say} hideHead /></div>
+          : <div className="card"><b>🎁 Günlük giriş ödülü</b><br /><small style={{ color: "var(--mut)" }}>Günlük ödül sunucu saatiyle verilir; sunucuya bağlanınca burada görünür.</small></div>}
+      </div>
+      <div>
+        <h2 style={{ marginTop: 0 }}>Günlük / haftalık görevler</h2>
+        <QuestList s={s} act={act} />
+        <div className="row" style={{ marginTop: 14 }}><h2 className="sp" style={{ margin: 0 }}>İlerleme görevleri</h2><button className="btn gold" disabled={n === 0} onClick={all}>Tümünü topla{n > 0 ? ` (${n})` : ""}</button></div>
+        {s.tasks.map((t) => { const d = E.TASKS.find((x) => x.id === t.id)!; return (
+          <div key={t.id} className={`card task ${t.done ? "done" : ""}`}>
+            <div className="chk">{t.done ? "✓" : ""}</div>
+            <div className="sp"><b>{d.title}</b><br /><small style={{ color: "var(--mut)" }}>{d.hint}</small></div>
+            {t.claimed ? <small>Alındı</small> : <button className="btn gold" disabled={!t.done} onClick={(e) => act(E.claimTask(s, t.id), e, `+${tl(d.reward)}`)}>{tl(d.reward)}</button>}
+          </div>); })}
+      </div>
+    </div>
+  );
+}
 function QuestList({ s, act }: { s: GameState; act: Act }) {
   ensureQuests(s); const q = s.q!, all = [...q.list, ...(q.wk ? [q.wk] : [])];
   return <>{all.map((x) => { const p = questProg(s, x), done = p >= x.target; return (

@@ -3,7 +3,7 @@ import { CITY_MAP, cityFx, competitionMult } from "./cities";
 import { bankStep, debtOf, depositsTotal } from "./bank";
 import { syncBank } from "./bankops";
 import { stockValue, tradeStep } from "./trade";
-import { ECON, award, bump, playerLevel } from "./xp";
+import { ECON, award, bump, playerLevel, claimQuest, questProg } from "./xp";
 import type { Business, Worker, GameState, OfflineReport, TaskState } from "./types";
 
 export type Result<T = GameState> = { ok: true; s: T; msg?: string } | { ok: false; error: string };
@@ -572,4 +572,17 @@ export const dailyCash = (s: GameState, days: number) => {
 };
 export function applyDaily(s: GameState, r: { gold: number; cashDays: number }): GameState {
   const n = clone(s); n.diamonds += r.gold; n.money += dailyCash(s, r.cashDays); return n;
+}
+
+/** Toplanabilir ödül sayısı (tamamlanmış ama alınmamış ilerleme görevleri + günlük/haftalık görevler). */
+export function claimableCount(s: GameState): number {
+  const q = (() => { try { return [...(s.q?.list ?? []), ...(s.q?.wk ? [s.q.wk] : [])].filter((x) => !x.claimed && questProg(s, x) >= x.target).length; } catch { return 0; } })();
+  return s.tasks.filter((t) => t.done && !t.claimed).length + q;
+}
+/** Tümünü topla: her tamamlanmış ödül yalnız bir kez verilir. */
+export function claimAll(s: GameState): Result {
+  let n = s, cnt = 0;
+  for (const t of s.tasks) if (t.done && !t.claimed) { const r = claimTask(n, t.id); if (r.ok) { n = r.s; cnt++; } }
+  for (const x of [...(n.q?.list ?? []), ...(n.q?.wk ? [n.q.wk] : [])]) { const r = claimQuest(n, x.id); if (r.ok) { n = r.s; cnt++; } }
+  return cnt ? { ok: true, s: n, msg: `${cnt} ödül toplandı` } : fail("Toplanacak ödül yok");
 }
