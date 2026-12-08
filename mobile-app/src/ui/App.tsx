@@ -146,7 +146,7 @@ export default function App() {
           <div className="cashbox"><div><small>KASA</small><b>{tl(s.money)}</b></div><div className="nw"><small>NET SERVET</small><b>{tl(worth)}</b></div></div>
           <div className="chips-top">
             <div className="chip-top" title="Altın"><Gold n={s.diamonds} /></div>
-            <div className="chip-top date" title={`Oyunda geçen: ${Math.floor(s.day)} gün`}>📅 {gameDate(s.day)}<div className="lvbar"><i style={{ width: `${(s.day % 1) * 100}%` }} /></div></div>
+            <div className="chip-top date" title={`Oyunda geçen: ${Math.floor(s.day)} gün`}>📅 {gameDate(s.day)} · <b>Gün {Math.floor(s.day) + 1}</b><div className="lvbar"><i style={{ width: `${(s.day % 1) * 100}%` }} /></div></div>
             <span className="sp" />
             {online() && daily.d && <button className="iconbtn" onClick={() => daily.setOpen(true)} aria-label="Günlük ödül" style={{ position: "relative" }}>🎁{!daily.d.claimed && <i style={{ position: "absolute", top: 4, right: 4, width: 9, height: 9, borderRadius: 9, background: "var(--red)" }} />}</button>}
             <button className="iconbtn" onClick={() => setSheet({ k: "bank" })} aria-label="Banka"><Icon n="bank" size={20} /></button>
@@ -399,8 +399,8 @@ function Offline({ s, r, close, onDouble }: { s: GameState; r: OfflineReport; cl
         <small style={{ color: "var(--mut)" }}>{dur(r.seconds)} uzaktaydın · en fazla {s.offlineCapHours} saat işlenir · giderler de düşülür.</small>
         <div className="card" style={{ marginTop: 12 }}><small style={{ color: "var(--mut)" }}>NET KAZANÇ (kasaya eklendi)</small>
           <div className={`cash ${r.net < 0 ? "neg" : ""}`} style={{ fontSize: 28 }}>{r.net >= 0 ? "+" : ""}{tl(r.net)}</div></div>
-        <button className="btn gold full" disabled={r.doubled || r.net <= 0} onClick={onDouble}>{r.doubled ? "İkiye katlandı" : "Demo reklam izle: net kazancı ikiye kat"}</button>
-        <small style={{ color: "var(--mut)" }}>Web/demo sürümünde gerçek reklam yoktur. Normal kazanç reklama bağlı değildir.</small>
+        <button className="btn gold full" disabled={r.doubled} onClick={onDouble}>{r.doubled ? "Ödül alındı" : `Demo reklam izle: +${E.AD_GOLD} altın (sabit ödül)`}</button>
+        <small style={{ color: "var(--mut)" }}>Web/demo sürümünde gerçek reklam yoktur. Reklam kazancı katlamaz; yalnızca küçük sabit ödül verir.</small>
         <div style={{ height: 10 }} /><button className="btn full" onClick={close}>Tamam</button>
       </div>
       <div className="items">

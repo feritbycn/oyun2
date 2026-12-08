@@ -73,14 +73,14 @@ function Take({ s, act, init, done }: { s: GameState; act: Act; init?: number; d
     <div className="items" style={{ marginTop: 8 }}>
       <Row k="Çekilecek kredi" v={tl(q.principal)} /><Row k="Toplam faiz" v={tl(q.interest) + (q.adApplied ? " (reklam indirimi dahil)" : "")} />
       <Row k="Toplam geri ödeme" v={tl(q.total)} /><Row k="Aylık taksit" v={tl(q.inst)} /><Row k="Taksit sayısı" v={String(q.months)} />
-      <Row k="İlk ödeme" v={dayStr(q.firstDue)} /><Row k="Son ödeme" v={dayStr(q.lastDue)} />
+      <Row k="İlk taksit" v={`1 ay sonra · ${dayStr(q.firstDue)}`} /><Row k="Son ödeme" v={dayStr(q.lastDue)} />
       <Row k="Mevcut aylık net kâr" v={tl(q.monthlyNet)} c={q.monthlyNet >= 0 ? "pos" : "neg"} />
       <Row k="Taksitlerin aylık kâra oranı" v={isFinite(q.ratio) ? `%${Math.round(q.ratio * 100)}` : "kâr yok"} c={q.ratio > 0.8 ? "neg" : ""} />
       <Row k="Çekim sonrası tahmini nakit" v={tl(q.cashAfter)} />
     </div>
     {q.ratio > 1 && <div className="warn">⚠ Taksitler aylık net kârını aşıyor; ödeme günü nakdin yetmeyebilir.</div>}
     {q.err.map((e) => <div className="warn" key={e}>{e}</div>)}
-    <div className="note">Taksitler her 30 oyun günü kasandan <b>otomatik</b> tahsil edilir; bankaya girip ödemen gerekmez. Nakit yetmezse ödenemeyen kısım gecikmiş borç olur (borç silinmez, sınırlı gecikme faizi işler).</div>
+    <div className="note">Kredi onaylanınca taksit planı <b>otomatik</b> kurulur; ilk taksit 1 ay sonra, sonrakiler her ay kasandan otomatik tahsil edilir; bankaya girip ödemen gerekmez. Nakit yetmezse ödenemeyen kısım gecikmiş borç olur (borç silinmez, sınırlı gecikme faizi işler).</div>
     <ConfirmBtn cls="btn gold full" label={`Onayla · ${tl(q.principal)} kredi çek`} disabled={!q.ok} ask={`${tl(q.principal)} çekilsin; ${q.months} ayda toplam ${tl(q.total)} otomatik ödenecek.`} onYes={(e) => { if (act(K.takeLoan(s, type, amount, months), e, `+${tl(q.principal)}`)) done(); }} />
   </>);
 }

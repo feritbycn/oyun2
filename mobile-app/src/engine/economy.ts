@@ -232,11 +232,10 @@ export function applyOffline(s: GameState, now: number): { s: GameState; report:
   syncBank(n);
   return { s: updateTasks(n), report };
 }
-/** Demo reklam: çevrimdışı net kazancı bir kez ikiye katlar. */
+/** Demo reklam: çevrimdışı rapor başına bir kez SABİT ödül (altın). Kazancı katlamaz; kazanç büyüdükçe ödül büyümez. */
 export function doubleOffline(s: GameState, r: OfflineReport): Result<{ s: GameState; r: OfflineReport }> {
   if (r.doubled) return fail("Bu ödül zaten alındı");
-  if (r.net <= 0) return fail("İkiye katlanacak net kazanç yok");
-  const n = clone(s); n.money += r.net;
+  const n = clone(s); n.diamonds += AD_GOLD;
   return { ok: true, s: { s: n, r: { ...r, doubled: true } } };
 }
 
@@ -421,10 +420,9 @@ export function adStatus(s: GameState, now: number) {
   return { left: Math.max(0, AD.dailyLimit - a.count), wait, boostLeftSec: Math.max(0, ((s.boostUntil ?? 0) - s.day) * CONFIG.dayRealSec) };
 }
 /** Reklam izleyince nakit: o anki net gelirin ~10 oyun günü kadarı (en az 1.000 ₺). */
-export function adCashReward(s: GameState): number {
-  const net = s.businesses.reduce((a, b) => a + Math.max(0, netPerDay(b, s.day, s.unpaid)), 0);
-  return Math.max(1000, Math.round((net * 10) / 100) * 100);
-}
+/** Reklam parası SABİT (kazançla büyümez): hızlı kasmayı önler. */
+export const AD_CASH = 2000;
+export function adCashReward(_s: GameState): number { return AD_CASH; }
 export function adGateOpen(s: GameState, now: number) { return adGate(s, now); }
 export function adMarkOpen(n: GameState, now: number) { adMark(n, now); }
 function adGate(s: GameState, now: number): string | null {
