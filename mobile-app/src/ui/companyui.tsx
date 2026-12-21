@@ -114,3 +114,26 @@ export function LeasePanel({ s, say }: { s: GameState; say: (m: string) => void 
       <small style={{ color: "var(--mut)" }}>Kiralık mekân sana ait olmaz ve mal varlığına eklenmez. Depozito kapatınca (ödenmemiş fatura düşülerek) tek sefer iade edilir. Kira ödenmezse 3 oyun günü sonra faaliyet askıya alınır; işletmen ve borcun silinmez.</small></div>
   </>);
 }
+
+/** 20 aşama / Aşama 5: kefil teklifleri. Kefile yalnız borçlu adı, kredi tutarı/vadesi, azami sorumluluk ve tahsil koşulu gösterilir; borçlunun bakiyesi gösterilmez. */
+export function GuaranteePanel({ s, say }: { s: GameState; say: (m: string) => void }) {
+  const [d, setD] = useState<any>(null); const [f, setF] = useState({ guarantor: "", amount: "5000", months: "12", escrow: "1000" });
+  const load = () => api<any>("/v1/guarantee").then(setD).catch(() => {}); useEffect(() => { if (online()) load(); }, []);
+  const k = () => "gr-" + Math.random().toString(36).slice(2, 14); const act = async (fn: () => Promise<any>, ok: string) => { try { await fn(); say(ok); load(); } catch (e: any) { say(e.message); } };
+  const fm = (n: number) => Number(n).toLocaleString("tr-TR") + " TL";
+  if (!online() || !d) return null; void s;
+  return (<>
+    {d.rows.map((r: any) => (<div className="card" key={r.id}><b>{r.role === "guarantor" ? `${r.borrower} için kefillik` : "Kefil teklifin"}</b> <small>· {r.status}</small>
+      <div>Kredi {fm(r.principal)} · {r.months} ay · taksit {fm(r.installment)} · azami sorumluluk {fm(r.max_liability)}</div><small style={{ display: "block" }}>{r.condition}</small>
+      {r.paid > 0 && <small>Ödenen {fm(r.paid)} · kalan rücu alacağı {fm(r.recourse_left)}</small>}
+      {r.status === "pending" && r.role === "guarantor" && <><button className="btn" onClick={() => act(() => api(`/v1/guarantee/${r.id}/accept`, "POST", { key: k() }), "Kefil oldun; escrow bloke edildi")}>Kabul et ve escrow'u bloke et</button><button className="btn ghost" onClick={() => act(() => api(`/v1/guarantee/${r.id}/decline`, "POST"), "Reddedildi")}>Reddet</button></>}
+      {r.status === "pending" && r.role === "borrower" && <button className="btn ghost" onClick={() => act(() => api(`/v1/guarantee/${r.id}/cancel`, "POST"), "Teklif iptal edildi")}>Teklifi iptal et</button>}</div>))}
+    <div className="card"><b>Kefilli kredi teklifi</b>
+      <input className="txt" placeholder="Kefilin kullanıcı adı (arkadaş/klan üyesi)" value={f.guarantor} onChange={(e) => setF({ ...f, guarantor: e.target.value })} />
+      <input className="txt" inputMode="numeric" placeholder="Kredi tutarı" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
+      <input className="txt" inputMode="numeric" placeholder="Vade (ay)" value={f.months} onChange={(e) => setF({ ...f, months: e.target.value })} />
+      <input className="txt" inputMode="numeric" placeholder={`Kefil escrow (anaparanın %${d.limits.escrowMin * 100}–%${d.limits.escrowMax * 100}'i)`} value={f.escrow} onChange={(e) => setF({ ...f, escrow: e.target.value })} />
+      <button className="btn" disabled={!f.guarantor} onClick={() => act(() => api("/v1/guarantee/offer", "POST", { guarantor: f.guarantor, type: "isletme", amount: Number(f.amount), months: Number(f.months), escrow: Number(f.escrow) }), "Teklif gönderildi (48 saat geçerli)")}>Teklif gönder</button>
+      <small style={{ color: "var(--mut)" }}>Kefil kabul etmeden hiçbir şey bloke edilmez. Kredi kefil kabul edince açılır ve tutar kilitli proje fonuna girer (kurulum, ekipman, stok, personel, kira için). Kefil, kredi bitene dek tek taraflı çıkamaz.</small></div>
+  </>);
+}

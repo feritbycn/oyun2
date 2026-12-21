@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import * as E from "../src/engine/economy";
 import * as K from "../src/engine/bankops";
 import { BANK_CFG, newBank } from "../src/engine/bank";
+import { season } from "./season";
 
 const T0 = 1_700_000_000_000;
 function rich(cash = 200_000) {
   let s = E.newGame("B", T0); s.xp = 1e6; s.money = 100_000;
   const r = E.buyBusiness(s, "bakkal", 6); if (!r.ok) throw new Error(r.error); s = r.s; s.money = cash; s.businesses[0].staff = 1; s.businesses[0].level = 80;
-  return s;
+  return season(s);
 }
 const ok = <T extends E.Result>(r: T) => { if (!r.ok) throw new Error((r as any).error); return r.s; };
 
@@ -18,22 +19,34 @@ describe("banka kilidi ve limit", () => {
     expect(K.takeLoan(s, "isletme", 5000, 6).ok).toBe(false);
     expect(K.unlockStatus(rich()).open).toBe(true);
   });
-  it("limit servetle büyür, sabit tavan yok; borçla azalır", () => {
-    const a = rich(100_000), b = rich(1e12);
-    expect(K.creditLimit(a).limit).toBeGreaterThanOrEqual(10_000);
-    expect(K.creditLimit(b).limit).toBeGreaterThan(K.creditLimit(a).limit);
-    expect(K.creditLimit(b).limit).toBeLessThanOrEqual(K.levelLoanCap(E.playerLevel(b.xp)));   // seviye tavanı
-    const s2 = ok(K.takeLoan(a, "isletme", 20_000, 12));
-    expect(K.creditLimit(s2).available).toBeLessThan(K.creditLimit(a).available);
+  it("limit seviye tavanı, kazanılmış özkaynak ve doğrulanmış net kâr kapasitesinin en küçüğüdür; borçla azalır", () => {
+    const a = rich(100_000); const cl = K.creditLimit(a);
+    expect(cl.limit).toBe(Math.max(0, Math.min(cl.lvlCap, cl.equity, cl.capacity)));
+    const poorEq = rich(1e6); poorEq.core = 5000; expect(K.creditLimit(poorEq).limit).toBeLessThanOrEqual(5000);       // özkaynak yetmiyorsa limit düşer
+    const s2 = ok(K.takeLoan(a, "isletme", 5_000, 12)); expect(K.creditLimit(s2).available).toBeLessThan(cl.available);
+  });
+  it("nakit/varlık servet limiti büyütmez (ödünç para ve brüt varlık girdi değil)", () => { expect(K.creditLimit(rich(1e12)).limit).toBe(K.creditLimit(rich(100_000)).limit); });
+  it("seviye 1–4 kapalı; net kâr ≤ 0 veya gelir geçmişi yok → yeni kredi yok", () => {
+    const low = rich(); low.xp = 0; expect(K.creditLimit(low).limit).toBe(0); expect(K.quoteLoan(low, "isletme", 5000, 12).ok).toBe(false);
+    const neg = rich(); neg.ledger = neg.ledger.map((d) => ({ ...d, income: 100, opex: 5000, salary: 0 })); expect(K.creditLimit(neg).limit).toBe(0); expect(K.quoteLoan(neg, "isletme", 5000, 12).err.join()).toMatch(/net kâr yok/);
+    const none = rich(); none.ledger = []; expect(K.quoteLoan(none, "isletme", 5000, 12).ok).toBe(false);
+  });
+  it("seviye kademeleri: 5–9 → 10k, 10–19 → 25k, 20–29 → 50k, 30–49 → 100k, 50–74 → 250k, 75–99 → 500k, 100+ dinamik", () => {
+    expect([1, 4, 5, 9, 10, 19, 20, 29, 30, 49, 50, 74, 75, 99, 100, 101].map(K.tierCapOf)).toEqual([0, 0, 10000, 10000, 25000, 25000, 50000, 50000, 100000, 100000, 250000, 250000, 500000, 500000, 550000, 600000]);
   });
 });
 describe("kredi kuralları (denge)", () => {
-  it("taksit toplamı aylık net kârın %55'ini geçemez", () => {
-    const s = rich(1e9); const r = K.quoteLoan(s, "isletme", 5_000_000, 3); expect(r.ok).toBe(false); expect(r.err.join()).toMatch(/%55/);
+  it("taksit toplamı doğrulanmış aylık net kârın %40'ını geçemez", () => {
+    const s = rich(1e9); s.core = 1e9; s.xp = 1e9; const r = K.quoteLoan(s, "isletme", 400_000, 3); expect(r.ok).toBe(false); expect(r.err.join()).toMatch(/%40|limit/);
   });
-  it("art arda kredi bekleme süresine takılır; süre sonra çekilebilir", () => {
-    const s = ok(K.takeLoan(rich(1e7), "isletme", 10_000, 12)); const r = K.quoteLoan(s, "isletme", 10_000, 12);
-    expect(r.err.join()).toMatch(/beklemelisin/); const t = structuredClone(s); t.day += 8; expect(K.quoteLoan(t, "isletme", 10_000, 12).err.join()).not.toMatch(/beklemelisin/);
+  it("art arda kredi 24 GERÇEK saat bekleme süresine takılır (oyun günü değil); süre sonra çekilebilir", () => {
+    const s = ok(K.takeLoan(rich(1e7), "isletme", 5_000, 12)); s.xp = 1e9; const r = K.quoteLoan(s, "isletme", 5_000, 12);
+    expect(r.err.join()).toMatch(/gerçek saat/); const t = structuredClone(s); t.day += 400; expect(K.quoteLoan(t, "isletme", 5_000, 12).err.join()).toMatch(/gerçek saat/);       // oyun günü beklemek atlatmaz
+    const u = structuredClone(s); u.lastReal += 24 * 3600 * 1000 + 1; expect(K.quoteLoan(u, "isletme", 5_000, 12).err.join()).not.toMatch(/gerçek saat/);
+  });
+  it("seviye <10: tek aktif kredi; kredi proje fonuna girer (kilitli) ve fonla başka kredi kapatılamaz", () => {
+    const s0 = rich(1e7); s0.xp = 20000; const s = ok(K.takeLoan(s0, "isletme", 5_000, 12)); expect(s.pf).toBe(5_000); expect(K.lockedFunds(s)).toBe(5_000); expect(K.freeCash(s)).toBe(s.money - 5_000);
+    const poor = structuredClone(s); poor.money = 5_000; expect(K.payEarly(poor, 1, "full").ok).toBe(false);       // borçla borç kapatma döngüsü yok
   });
   it("düşük seviyede limit seviye tavanıyla sınırlı", () => {
     const s = rich(1e12); s.xp = 0; expect(K.creditLimit(s).limit).toBeLessThanOrEqual(K.levelLoanCap(1));
@@ -129,5 +142,14 @@ describe("reklam avantajları, mevduat, istismar", () => {
     s.xp = 1e6; const r = K.buyOnCredit(s, "kafe", 6); if (need - 2000 > K.creditLimit(s).available) expect(r.ok).toBe(false);
     else { const n = ok(r); expect(n.businesses.length).toBe(2); expect(n.bank!.loans.length).toBe(1); }
     expect(K.buyOnCredit(rich(1e9), "bakkal", 6).ok).toBe(false);
+  });
+});
+
+describe("20 aşama · Aşama 5: kredi ile zenginleşme yok", () => {
+  it("kredi çekip erken kapatmak net serveti artırmaz; kredi nakdi kilitli proje fonudur", () => {
+    const s0 = rich(1e7); s0.xp = 20000; const w0 = E.netWorth(s0), s = ok(K.takeLoan(s0, "isletme", 5_000, 12));
+    expect(s.pf).toBe(5_000); expect(K.freeCash(s)).toBe(s.money - 5_000); expect(E.netWorth(s)).toBeLessThanOrEqual(w0 + 1);       // borç düşüldüğü için net servet artmaz
+    const rich2 = structuredClone(s); rich2.money += 100_000; const q = K.payoffOf(rich2.bank!.loans[0]); const paid = ok(K.payEarly(rich2, 1, "full")); expect(paid.money).toBeLessThan(rich2.money);       // kapatmak maliyetlidir
+    expect(q).toBeGreaterThan(5_000 * 0.9);
   });
 });

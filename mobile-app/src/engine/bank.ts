@@ -12,7 +12,7 @@ export interface BankNote { id: number; day: number; kind: string; text: string 
 export interface BankLog { day: number; text: string; amount: number }
 export interface BankState {
   score: number; loans: Loan[]; deposits: Deposit[]; log: BankLog[]; notes: BankNote[]; mute: Record<string, boolean>;
-  nextId: number; discNext?: boolean; paidTotal: number; completed: number; onTime: number; missed: number; limitSeen?: number; unlocked?: boolean; depBonusUntil?: number;
+  nextId: number; discNext?: boolean; paidTotal: number; completed: number; onTime: number; missed: number; lastOpenReal?: number; lastCloseReal?: number; limitSeen?: number; unlocked?: boolean; depBonusUntil?: number;
 }
 export const newBank = (): BankState => ({ score: 500, loans: [], deposits: [], log: [], notes: [], mute: {}, nextId: 1, paidTotal: 0, completed: 0, onTime: 0, missed: 0 });
 
@@ -110,7 +110,7 @@ export function bankStep(s: GameState): number {
   }
   const done = b.loans.filter((l) => l.left <= 1e-6 && l.overdue <= 1e-6 && l.lateFee <= 1e-6);
   for (const l of done) { b.completed++; setScore(b, BANK_CFG.scoreDone, s.day); note(b, s.day, "closed", `Kredi tamamen kapandı (${money(l.principal)}).`); }
-  if (done.length) b.loans = b.loans.filter((l) => !done.includes(l));
+  if (done.length) { b.loans = b.loans.filter((l) => !done.includes(l)); b.lastCloseReal = s.lastReal; }
   // vadesi dolan mevduatlar
   for (const d of b.deposits.filter((x) => x.kind === "vadeli" && x.due <= s.day + 1e-9)) {
     s.money += d.amount + d.interest; note(b, s.day, "deposit_done", `Vadeli hesap doldu: ${money(d.amount + d.interest)} kasana aktarıldı.`);

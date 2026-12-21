@@ -92,6 +92,8 @@ export function advanceTo(s: GameState, nowMs: number): GameState {
 }
 const view = (s: GameState, version: number) => ({ state: s, version, money: dec(s.money), gold: s.diamonds });
 
+/** Proje kredisi fonundan harcanabilen komutlar: kurulum, geliştirme, ekipman, personel, hammadde/stok, üretim ve kredili alım. */
+export const PROJECT_CMDS = new Set(["buy", "upgrade", "upgradeEquip", "upgradeStar", "hire", "hireWorker", "trainWorker", "buyStock", "buyGoods", "startJob", "shipGoods", "loanBuy"]);
 export async function ledger(db: Db, uid: string, kind: string, cmd: string, idem: string | null, a: GameState, b: GameState, version: number, detail?: unknown) {
   await db.query(`insert into game_ledger(user_id, kind, cmd, idem_key, money_before, money_after, gold_before, gold_after, xp_before, xp_after, state_version, detail) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
     [uid, kind, cmd, idem, dec(a.money), dec(b.money), a.diamonds, b.diamonds, dec(a.xp), dec(b.xp), version, detail ? JSON.stringify(detail) : null]);
@@ -170,8 +172,15 @@ export async function gameRoutes(app: FastifyInstance, now: () => number, rateSc
       const dup = (await t.query<{ response: unknown }>("select response from game_idem where user_id=$1 and idem_key=$2", [uid, b.data.key])).rows[0];
       if (dup) return dup.response;                                // aynı işlem tekrarı: tek sonuç
       const base = advanceTo(row.state, now());
+      base.pf = Math.min(base.pf ?? 0, Math.max(0, base.money)); if (!base.pf) delete base.pf;       // proje fonu nakitten büyük olamaz (giderler fonu eritmiş olabilir)
+      const locked = K.lockedFunds(base);
       const r = def[1](base, args.data, now());
       if (!r.ok) return rep.code(422).send({ error: r.error });
+      { const spent = base.money - r.s.money;       // Aşama 5: kilitli fon (kredi proje fonu + kefil escrow) yalnız proje harcamasına gider; lüks/yatırım/bağış/mevduat/borç kapatma serbest nakitle
+        if (spent > 1e-6 && locked > 0) {
+          if (PROJECT_CMDS.has(b.data.type)) { r.s.pf = Math.max(0, (r.s.pf ?? 0) - Math.min(r.s.pf ?? 0, spent)); if (!r.s.pf) delete r.s.pf; }
+          else if (r.s.money < locked - 1e-6) return rep.code(422).send({ error: "Kredi/proje fonu ve bloke tutar bu harcama için kullanılamaz; yalnız kurulum, ekipman, stok, personel ve kira için" });
+        } }
       r.s.money = Math.round(r.s.money * 100) / 100;                // kuruş hassasiyeti (kayan nokta artığı temizlenir)
       if (!ok(r.s)) return rep.code(422).send({ error: "overflow_or_invalid" });
       if (b.data.type === "createBrand" && r.s.brand) {                // benzersiz marka kodu/adı: sunucu kaydı (çakışmada işlem reddedilir)

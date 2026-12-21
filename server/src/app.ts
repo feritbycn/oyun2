@@ -8,6 +8,7 @@ import { adsRoutes, type AdsOptions } from "./ads.js";
 import { sponsorRoutes } from "./sponsors.js";
 import { bizsaleRoutes } from "./bizsale.js";
 import { leaseRoutes } from "./leasing.js";
+import { guaranteeRoutes } from "./guarantee.js";
 import { pcontractRoutes } from "./pcontract.js";
 import { companyRoutes } from "./company.js";
 import { treasuryRoutes } from "./treasury.js";
@@ -246,6 +247,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   await sponsorRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await bizsaleRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await leaseRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
+  await guaranteeRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await pcontractRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await companyRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await treasuryRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);

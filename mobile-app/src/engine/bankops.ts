@@ -27,15 +27,27 @@ export function tierOf(s: GameState) {
 }
 /** Oyuncu seviyesine bağlı mutlak kredi tavanı: 5.000 × seviye^2,2 (varlık/kâr kuralları bunun altında kalır). */
 export const levelLoanCap = (lvl: number) => Math.round(5000 * Math.pow(Math.max(1, lvl), 2.2) * ECON.loanLimitMult);
-export const INST_MAX_RATIO = 0.55, LOAN_COOLDOWN_DAYS = 7;
+export const INST_MAX_RATIO = 0.40, LOAN_COOLDOWN_REAL_MS = 24 * 3600 * 1000;
+/** 20 aşama/Aşama 5: seviye bazlı kredi tavanı (başlangıç; ekonomi simülasyonuyla aşağı ayarlanabilir). 1–4 kapalı; 100+ dinamik. */
+export const TIER_CAPS: [number, number][] = [[100, 500_000], [75, 500_000], [50, 250_000], [30, 100_000], [20, 50_000], [10, 25_000], [5, 10_000]];
+export const tierCapOf = (lvl: number) => lvl >= 100 ? 500_000 + (lvl - 99) * 50_000 : (TIER_CAPS.find(([l]) => lvl >= l)?.[1] ?? 0);
+/** Kilitli tutar: proje fonu + kefil escrow. Serbest nakit = nakit − kilitli. Lüks/yatırım/bağış/mevduat/borç kapatma yalnız serbest nakitle. */
+export const lockedFunds = (s: GameState) => Math.min(Math.max(0, s.money), Math.max(0, (s.pf ?? 0) + (s.gesc ?? 0)));
+export const freeCash = (s: GameState) => Math.max(0, s.money - lockedFunds(s));
+/** Doğrulanmış son 30 oyun günü işletme neti: ciro − işletme gideri − dengeleme katkısı − maaş. Borç, bağış, hediye, varlık satışı ve kredi girmez. */
+export function trailingNet30(s: GameState): { net: number; days: number } {
+  let net = 0, days = 0; for (const d of s.ledger) if (d.day > Math.floor(s.day) - 30) { net += d.income - d.opex - (d.bal ?? 0) - d.salary; if (d.income > 0) days++; }
+  return { net, days };
+}
+/** Kazanılmış özkaynak: yaşam boyu doğrulanmış baz net kâr (ödünç para, escrow, klan kasası, bonus, hediye, değerleme ve kiralık mülk sayılmaz). */
+export const earnedEquity = (s: GameState) => Math.max(0, s.core ?? 0);
 export function creditLimit(s: GameState) {
-  const assets = s.money + s.businesses.reduce((a, b) => a + E.businessValue(b), 0) + depositsTotal(s);
-  const t = tierOf(s), c = BANK_CFG.limit;
-  const raw = Math.max(BANK_CFG.startLimit, c.worthShare * assets + c.monthlyNetMult * Math.max(0, monthlyNet(s)));
-  const lvlCap = levelLoanCap(playerLevel(s.xp));
-  const limit = Math.min(lvlCap, Math.round(raw * scoreMult(bank(s).score) * (1 + t.id * 0.1) / 100) * 100);
-  const debt = debtOf(s);
-  return { limit, lvlCap, debt, available: Math.max(0, limit - debt), tier: t };
+  const lvl = playerLevel(s.xp), tier = tierOf(s), tn = trailingNet30(s), cap = tierCapOf(lvl), eq = earnedEquity(s);
+  const curInst = bank(s).loans.reduce((a, l) => a + l.inst, 0), room = Math.max(0, tn.net * INST_MAX_RATIO - curInst);
+  const capacity = Math.floor((room * 12) / (1 + (BANK_CFG.interest[12] ?? 0.5)));       // 12 aylık referans vade: taksit toplamı ≤ aylık net kârın %40'ı
+  const debt = debtOf(s), exposure = Math.max(0, cap - debt);
+  const limit = lvl < 5 || tn.net <= 0 || s.businesses.length === 0 ? 0 : Math.max(0, Math.min(cap, eq, capacity, Math.round(cap * ECON.loanLimitMult)));
+  return { limit, lvlCap: cap, debt, available: Math.max(0, Math.min(limit, exposure)), tier, equity: eq, capacity, trailingNet: tn.net, incomeDays: tn.days };
 }
 export const blocked = (s: GameState) => (bank(s).loans.some((l) => l.lateMonths >= BANK_CFG.lateBlockMonths) ? `Gecikmiş borcun ${BANK_CFG.lateBlockMonths}+ aydır ödenmedi: yeni kredi kapalı. Önce borcunu kapat veya yapılandır.` : null);
 export function interestRate(s: GameState, type: string, months: number, discNext: boolean) {
@@ -58,21 +70,26 @@ export function quoteLoan(s: GameState, type: string, amount: number, months: nu
     if (principal > ty.maxPrincipal) err.push(`${ty.name} en fazla ${fmt(ty.maxPrincipal)}`);
     if (BANK_CFG.tiers[ty.minTier].id > tierOf(s).id) err.push(`${ty.name} için ${BANK_CFG.tiers[ty.minTier].name} gerekir`);
   }
-  const cl = creditLimit(s);
+  const cl = creditLimit(s), lvl = playerLevel(s.xp);
+  if (lvl < 5) err.push("Kredi için oyuncu seviyesi 5 gerekir");
+  if (s.businesses.length === 0) err.push("Kredi için en az bir kurulu işletme gerekir");
+  if (cl.trailingNet <= 0) err.push("Son 30 oyun gününde doğrulanmış net kâr yok; yeni kredi verilmez");
+  else if (cl.incomeDays < 3) err.push("Yeterli gelir geçmişi yok (en az 3 gelirli gün)");
+  if (lvl < 10 && b.loans.length >= 1) err.push("Yeni oyuncular tek aktif krediyle sınırlıdır; önce mevcut krediyi kapat");
+  const lastReal = Math.max(b.lastOpenReal ?? 0, b.lastCloseReal ?? 0);
+  if (lastReal > 0 && s.lastReal - lastReal < LOAN_COOLDOWN_REAL_MS) err.push(`Yeni kredi için ${Math.ceil((LOAN_COOLDOWN_REAL_MS - (s.lastReal - lastReal)) / 3600000)} gerçek saat beklemelisin (son açılış/kapanıştan 24 saat)`);
   if (principal < 1000) err.push("En az 1.000 TL");
   if (principal > cl.available) err.push(`Kullanılabilir limit ${fmt(cl.available)}`);
   const r = rate ?? 0, total = round2(principal * (1 + r)), inst = round2(total / months);
-  const mn = monthlyNet(s), curInst = b.loans.reduce((a, l) => a + l.inst, 0);
+  const mn = cl.trailingNet, curInst = b.loans.reduce((a, l) => a + l.inst, 0);
   if (curInst + inst > mn * INST_MAX_RATIO) err.push(`Toplam taksit aylık net kârın %${Math.round(INST_MAX_RATIO * 100)}'ini geçemez (bu kredi ile %${mn > 0 ? Math.round((curInst + inst) / mn * 100) : "∞"})`);
-  const last = b.loans.reduce((a, l) => Math.max(a, l.takenDay), -1e9);
-  if (s.day - last < LOAN_COOLDOWN_DAYS) err.push(`Yeni kredi için ${Math.ceil(LOAN_COOLDOWN_DAYS - (s.day - last))} oyun günü beklemelisin`);
   return { ok: err.length === 0, err, principal, rate: r, interest: round2(total - principal), total, months, inst, last: round2(total - inst * (months - 1)),
     firstDue: s.day + MONTH, lastDue: s.day + MONTH * months, monthlyNet: mn, ratio: mn > 0 ? (curInst + inst) / mn : Infinity, cashAfter: s.money + principal, adApplied: !!b.discNext };
 }
 function addLoan(n: GameState, type: string, q: ReturnType<typeof quoteLoan>) {
   const b = (n.bank = bank(n)); const l: Loan = { id: b.nextId++, type, principal: q.principal, total: q.total, n: q.months, paidN: 0, inst: q.inst, left: q.total,
     nextDue: n.day + MONTH, takenDay: n.day, overdue: 0, lateFee: 0, lateMonths: 0, restr: 0, deferred: false, feeHalved: false, rate: q.rate };
-  b.loans.push(l); b.discNext = false; n.money += q.principal;
+  b.loans.push(l); b.discNext = false; n.money += q.principal; n.pf = (n.pf ?? 0) + q.principal; b.lastOpenReal = n.lastReal;       // proje fonu: kilitli, yalnız kurulum/ekipman/stok/kira/personel için
   b.log.unshift({ day: n.day, text: `Kredi çekildi (${BANK_CFG.types.find((x) => x.id === type)?.name})`, amount: q.principal });
   b.notes.unshift({ id: b.nextId++, day: n.day, kind: "approved", text: `${fmt(q.principal)} kredi onaylandı; taksitler her 30 günde otomatik tahsil edilir.` });
   return l;
@@ -96,11 +113,13 @@ export function payEarly(s: GameState, id: number, amount: number | "full", mode
   const n = clone(s), l = find(n, id), b = n.bank; if (!l || !b) return fail("Kredi bulunamadı");
   if (amount === "full") {
     const c = payoffOf(l); if (n.money < c) return fail(`Kapatmak için ${fmt(c)} gerekir`);
+    if (c > freeCash(n)) return fail("Kredi fonu (proje fonu) ile başka krediyi kapatamazsın; serbest nakit gerekir");
     n.money -= c; b.paidTotal += c; l.left = 0; l.overdue = 0; l.lateFee = 0; b.log.unshift({ day: n.day, text: "Kredi erken kapatıldı", amount: -c });
     bankStep(n); return { ok: true, s: n, msg: `Kredi kapandı; ${fmt(c)} ödendi` };
   }
   const a = Math.floor(amount); if (a < 1000) return fail("En az 1.000 TL");
   if (a > n.money) return fail("Yetersiz nakit");
+  if (a > freeCash(n)) return fail("Kredi fonu (proje fonu) ile erken ödeme yapılamaz; serbest nakit gerekir");
   if (a >= payoffOf(l)) return fail("Bu tutar borcu kapatır; 'Tam kapat'ı kullan");
   let rest = a; for (const k of ["lateFee", "overdue"] as const) { const x = Math.min(l[k], rest); l[k] = round2(l[k] - x); rest -= x; }
   n.money -= a; b.paidTotal += a; l.left = round2(Math.max(0, l.left - rest));

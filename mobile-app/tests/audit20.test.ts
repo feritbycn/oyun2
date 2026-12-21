@@ -15,7 +15,7 @@ describe("20 aşama · Aşama 1: HEAD denetimi (ölçüm)", () => {
     out.satinAlmaBedeli = 1e9 - r.s.money; out.isletmeDegeri = E.businessValue(b); out.mulkSahipligi = !("rent" in b);
     // seviye 5, 1 işletme, yeni oyuncu: kredi limiti
     const s3 = structuredClone(r.s); s3.money = 20000; s3.xp = 5000; out.seviye = playerLevel(s3.xp); out.kredi_seviye = B.creditLimit(s3).limit;
-    out.krediCooldownOyunGunu = B.LOAN_COOLDOWN_DAYS;
+    out.krediCooldownGercekMs = B.LOAN_COOLDOWN_REAL_MS;
     // marj: hiçbir sektörde günlük net marj >= %25 üstüne çıkmaz mı
     let maxM = 0; for (const sec of SECTORS) { const x = structuredClone(s2); const q: any = E.buyBusiness(x, sec.id, 1); if (!q?.s) continue; const bb = q.s.businesses[0]; const e = E.expenseBreakdown(bb, 48000, 0, 1); maxM = Math.max(maxM, e.net / e.gross); }
     out.enYuksekNetMarj = Math.round(maxM * 1000) / 1000;

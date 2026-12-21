@@ -41,6 +41,8 @@ export interface GameState {
   port?: Record<string, { n: number; cost: number }>; pvol?: { d: number; v: Record<string, number> }; divTotal?: number;   // Aşama 10: sanal borsa
   re?: import("./life").Prop[]; rseq?: number; reNet?: number;                                                               // gayrimenkul
   coreC?: Record<string, number>; coreDC?: Record<string, Record<string, number>>; ctl?: { city: number; pct: number; until: number };   // Aşama 13: şehir bazlı baz kâr; hâkimiyet bonusu
+  pf?: number;         // 20 aşama/Aşama 5: proje kredisi fonu (kilitli); yalnız ekipman/stok/kiralama/kurulum/personel için harcanır
+  gesc?: number;       // 20 aşama/Aşama 5: kefil olarak bloke edilen nakit escrow (harcanamaz/bağışlanamaz)
   bal?: number;        // 20 aşama/Aşama 4: toplam işletme dengeleme katkısı (%25 marj üst sınırı fazlası, para sink'i)
   core?: number; coreD?: Record<string, number>;      // Aşama 12: yaşam boyu baz net kâr sayacı; UTC gün → o günkü baz net kâr (sunucu yazar)
   lux?: { id: string; since: number; active: boolean }[];
