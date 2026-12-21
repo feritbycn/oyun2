@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-21",
   "branch": "feature/16-asama-gelistirme",
-  "completed": 1.5,
+  "completed": 2.5,
   "total": 16,
   "stages": [
     {
@@ -17,7 +17,8 @@
     {
       "n": 3,
       "name": "Ekonomi dengesi, gider ve borç",
-      "status": "BEKLİYOR"
+      "status": "TAMAMLANDI (kısmi kapsam, bkz. notlar)",
+      "notes": "Gider dökümü (mal/maaş/kira/vergi/enerji/lojistik, çifte kesinti yok), 1000→750/250 ve 1000→800/200 testleri, genel merkez aidatı (ilk 7 gerçek gün muaf, nakitle sınırlı), merhametli kurtarma (3 hak), gelir artırıcı yalnız baz net kârı ikiye katlar (kâr ×5 açığı kapatıldı), sektör marjları yeniden dengelendi, sunucu para kuruşa yuvarlanır. EKSİK: admin merkezde marj/gider dağılımı alanı, BIGINT/decimal para, simülatör sıralaması tam monoton değil, gerçek cihazda test yok."
     },
     {
       "n": 4,

@@ -311,6 +311,7 @@ function Home({ s, act, setTab, setSheet }: { s: GameState; act: Act; setTab: (t
     </div>
     <div>
       {T.length > 0 && <><h2 style={{ marginTop: 0 }}>Patron Asistanı</h2>{T.map((t, i) => <div className="tip" key={i}>💡 {t}</div>)}</>}
+      {E.rescueEligible(s) && <div className="card"><b>🤝 Başlangıç desteği</b><br /><small style={{ color: "var(--mut)" }}>İşletmen ve yeterli paran yok. Yeniden başlamak için küçük bir destek alabilirsin ({E.RESCUE.max} kez, aralarında 1 gerçek gün).</small><button className="btn gold full" onClick={(e) => act(E.rescue(s), e, `+${tl(E.RESCUE.amount)}`)}>Desteği al · {tl(E.RESCUE.amount)}</button></div>}
       {s.econNote && <div className="card"><b>⚖ Ekonomi güncellendi</b><br /><small style={{ color: "var(--mut)" }}>{s.econNote}</small><button className="btn ghost full" onClick={(e) => act({ ok: true, s: { ...s, econNote: undefined }, msg: "Tamam" }, e)}>Anladım</button></div>}
       <button className="btn ghost full" onClick={() => setTab("biz")}>İşletmelerime git</button>
     </div>
@@ -471,7 +472,7 @@ function Detail({ s, b, close, act, setSheet }: { s: GameState; b: Business; clo
   const bl = E.starBlockers(s, b), sc = E.starCost(b), pr = E.problems(s, b), net = E.netPerDay(b, s.day, s.unpaid, comp);
   const rows: [string, string, string?][] = [
     ["Günlük ciro", tl(E.grossPerDay(b, s.day, s.unpaid, comp))], ["Günlük net", tl(net), net >= 0 ? "pos" : "neg"],
-    ["İşletme gideri", tl(E.opexPerDay(b))], ["Personel gideri", tl(E.salaryPerDay(b))],
+    ...E.expenseBreakdown(b, s.day, s.unpaid, comp).items.map((x) => [x.label, "−" + tl(x.amount), "neg"] as [string, string, string]), ["Net kâr marjı", `%${(E.expenseBreakdown(b, s.day, s.unpaid, comp).margin * 100).toFixed(0)} (ciroya göre)`],
     ["Aylık net", tl(net * 30)], ["Değer", tl(E.businessValue(b))],
     ["Müşteri/gün", `${Math.round(E.servedPerDay(b, s.day, s.unpaid, comp))} / ${Math.round(E.capacityPerDay(b, s.day))}`], ["Müşteri ücreti", tl(E.ticketOf(b))],
     ["Personel", `${b.staff} / ${E.staffCap(b)} (min ${sec.minStaff})`], ["Memnuniyet", `%${E.satisfaction(b, s.unpaid)}`],

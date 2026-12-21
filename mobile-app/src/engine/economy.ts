@@ -168,6 +168,43 @@ function logDay(s: GameState, day: number, patch: Partial<{ income: number; sala
 }
 
 /** days oyun günü ilerletir. Net gelir her zaman doğrudan kasaya akar (Topla gerekmez). */
+/** Kişisel zorunlu gider: genel merkez/muhasebe/sigorta aidatı = sahip olunan işletme değerinin günlük %0,01'i. İlk 7 gerçek gün (2016 oyun günü) muaf; işletme yoksa 0 (çifte kesinti yok: işletme giderleri ayrı). */
+export const HQ_RATE = 0.0001, HQ_GRACE_DAYS = 7 * 86400 / 300;
+export function hqFeePerDay(s: GameState): number {
+  if (s.day < HQ_GRACE_DAYS || s.businesses.length === 0) return 0;
+  return s.businesses.reduce((a, b) => a + businessValue(b), 0) * HQ_RATE;
+}
+
+/** Gider dökümü (ciro − net = toplam gider). Maaş gerçek tahakkuktur; kalan gider sektör sınıfına göre dağıtılır. Hepsi sanal oyun parasıdır. */
+export const EXPENSE_LABELS: Record<string, string> = { cogs: "Hammadde / satılan mal", wage: "Maaş", rent: "Kira", tax: "Vergi ve harçlar", energy: "Enerji ve bakım", logistics: "Lojistik" };
+/** Toplam giderin payları (örnek: 1.000 TL ciro, %25 marj → 750 gider: 300 mal, 200 maaş, 100 kira, 75 vergi, 50 enerji, 25 lojistik). */
+export const EXPENSE_MIX: Record<string, Record<string, number>> = {
+  default: { cogs: 0.4, wage: 4 / 15, rent: 2 / 15, tax: 0.1, energy: 1 / 15, logistics: 1 / 30 },
+  hizmet: { cogs: 0.15, wage: 0.4, rent: 0.15, tax: 0.1, energy: 0.12, logistics: 0.08 },
+  agir: { cogs: 0.3, wage: 0.2, rent: 0.1, tax: 0.1, energy: 0.2, logistics: 0.1 },
+};
+const MIX_OF: Record<string, string> = { yikama: "hizmet", tamir: "hizmet", kiralama: "agir", akaryakit: "agir", otel: "agir", avm: "agir", araba: "agir" };
+export function splitExpenses(revenue: number, margin: number, mix = EXPENSE_MIX.default): { key: string; amount: number }[] {
+  const total = revenue * (1 - margin);
+  return Object.entries(mix).map(([key, w]) => ({ key, amount: total * w }));
+}
+export function expenseBreakdown(b: Business, day: number, unpaid = 0, comp = 1) {
+  const gross = grossPerDay(b, day, unpaid, comp), opex = Math.min(gross, opexPerDay(b)), wage = salaryPerDay(b);
+  const mix = { ...(EXPENSE_MIX[MIX_OF[b.type] ?? "default"]) }; delete (mix as any).wage;
+  const wsum = Object.values(mix).reduce((a, x) => a + x, 0);
+  const items = [{ key: "wage", amount: wage }, ...Object.entries(mix).map(([key, w]) => ({ key, amount: (opex * w) / wsum }))];
+  const expense = items.reduce((a, x) => a + x.amount, 0);
+  return { gross, items: items.map((x) => ({ ...x, label: EXPENSE_LABELS[x.key] })), expense, net: gross - expense, margin: gross > 0 ? (gross - expense) / gross : 0 };
+}
+/** Merhametli kurtarma: işletmesi ve yeterli nakdi olmayan oyuncu kilitlenmez. En çok 3 kez, aralarında 1 gerçek gün. */
+export const RESCUE = { amount: 10000, max: 3, gapDays: 288 };
+export function rescueEligible(s: GameState): boolean {
+  return s.businesses.length === 0 && s.money < 6000 && (s.rescue?.n ?? 0) < RESCUE.max && s.day - (s.rescue?.at ?? -1e9) >= RESCUE.gapDays;
+}
+export function rescue(s: GameState): Result {
+  if (!rescueEligible(s)) return fail("Şu an destek şartlarını karşılamıyorsun");
+  const n = clone(s); n.money += RESCUE.amount; n.rescue = { n: (s.rescue?.n ?? 0) + 1, at: s.day }; return { ok: true, s: n, msg: `Başlangıç desteği: +${RESCUE.amount}` };
+}
 export function advance(s: GameState, days: number): { revenue: number; opex: number; salary: number } {
   const tot = { revenue: 0, opex: 0, salary: 0 };
   let remaining = days, guard = 0;
@@ -178,8 +215,11 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
     const boost = (s.boostUntil ?? 0) > s.day ? 2 : 1;
     const cm = compMap(s);
     for (const b of s.businesses) {
-      const gross = grossPerDay(b, s.day, s.unpaid, compOf(cm, b)) * dt * boost;
-      const ox = (b.paused ? pausedCost(b) * dt : Math.min(gross, opexPerDay(b) * dt)) * ((s.costCutUntil ?? 0) > s.day ? 0.75 : 1);
+      const base = grossPerDay(b, s.day, s.unpaid, compOf(cm, b)) * dt;
+      const ox = (b.paused ? pausedCost(b) * dt : Math.min(base, opexPerDay(b) * dt)) * ((s.costCutUntil ?? 0) > s.day ? 0.75 : 1);
+      // Gelir artırıcı yalnız BAZ net kârın ek payıdır (ciroyu ikiye katlayıp gideri sabit bırakmaz → kâr 5 kata çıkmaz).
+      const bonus = boost > 1 ? Math.max(0, base - ox) * (boost - 1) : 0;
+      const gross = base + bonus;
       const net = gross - ox;
       tot.revenue += gross; tot.opex += ox;
       logDay(s, dayIdx, { income: gross, opex: ox, collected: net });
@@ -187,6 +227,8 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
       const tr = tradeStep(s, b, dt); if (tr) { s.money += tr; tot.revenue += tr; logDay(s, dayIdx, { income: tr, collected: tr }); }
       if (net > 0) bump(s, "earn", net);
     }
+    const hq = Math.min(hqFeePerDay(s) * dt, Math.max(0, s.money));          // genel merkez aidatı: nakitle sınırlı, borç yaratmaz
+    if (hq > 0) { s.money -= hq; tot.opex += hq; logDay(s, dayIdx, { opex: hq }); }
     const before = Math.floor(s.day / CONFIG.payCycleDays);
     s.day += dt;
     remaining -= dt;

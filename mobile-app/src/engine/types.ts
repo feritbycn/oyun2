@@ -48,6 +48,7 @@ export interface GameState {
   costCutUntil?: number;     // malzeme paketi: işletme gideri −%25 bitiş günü
   renames?: number;
   bank?: import("./bank").BankState;
+  rescue?: { n: number; at: number };
   xpd?: { d: number; n: number };
   seen?: { sec: string[]; city: number[]; first?: boolean };
   q?: import("./xp").QuestState;

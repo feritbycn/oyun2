@@ -24,6 +24,7 @@ export const COMMANDS: Record<string, [z.ZodTypeAny, (s: GameState, a: any, now:
   claimTask: [z.object({ id: str }), (s, a) => E.claimTask(s, a.id)],
   claimQuest: [z.object({ id: str }), (s, a) => claimQuest(s, a.id) as R],
   claimAll: [z.object({}), (s) => E.claimAll(s)],
+  rescue: [z.object({}), (s) => E.rescue(s)],
   rename: [z.object({ name: z.string().min(2).max(20) }), (s, a) => E.renamePlayer(s, a.name)],
   loan: [z.object({ type: str, amount: num.positive(), months: z.number().int().min(1).max(120) }), (s, a) => K.takeLoan(s, a.type, a.amount, a.months) as R],
   loanBuy: [z.object({ typeId: str, city: z.number().int(), name: z.string().max(40).optional() }), (s, a) => K.buyOnCredit(s, a.typeId, a.city, a.name) as R],
@@ -128,6 +129,7 @@ export async function gameRoutes(app: FastifyInstance, now: () => number, rateSc
       const base = advanceTo(row.state, now());
       const r = def[1](base, args.data, now());
       if (!r.ok) return rep.code(422).send({ error: r.error });
+      r.s.money = Math.round(r.s.money * 100) / 100;                // kuruş hassasiyeti (kayan nokta artığı temizlenir)
       if (!ok(r.s)) return rep.code(422).send({ error: "overflow_or_invalid" });
       const v = Number(row.version) + 1;
       await t.query("update game_state set state=$2, version=$3, updated_at=now() where user_id=$1", [uid, JSON.stringify(r.s), v]);

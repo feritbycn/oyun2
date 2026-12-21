@@ -20,3 +20,4 @@ export const adReward = wrap("adReward", E.adReward, (_now: number) => ({}));
 export const adGold = wrap("adGold", E.adGold, (_now: number) => ({}));
 export const adBoost = wrap("adBoost", E.adBoost, (_now: number) => ({}));
 export const claimQuest = wrap("claimQuest", cq as any, (id: string) => ({ id })) as typeof cq;
+export const rescue = wrap("rescue", E.rescue, () => ({}));
