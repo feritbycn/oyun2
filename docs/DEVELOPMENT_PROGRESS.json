@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-21",
   "branch": "feature/16-asama-gelistirme",
-  "completed": 3.25,
+  "completed": 4.0,
   "total": 16,
   "stages": [
     {
@@ -29,7 +29,8 @@
     {
       "n": 5,
       "name": "Dünya haritası, ülke/şehir, çoklu dil",
-      "status": "BEKLİYOR"
+      "status": "DEVAM EDİYOR (kısmi, bkz. ASAMA5_DUNYA.md)",
+      "notes": "15 ülke config, 14 yabancı ülke şehirleriyle, giriş şartları, sanal kur gösterimi, 9 dil (ana akış), RTL. EKSİK: lisanslı sınır haritası, tam UI çevirisi, admin ülke açma, şube taşıma/lojistik, cihaz testi."
     },
     {
       "n": 6,

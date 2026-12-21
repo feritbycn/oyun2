@@ -1,5 +1,6 @@
 import { CONFIG, LEAGUES, MAX_LEVEL, SECTOR_MAP, STAR_MULT, STAR_REQ, type LeagueDef, type SectorDef } from "./data";
 import { CITY_MAP, cityFx, competitionMult } from "./cities";
+import { countryOfCity, entryCheck } from "./world";
 import { bankStep, debtOf, depositsTotal } from "./bank";
 import { syncBank } from "./bankops";
 import { stockValue, tradeStep } from "./trade";
@@ -305,7 +306,9 @@ export function buyBusiness(s: GameState, typeId: string, city: number, name?: s
   const need = ECON.unlock[typeId] ?? sec.reqLevel;
   if (playerLevel(s.xp) < need) return fail(`Oyuncu seviyesi ${need} gerekli`);
   if (s.businesses.length >= maxBusinesses(playerLevel(s.xp))) return fail(`Bu seviyede en fazla ${maxBusinesses(playerLevel(s.xp))} işletme açabilirsin; seviye atla`);
-  const cost = setupCost(typeId, city);
+  const ent = entryCheck(s, playerLevel(s.xp), countryOfCity(city).id);
+  if (!ent.ok) return fail(`${countryOfCity(city).name}: ${ent.reasons.join(", ")}`);
+  const cost = setupCost(typeId, city) + (countryOfCity(city).id !== "TR" && !s.businesses.some((b) => b.city && countryOfCity(b.city).id === countryOfCity(city).id) ? countryOfCity(city).entryFee : 0);
   if (s.money < cost) return fail("Yetersiz nakit");
   const n = clone(s);
   n.money -= cost;

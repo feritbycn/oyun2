@@ -20,12 +20,16 @@ import { applyBankCfg } from "../engine/bank";
 import { Gold, ProfileSheet, ShopSheet } from "./profile";
 import { BuyWizard, CityDetail, CityPickBanner, MapTab } from "./map";
 import { AccountBox, AdPanel, Chat, ClanTab, Rank, useSync } from "./social";
+import { t as tr, initLocale, setLocale, subscribe, getLocale, LOCALES, type Loc } from "./i18n";
+import { WorldTab } from "./world";
 import { GROUPS, groupOf, TUTORIAL, TUTORIAL_KEY, type Tab } from "./nav";
 import { Portrait, workerName } from "./avatar";
 import { BuildingArt, LeagueBadge, SceneArt, Stars } from "./art";
 
 type Sheet = null | { k: "trade"; uid: string } | { k: "bank"; amount?: number } | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
 type Fx = { id: number; x: number; y: number; text: string };
+const NAVKEY: Record<string, any> = { home: "home", work: "work", map: "map", tasks: "tasks", community: "community" };
+const SEGKEY: Record<string, any> = { home: "home", biz: "companies", staff: "staff", map: "map", tasks: "tasks", rank: "ranking", clan: "clan", social: "chat" };
 const TITLES: Record<Tab, [string, string]> = {
   tasks: ["GÖREVLER", "Günlük ödül ve görevler"], home: ["HOLDİNG", "Ofisim"], map: ["TÜRKİYE", "Şehirler ve yatırım"], biz: ["İŞLETMELER", "Şirketlerim"], staff: ["EKİBİM", "Personel"],
   rank: ["LİDERLİK TABLOSU", "Sıralama"], clan: ["KLAN", "Klan"], social: ["SOSYAL", "Sohbet ve arkadaşlar"],
@@ -45,6 +49,8 @@ function beep(on: boolean, f = 880) {
 export default function App() {
   const [s, setS] = useState<GameState | null>(null);
   const [tab, setTab] = useState<Tab>("home");
+  const [, bump] = useState(0); useEffect(() => { initLocale(); bump((x) => x + 1); return subscribe(() => bump((x) => x + 1)); }, []);
+  const [wmap, setWmap] = useState(false);
   const [tut, setTut] = useState(() => { try { return localStorage.getItem(TUTORIAL_KEY) ? -1 : 0; } catch { return -1; } });
   const [sheet, setSheet] = useState<Sheet>(null);
   const [report, setReport] = useState<OfflineReport | null>(null);
@@ -137,7 +143,7 @@ export default function App() {
   return (
     <div className="shell">
       <nav className="nav">
-        {GROUPS.map((g) => <button key={g.id} className={groupOf(tab).id === g.id ? "on" : ""} onClick={() => setTab(groupOf(tab).id === g.id ? tab : g.tabs[0])}><Icon n={g.icon} size={24} /><em>{g.label}</em></button>)}
+        {GROUPS.map((g) => <button key={g.id} className={groupOf(tab).id === g.id ? "on" : ""} onClick={() => setTab(groupOf(tab).id === g.id ? tab : g.tabs[0])}><Icon n={g.icon} size={24} /><em>{tr(NAVKEY[g.id])}</em></button>)}
       </nav>
       <div className="main">
         <header className="topbar">
@@ -145,10 +151,10 @@ export default function App() {
             <Portrait seed={s.name} size={44} />
             <span className="ttl"><b>{s.name}</b><small>{lg.name} · Sv {lvl}</small><span className="lvbar"><i style={{ width: `${Math.min(100, ((s.xp - curXp) / (nxtXp - curXp)) * 100)}%` }} /></span></span>
           </button>
-          <div className="cashbox"><div><small>KASA</small><b>{tl(s.money)}</b></div><div className="nw"><small>NET SERVET</small><b>{tl(worth)}</b></div></div>
+          <div className="cashbox"><div><small>{tr("cash")}</small><b>{tl(s.money)}</b></div><div className="nw"><small>{tr("networth")}</small><b>{tl(worth)}</b></div></div>
           <div className="chips-top">
             <div className="chip-top" title="Altın"><Gold n={s.diamonds} /></div>
-            <div className="chip-top date" title={`Oyunda geçen: ${Math.floor(s.day)} gün`}>📅 {gameDate(s.day).replace(/ \d{4}$/, "")} · <b>Gün {Math.floor(s.day) + 1}</b><div className="lvbar"><i style={{ width: `${(s.day % 1) * 100}%` }} /></div></div>
+            <div className="chip-top date" title={`Oyunda geçen: ${Math.floor(s.day)} gün`}>📅 {gameDate(s.day).replace(/ \d{4}$/, "")} · <b>{tr("day")} {Math.floor(s.day) + 1}</b><div className="lvbar"><i style={{ width: `${(s.day % 1) * 100}%` }} /></div></div>
             <span className="sp" />
             <button className="iconbtn" onClick={() => setTab("tasks")} aria-label="Görevler" style={{ position: "relative" }}>📋{(E.claimableCount(s) > 0 || (daily.d && !daily.d.claimed)) && <i style={{ position: "absolute", top: 4, right: 4, width: 9, height: 9, borderRadius: 9, background: "var(--red)" }} />}</button>
             <button className="iconbtn" onClick={() => setSheet({ k: "bank" })} aria-label="Banka"><Icon n="bank" size={20} /></button>
@@ -158,11 +164,11 @@ export default function App() {
         </header>
 
         <div className="scroll" key={tab}>
-          {groupOf(tab).tabs.length > 1 && <div className="seg small">{groupOf(tab).tabs.map((k, i) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{groupOf(tab).names[i]}</button>)}</div>}
+          {groupOf(tab).tabs.length > 1 && <div className="seg small">{groupOf(tab).tabs.map((k, i) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{tr(SEGKEY[k])}</button>)}</div>}
           {tab === "tasks" && <TasksTab s={s} act={act} daily={daily} setS={setS as any} say={say} />}
           {tab === "home" && <Home s={s} act={act} setTab={setTab} setSheet={setSheet} />}
           {tab === "biz" && <Biz s={s} act={act} setSheet={setSheet} />}
-          {tab === "map" && <MapTab s={s} onSel={(id) => setSheet({ k: "city", id })} />}
+          {tab === "map" && <><div className="seg small"><button className={!wmap ? "on" : ""} onClick={() => setWmap(false)}>{tr("turkey")}</button><button className={wmap ? "on" : ""} onClick={() => setWmap(true)}>🌍 {tr("world")}</button></div>{wmap ? <WorldTab s={s} openBuy={(city) => setSheet({ k: "market", city })} /> : <MapTab s={s} onSel={(id) => setSheet({ k: "city", id })} />}</>}
           {tab === "staff" && <Staff s={s} act={act} setTab={setTab} hire={(uid) => setSheet({ k: "hire", uid })} />}
           {tab === "rank" && <Rank s={s} />}
           {tab === "clan" && <ClanTab s={s} say={say} />}
@@ -420,6 +426,8 @@ function Settings({ s, setS, close, say }: { s: GameState; setS: (x: GameState) 
       <SheetHead title="Ayarlar" close={close} />
       <div className="row"><button className="btn ghost sp" onClick={() => setS({ ...s, theme: s.theme === "dark" ? "light" : "dark" })}>Tema: {s.theme === "dark" ? "Koyu" : "Açık"}</button>
         <button className="btn ghost sp" onClick={() => setS({ ...s, sound: !s.sound })}>Ses: {s.sound ? "Açık" : "Kapalı"}</button></div>
+      <h2>{tr("language")}</h2>
+      <div className="chips">{LOCALES.map((l) => <button key={l.id} className={"btn ghost" + (getLocale() === l.id ? " on" : "")} onClick={() => setLocale(l.id as Loc)}>{l.name}</button>)}</div>
       <h2>Bildirimler</h2>
       <div className="chips">{([["daily", "Günlük hediye"], ["loans", "Kredi taksiti"], ["idle", "Geri dön hatırlatması"]] as const).map(([k, l]) => <button key={k} className="btn ghost" onClick={() => { const n = { ...np, [k]: !np[k] }; setNp(n); N.savePrefs(n); N.ensurePermission(true); }}>{np[k] ? "✓ " : "✕ "}{l}</button>)}</div>
       <small style={{ color: "var(--mut)" }}>Oyuncu adını Profilim ekranından altınla değiştirebilirsin. Bildirimler yalnızca Android uygulamasında, uygulama kapalıyken telefonda planlanır. Arkadaş/klan bildirimleri için sunucudan anlık bildirim (Firebase) henüz yok.</small>
@@ -515,11 +523,11 @@ function Tutorial({ i, setI, setTab }: { i: number; setI: (n: number) => void; s
   return (
     <div className="sheet-bg" style={{ zIndex: 60 }}>
       <div className="sheet" style={{ maxHeight: "60vh" }}>
-        <h3>{st.t}</h3><p style={{ color: "var(--mut)" }}>{st.d}</p>
-        <small style={{ color: "var(--mut)" }}>Adım {i + 1} / {TUTORIAL.length}</small>
+        <h3>{tr(`tut${i + 1}t` as any)}</h3><p style={{ color: "var(--mut)" }}>{tr(`tut${i + 1}d` as any)}</p>
+        <small style={{ color: "var(--mut)" }}>{tr("step")} {i + 1} / {TUTORIAL.length}</small>
         <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-          <button className="btn ghost" onClick={end}>Atla</button>
-          <button className="btn gold" style={{ flex: 1 }} onClick={() => { if (last) end(); else { const n = TUTORIAL[i + 1]; if (n.tab) setTab(n.tab); setI(i + 1); } }}>{last ? "Başla" : "İleri"}</button>
+          <button className="btn ghost" onClick={end}>{tr("skip")}</button>
+          <button className="btn gold" style={{ flex: 1 }} onClick={() => { if (last) end(); else { const n = TUTORIAL[i + 1]; if (n.tab) setTab(n.tab); setI(i + 1); } }}>{last ? tr("start") : tr("next")}</button>
         </div>
       </div>
     </div>

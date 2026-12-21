@@ -10,7 +10,7 @@ Tamamlanma = kabul kriterleri karşılanan aşama / 16.
 | 2 | Sunucu otoriteli ekonomi ve hile koruması | KISMEN TAMAMLANDI (çekirdek: durum, emirler, defter, idempotency; hesap/BIGINT/çoklu cihaz eksik) |
 | 3 | Ekonomi dengesi, gider ve borç | TAMAMLANDI (kısmi: admin marj alanı, BIGINT para, cihaz testi eksik) |
 | 4 | Kompakt mobil arayüz, rehber, performans | DEVAM EDİYOR (5 sekme + rehber hazır; cihaz doğrulaması yok) |
-| 5 | Dünya haritası, ülke/şehir, çoklu dil | BEKLİYOR |
+| 5 | Dünya haritası, ülke/şehir, çoklu dil | DEVAM EDİYOR (liste tabanlı dünya + 9 dil ana akış; sınır haritası yok) |
 | 6 | Geniş sektör kataloğu, personel, ekipman | BEKLİYOR |
 | 7 | Üretim, stok, lojistik, sözleşme | BEKLİYOR |
 | 8 | Marka, franchise, holding, ortaklık | BEKLİYOR |
