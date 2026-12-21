@@ -60,8 +60,8 @@ const money = (n: number) => Math.round(n * 100) / 100;
 const biz = (n: GameState, uid: string) => n.businesses.find((b) => b.uid === uid);
 export function addLot(b: Business, pid: string, n: number, unitCost: number, day: number) { b.inv = b.inv ?? {}; (b.inv[pid] = b.inv[pid] ?? []).push({ n, cost: unitCost, day }); }
 /** FIFO ile adet çeker; toplam maliyeti döner (yetersizse null). */
-export function take(b: Business, pid: string, qty: number): { cost: number; lots: { n: number; cost: number; day: number; q?: "A" | "B" | "C" }[] } | null {
-  const have = invCount(b, pid); if (have + 1e-9 < qty) return null;
+export function take(b: Business, pid: string, qty: number, ignoreReserve = false): { cost: number; lots: { n: number; cost: number; day: number; q?: "A" | "B" | "C" }[] } | null {
+  const have = invCount(b, pid) - (ignoreReserve ? 0 : ((b.onl as any)?.res?.[pid] ?? 0)); if (have + 1e-9 < qty) return null;      // online siparişe ayrılmış (rezerve) stok başka işe verilmez
   const lots = (b.inv?.[pid] ?? []).sort((a, c) => a.day - c.day); let need = qty, cost = 0; const out: { n: number; cost: number; day: number; q?: "A" | "B" | "C" }[] = [];
   while (need > 1e-9 && lots.length) { const l = lots[0], u = Math.min(l.n, need); out.push({ n: u, cost: l.cost, day: l.day, q: l.q } as any); cost += u * l.cost; need -= u; l.n -= u; if (l.n <= 1e-9) lots.shift(); }
   if (b.inv && !lots.length) delete b.inv[pid]; return { cost, lots: out };

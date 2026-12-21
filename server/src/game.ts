@@ -4,6 +4,7 @@ import { z } from "zod";
 import * as E from "../../mobile-app/src/engine/economy";
 import * as K from "../../mobile-app/src/engine/bankops";
 import * as PR from "../../mobile-app/src/engine/production";
+import * as DL from "../../mobile-app/src/engine/delivery";
 import * as WF from "../../mobile-app/src/engine/workforce";
 import * as SU from "../../mobile-app/src/engine/supply";
 import * as BR from "../../mobile-app/src/engine/brand";
@@ -65,6 +66,18 @@ export const COMMANDS: Record<string, [z.ZodTypeAny, (s: GameState, a: any, now:
   bulkFire: [z.object({ uid: str, role: str, stars: z.number().int().min(1).max(5), n: z.number().int().positive().max(100000) }), (s, a) => WF.bulkFire(s, a.uid, a.role, a.stars, a.n) as R],
   setShifts: [z.object({ uid: str, shifts: z.number().int().min(1).max(3) }), (s, a) => WF.setShifts(s, a.uid, a.shifts) as R],
   trainCohort: [z.object({ uid: str, role: str, stars: z.number().int().min(1).max(5) }), (s, a) => WF.trainCohort(s, a.uid, a.role, a.stars) as R],
+  setOnline: [z.object({ uid: str, on: z.boolean() }), (s, a) => DL.setOnline(s, a.uid, a.on) as R],
+  setAuto: [z.object({ uid: str, key: z.enum(["accept", "pack", "assign", "ext"]), on: z.boolean() }), (s, a) => DL.setAuto(s, a.uid, a.key, a.on) as R],
+  acceptOrder: [z.object({ uid: str, id: z.string().max(80) }), (s, a) => DL.acceptOrder(s, a.uid, a.id) as R],
+  rejectOrder: [z.object({ uid: str, id: z.string().max(80) }), (s, a) => DL.rejectOrder(s, a.uid, a.id) as R],
+  cancelOrder: [z.object({ uid: str, id: z.string().max(80) }), (s, a) => DL.cancelOrder(s, a.uid, a.id) as R],
+  packOrder: [z.object({ uid: str, id: z.string().max(80) }), (s, a) => DL.packOrder(s, a.uid, a.id) as R],
+  assignOrder: [z.object({ uid: str, id: z.string().max(80), vid: z.union([z.number().int(), z.literal("ext")]) }), (s, a) => DL.assignOrder(s, a.uid, a.id, a.vid) as R],
+  refundOrder: [z.object({ uid: str, id: z.string().max(80) }), (s, a) => DL.refundOrder(s, a.uid, a.id) as R],
+  buyVehicle: [z.object({ uid: str, lvl: z.number().int().min(1).max(5) }), (s, a) => DL.buyVehicle(s, a.uid, a.lvl) as R],
+  upgradeVehicle: [z.object({ uid: str, vid: z.number().int() }), (s, a) => DL.upgradeVehicle(s, a.uid, a.vid) as R],
+  serviceVehicle: [z.object({ uid: str, vid: z.number().int() }), (s, a) => DL.serviceVehicle(s, a.uid, a.vid) as R],
+  sellVehicle: [z.object({ uid: str, vid: z.number().int() }), (s, a) => DL.sellVehicle(s, a.uid, a.vid) as R],
   cancelContract: [z.object({ id: str }), (s, a) => PR.cancelContract(s, a.id) as R],
   createBrand: [z.object({ name: z.string().max(40), color: z.string().max(12), logo: z.string().max(8) }), (s, a) => BR.createBrand(s, a.name, a.color, a.logo) as R],
   linkBranch: [z.object({ uid: str, on: z.boolean() }), (s, a) => BR.linkBranch(s, a.uid, a.on) as R],
