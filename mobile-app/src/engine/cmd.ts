@@ -1,3 +1,4 @@
+import * as BR from "./brand";
 // UI bu modülü kullanır: motorun tüm işlevleri + (sunucu otoriteli modda) emir gönderen sarmalayıcılar.
 import * as PR from "./production";
 import * as E from "./economy";
@@ -31,3 +32,10 @@ export const shipGoods = wrap("shipGoods", PR.shipGoods as any, (fromUid: string
 export const acceptContract = wrap("acceptContract", PR.acceptContract as any, (id: string) => ({ id }));
 export const deliver = wrap("deliver", PR.deliver as any, (id: string, uid: string, qty: number) => ({ id, uid, qty }));
 export const cancelContract = wrap("cancelContract", PR.cancelContract as any, (id: string) => ({ id }));
+export const createBrand = wrap("createBrand", BR.createBrand, (name: string, color: string, logo: string) => ({ name, color, logo }));
+export const linkBranch = wrap("linkBranch", BR.linkBranch, (uid: string, on: boolean) => ({ uid, on }));
+export const brandAd = wrap("brandAd", BR.brandAd, (amount: number) => ({ amount }));
+export const createHolding = wrap("createHolding", BR.createHolding, (name: string) => ({ name }));
+export const holdAssign = wrap("holdAssign", BR.holdAssign, (uid: string, on: boolean) => ({ uid, on }));
+export const holdTransfer = wrap("holdTransfer", BR.holdTransfer, (dir: "in" | "out", amount: number) => ({ dir, amount }));
+export const hireCeo = wrap("hireCeo", BR.hireCeo, () => ({}));

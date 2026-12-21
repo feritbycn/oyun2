@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-21",
   "branch": "feature/16-asama-gelistirme",
-  "completed": 5.0,
+  "completed": 5.5,
   "total": 16,
   "stages": [
     {
@@ -47,7 +47,8 @@
     {
       "n": 8,
       "name": "Marka, franchise, holding, ortaklık",
-      "status": "BEKLİYOR"
+      "status": "DEVAM EDİYOR (kısmi, bkz. ASAMA8_MARKA_HOLDING.md)",
+      "notes": "Marka (moderasyon, benzersiz kod/ad sunucuda), bağlı şube/zincir raporu/reklam, holding (kasa, iştirak, aktarım limitleri, CEO), oyuncular arası franchise (ücret+komisyon, atomik, iki taraflı ledger). EKSİK: ortak şirket (2–5 oyuncu), franchise escrow, logo tabela çizimi, vitrin/haberler, şehir müdürü."
     },
     {
       "n": 9,

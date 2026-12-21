@@ -4,6 +4,7 @@ import { z } from "zod";
 import * as E from "../../mobile-app/src/engine/economy";
 import * as K from "../../mobile-app/src/engine/bankops";
 import * as PR from "../../mobile-app/src/engine/production";
+import * as BR from "../../mobile-app/src/engine/brand";
 import * as T from "../../mobile-app/src/engine/trade";
 import { claimQuest, ECON } from "../../mobile-app/src/engine/xp";
 import type { GameState } from "../../mobile-app/src/engine/types";
@@ -43,6 +44,13 @@ export const COMMANDS: Record<string, [z.ZodTypeAny, (s: GameState, a: any, now:
   acceptContract: [z.object({ id: str }), (s, a) => PR.acceptContract(s, a.id) as R],
   deliver: [z.object({ id: str, uid: str, qty: z.number().int().positive().max(1000000) }), (s, a) => PR.deliver(s, a.id, a.uid, a.qty) as R],
   cancelContract: [z.object({ id: str }), (s, a) => PR.cancelContract(s, a.id) as R],
+  createBrand: [z.object({ name: z.string().max(40), color: z.string().max(12), logo: z.string().max(8) }), (s, a) => BR.createBrand(s, a.name, a.color, a.logo) as R],
+  linkBranch: [z.object({ uid: str, on: z.boolean() }), (s, a) => BR.linkBranch(s, a.uid, a.on) as R],
+  brandAd: [z.object({ amount: z.number().int().positive().max(1e12) }), (s, a) => BR.brandAd(s, a.amount) as R],
+  createHolding: [z.object({ name: z.string().max(40) }), (s, a) => BR.createHolding(s, a.name) as R],
+  holdAssign: [z.object({ uid: str, on: z.boolean() }), (s, a) => BR.holdAssign(s, a.uid, a.on) as R],
+  holdTransfer: [z.object({ dir: z.enum(["in", "out"]), amount: z.number().int().positive().max(1e15) }), (s, a) => BR.holdTransfer(s, a.dir, a.amount) as R],
+  hireCeo: [z.object({}), (s) => BR.hireCeo(s) as R],
   instantSell: [z.object({ uid: str, id: str, qty: z.number().int().positive().max(100000), premium: z.boolean() }), (s, a) => T.instantSell(s, a.uid, a.id, a.qty, a.premium) as R],
   listOnline: [z.object({ uid: str, id: str, qty: z.number().int().positive().max(100000), ratio: num.min(0.5).max(2) }), (s, a) => T.listOnline(s, a.uid, a.id, a.qty, a.ratio) as R],
   shop: [z.object({ id: str }), (s, a) => E.buyShop(s, a.id)],
@@ -55,7 +63,7 @@ export const COMMANDS: Record<string, [z.ZodTypeAny, (s: GameState, a: any, now:
 // Reklam, mağaza (altın), günlük giriş: ayrı doğrulama gerektirir (Aşama 14/15); bu aşamada sunucuya taşınmadı.
 
 const MAX_MONEY = 9e15;                       // JS güvenli tamsayı sınırı; üstü reddedilir (taşma koruması)
-const dec = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
+export const dec = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
 const ok = (s: GameState) => Number.isFinite(s.money) && Math.abs(s.money) < MAX_MONEY && Number.isFinite(s.xp) && Number.isInteger(s.diamonds) && s.diamonds >= 0;
 
 /** Sunucu saatine kadar ilerlet: çevrimdışı sınırı (8 sa) uygulanır, saat geri alınırsa kazanç yok. */
@@ -67,7 +75,7 @@ export function advanceTo(s: GameState, nowMs: number): GameState {
 }
 const view = (s: GameState, version: number) => ({ state: s, version, money: dec(s.money), gold: s.diamonds });
 
-async function ledger(db: Db, uid: string, kind: string, cmd: string, idem: string | null, a: GameState, b: GameState, version: number, detail?: unknown) {
+export async function ledger(db: Db, uid: string, kind: string, cmd: string, idem: string | null, a: GameState, b: GameState, version: number, detail?: unknown) {
   await db.query(`insert into game_ledger(user_id, kind, cmd, idem_key, money_before, money_after, gold_before, gold_after, xp_before, xp_after, state_version, detail) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
     [uid, kind, cmd, idem, dec(a.money), dec(b.money), a.diamonds, b.diamonds, dec(a.xp), dec(b.xp), version, detail ? JSON.stringify(detail) : null]);
 }
@@ -141,6 +149,10 @@ export async function gameRoutes(app: FastifyInstance, now: () => number, rateSc
       if (!r.ok) return rep.code(422).send({ error: r.error });
       r.s.money = Math.round(r.s.money * 100) / 100;                // kuruş hassasiyeti (kayan nokta artığı temizlenir)
       if (!ok(r.s)) return rep.code(422).send({ error: "overflow_or_invalid" });
+      if (b.data.type === "createBrand" && r.s.brand) {                // benzersiz marka kodu/adı: sunucu kaydı (çakışmada işlem reddedilir)
+        const ins = await t.query("insert into brands(code, user_id, name, color, logo) values ($1,$2,$3,$4,$5) on conflict do nothing returning code", [r.s.brand.code, uid, r.s.brand.name, r.s.brand.color, r.s.brand.logo]);
+        if (!ins.rows.length) return rep.code(409).send({ error: "Bu marka adı/kodu alınmış; başka bir ad seç" });
+      }
       const v = Number(row.version) + 1;
       await t.query("update game_state set state=$2, version=$3, updated_at=now() where user_id=$1", [uid, JSON.stringify(r.s), v]);
       await ledger(t, uid, "cmd", b.data.type, b.data.key, base, r.s, v, { args: args.data });

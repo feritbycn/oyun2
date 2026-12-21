@@ -23,12 +23,13 @@ import { AccountBox, AdPanel, Chat, ClanTab, Rank, useSync } from "./social";
 import { t as tr, initLocale, setLocale, subscribe, getLocale, LOCALES, type Loc } from "./i18n";
 import { WorldTab } from "./world";
 import { ChainSheet, ContractsSheet } from "./chain";
+import { BrandSheet } from "./brandui";
 import * as PRD from "../engine/production";
 import { GROUPS, groupOf, TUTORIAL, TUTORIAL_KEY, type Tab } from "./nav";
 import { Portrait, workerName } from "./avatar";
 import { BuildingArt, LeagueBadge, SceneArt, Stars } from "./art";
 
-type Sheet = null | { k: "chain"; uid: string } | { k: "contracts" } | { k: "trade"; uid: string } | { k: "bank"; amount?: number } | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
+type Sheet = null | { k: "brand" } | { k: "chain"; uid: string } | { k: "contracts" } | { k: "trade"; uid: string } | { k: "bank"; amount?: number } | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
 type Fx = { id: number; x: number; y: number; text: string };
 const NAVKEY: Record<string, any> = { home: "home", work: "work", map: "map", tasks: "tasks", community: "community" };
 const SEGKEY: Record<string, any> = { home: "home", biz: "companies", staff: "staff", map: "map", tasks: "tasks", rank: "ranking", clan: "clan", social: "chat" };
@@ -180,6 +181,7 @@ export default function App() {
 
       {tut >= 0 && <Tutorial i={tut} setI={setTut} setTab={setTab} />}
       {daily.open && daily.d && s && <DailySheet s={s} d={daily.d} setD={daily.setD} close={() => daily.setOpen(false)} setS={setS as any} say={say} />}
+      {sheet?.k === "brand" && <BrandSheet s={s} close={() => setSheet(null)} act={act} say={say} />}
       {sheet?.k === "chain" && <ChainSheet s={s} uid={sheet.uid} close={() => setSheet(null)} act={act} />}
       {sheet?.k === "contracts" && <ContractsSheet s={s} close={() => setSheet(null)} act={act} />}
       {sheet?.k === "trade" && <TradeSheet s={s} uid={sheet.uid} close={() => setSheet(null)} act={act} />}
@@ -336,7 +338,7 @@ function BizMini({ s, b, on, pick, cm }: { s: GameState; b: Business; on: boolea
     <div className={`mini ${on ? "on" : ""}`} onClick={pick}>
       <div className="scene"><SceneArt type={b.type} stars={b.stars} level={b.level} name={b.name} uid={b.uid} phase={s.day % 1} /></div>
       <small className="k">{E.problems(s, b).length ? "DİKKAT" : "ÇALIŞIYOR"}</small>
-      <b>{b.name}</b><small style={{ color: "var(--mut)" }}>Sv {b.level} · +{tl(E.netPerDay(b, s.day, s.unpaid, E.compOf(cm, b)))}/gün</small>
+      <b>{b.brand && s.brand ? s.brand.logo + " " : ""}{b.hold ? "🏛 " : ""}{b.name}</b><small style={{ color: "var(--mut)" }}>Sv {b.level} · +{tl(E.netPerDay(b, s.day, s.unpaid, E.compOf(cm, b)))}/gün</small>
       <div className={`bar ${pct >= 99 ? "full" : ""}`}><i style={{ width: `${pct}%` }} /></div>
     </div>
   );
@@ -350,6 +352,7 @@ function Biz({ s, act, setSheet }: { s: GameState; act: Act; setSheet: (x: any) 
   const cur = s.businesses.find((b) => b.uid === sel) ?? list[0];
   return (<>
     <CityPickBanner s={s} act={act} />
+    <button className="btn ghost full" onClick={() => setSheet({ k: "brand" })}>🏷 Marka · Holding · Franchise{s.brand ? ` · ${s.brand.logo} ${s.brand.name}` : ""}</button>
     <button className="btn ghost full" onClick={() => setSheet({ k: "contracts" })}>📑 Sözleşmeler (NPC toptan alıcılar){(s.contracts ?? []).filter((c) => c.status !== "tamam" && c.status !== "iptal").length ? ` · ${(s.contracts ?? []).filter((c) => c.status === "acik" || c.status === "gecikti").length} açık` : ""}</button>
     <div className="row" style={{ flexWrap: "wrap" }}>
       {([["all", `Tümü · ${s.businesses.length}`], ["issue", `Sorunlu · ${s.businesses.filter((b) => E.problems(s, b).length).length}`]] as const).map(([k, l]) =>

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { gameRoutes, creditGameState } from "./game.js";
+import { franchiseRoutes } from "./franchise.js";
 import * as E from "../../mobile-app/src/engine/economy";
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyReply } from "fastify";
 import jwt from "@fastify/jwt";
@@ -207,6 +208,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   // ---------- günlük giriş ödülü (gün/saat sunucudan) ----------
   const nowFn = opts.now ?? (() => new Date());
   await gameRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
+  await franchiseRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   const dayKey = (d: Date) => new Date(d.getTime() + 3 * 3600_000).toISOString().slice(0, 10);
   const DAILY = [{ gold: 2, cashDays: 2 }, { gold: 3, cashDays: 3 }, { gold: 3, cashDays: 4 }, { gold: 5, cashDays: 5 }, { gold: 5, cashDays: 7 }, { gold: 8, cashDays: 10 }, { gold: 15, cashDays: 20 }];
   const dailyInfo = async (uid: string) => {

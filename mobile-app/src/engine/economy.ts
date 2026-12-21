@@ -2,6 +2,7 @@ import { CONFIG, LEAGUES, MAX_LEVEL, SECTOR_MAP, STAR_MULT, STAR_REQ, type Leagu
 import { CITY_MAP, cityFx, competitionMult } from "./cities";
 import { countryOfCity, entryCheck } from "./world";
 import { chainStep } from "./production";
+import { brandBonus, ceoBonus, frCommission } from "./brand";
 import { bankStep, debtOf, depositsTotal } from "./bank";
 import { syncBank } from "./bankops";
 import { stockValue, tradeStep } from "./trade";
@@ -151,7 +152,7 @@ export function starBlockers(s: GameState, b: Business): string[] {
 }
 export const payroll = (s: GameState) => s.businesses.reduce((a, b) => a + monthlyPay(b), 0);
 export function netWorth(s: GameState): number {
-  return Math.floor(s.money + s.businesses.reduce((a, b) => a + businessValue(b) + stockValue(b), 0) - s.unpaid + depositsTotal(s) - debtOf(s));
+  return Math.floor(s.money + (s.holding?.cash ?? 0) + s.businesses.reduce((a, b) => a + businessValue(b) + stockValue(b), 0) - s.unpaid + depositsTotal(s) - debtOf(s));
 }
 export function leagueOf(worth: number): LeagueDef {
   let l = LEAGUES[0];
@@ -240,14 +241,19 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
       const ox = (b.paused ? pausedCost(b) * dt : Math.min(base, opexPerDay(b) * dt)) * ((s.costCutUntil ?? 0) > s.day ? 0.75 : 1);
       // Gelir artırıcı yalnız BAZ net kârın ek payıdır (ciroyu ikiye katlayıp gideri sabit bırakmaz → kâr 5 kata çıkmaz).
       const bonus = boost > 1 ? Math.max(0, base - ox) * (boost - 1) : 0;
-      const gross = base + bonus;
-      const net = gross - ox;
-      tot.revenue += gross; tot.opex += ox;
-      logDay(s, dayIdx, { income: gross, opex: ox, collected: net });
-      s.money += net; b.totalEarned += net; b.pending = 0;
+      const bm = (b.brand ? brandBonus(s) : 0) + ceoBonus(s, b);      // marka/CEO bonusu: küçük ve sınırlı (Aşama 8)
+      const gross = base * (1 + bm) + bonus;
+      const net0 = gross - ox;
+      const fc = frCommission(s, b, net0), net = net0 - fc;            // franchise komisyonu yalnız net kârdan
+      tot.revenue += gross; tot.opex += ox + fc;
+      logDay(s, dayIdx, { income: gross, opex: ox + fc, collected: net });
+      if (b.hold && s.holding) s.holding.cash += net; else s.money += net;      // iştirak: net kasası holdinge akar
+      b.totalEarned += net; b.pending = 0;
       const tr = tradeStep(s, b, dt); if (tr) { s.money += tr; tot.revenue += tr; logDay(s, dayIdx, { income: tr, collected: tr }); }
       if (net > 0) bump(s, "earn", net);
     }
+    if (s.brand) s.brand.ad *= Math.pow(0.97, dt);
+    if (s.holding?.ceo) { const w = Math.min(s.holding.cash, s.businesses.filter((b) => b.hold).reduce((a, b) => a + businessValue(b), 0) * 0.00005 * dt); s.holding.cash -= w; tot.opex += w; }
     const sv = chainStep(s, dt, (b) => opexPerDay(b)); if (sv > 0) logDay(s, dayIdx, { collected: sv });
     const hq = Math.min(hqFeePerDay(s) * dt, Math.max(0, s.money));          // genel merkez aidatı: nakitle sınırlı, borç yaratmaz
     if (hq > 0) { s.money -= hq; tot.opex += hq; logDay(s, dayIdx, { opex: hq }); }
