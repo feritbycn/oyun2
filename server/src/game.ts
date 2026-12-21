@@ -1,4 +1,5 @@
 // Aşama 2: sunucu otoriteli oyun durumu. Motor (mobile-app/src/engine) istemciyle AYNI koddur; istemci yalnız emir gönderir.
+import * as FA from "../../mobile-app/src/engine/factory";
 import * as BY from "../../mobile-app/src/engine/bayi";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -58,6 +59,12 @@ export const COMMANDS: Record<string, [z.ZodTypeAny, (s: GameState, a: any, now:
   shipGoods: [z.object({ fromUid: str, toUid: str, pid: str, qty: z.number().int().positive().max(1000000) }), (s, a) => PR.shipGoods(s, a.fromUid, a.toUid, a.pid, a.qty) as R],
   acceptContract: [z.object({ id: str }), (s, a) => PR.acceptContract(s, a.id) as R],
   deliver: [z.object({ id: str, uid: str, qty: z.number().int().positive().max(1000000) }), (s, a) => PR.deliver(s, a.id, a.uid, a.qty) as R],
+  addLine: [z.object({ uid: str }), (s, a) => FA.addLine(s, a.uid) as R],
+  recallLot: [z.object({ uid: str, ref: z.string().max(30) }), (s, a) => FA.recallLot(s, a.uid, a.ref) as R],
+  buyTruck: [z.object({ uid: str, model: str }), (s, a) => FA.buyTruck(s, a.uid, a.model) as R],
+  serviceTruck: [z.object({ uid: str, id: z.number().int().positive() }), (s, a) => FA.serviceTruck(s, a.uid, a.id) as R],
+  sellTruck: [z.object({ uid: str, id: z.number().int().positive() }), (s, a) => FA.sellTruck(s, a.uid, a.id) as R],
+  dispatch: [z.object({ from: str, to: str, pid: str, qty: z.number().int().positive().max(1e7), truck: z.number().int().positive() }), (s, a) => FA.dispatch(s, a.from, a.to, a.pid, a.qty, a.truck) as R],
   signBayi: [z.object({ uid: str, brandId: str }), (s, a) => BY.signBayi(s, a.uid, a.brandId) as R],
   exitBayi: [z.object({ uid: str }), (s, a) => BY.exitBayi(s, a.uid) as R],
   renewBayi: [z.object({ uid: str }), (s, a) => BY.renewBayi(s, a.uid) as R],

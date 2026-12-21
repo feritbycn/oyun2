@@ -12,7 +12,7 @@ const days = (s: GameState, d: number) => E.tick(s, d * CONFIG.dayRealSec);
 
 describe("Aşama 8/20: roller ve toplu işe alım", () => {
   it("17 rol var; sektör grubuna göre farklı rol listesi", () => {
-    expect(WF.ROLES.length).toBe(17); expect(WF.rolesFor("restoran").some((r) => r.id === "garson")).toBe(true); expect(WF.rolesFor("un").some((r) => r.id === "garson")).toBe(false); expect(WF.rolesFor("un").some((r) => r.id === "operator")).toBe(true);
+    expect(WF.ROLES.length).toBe(18); expect(WF.rolesFor("restoran").some((r) => r.id === "garson")).toBe(true); expect(WF.rolesFor("un").some((r) => r.id === "garson")).toBe(false); expect(WF.rolesFor("un").some((r) => r.id === "operator")).toBe(true);
   });
   it("1/10/50/100/özel adet; tavan yok (5000+ işe alınabilir), nakit düşer, kayıt kohort olarak tutulur", () => {
     let { s, uid } = biz1(); const m0 = s.money, st0 = s.businesses[0].staff;

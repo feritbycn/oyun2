@@ -7,6 +7,7 @@ import { CITY_MAP } from "./cities";
 import { countryOfCity } from "./world";
 import { SECTOR_MAP } from "./data";
 import type { Business, GameState, Contract } from "./types";
+import { lineBatches, batchDays, applyScrap } from "./factory";
 import { eqSlots, eqSpeed, supplyStep, GRADE_YIELD } from "./supply";
 
 export type Kind = "ham" | "yari" | "mamul";
@@ -51,19 +52,19 @@ export const BUY_PREMIUM = 1.05, NPC_DISCOUNT = 0.92;
 export const warehouseCap = (b: Business) => 500 + 100 * b.level;
 export const invCount = (b: Business, pid?: string) => Object.entries(b.inv ?? {}).reduce((a, [k, l]) => a + (pid && k !== pid ? 0 : l.reduce((x, y) => x + y.n, 0)), 0);
 const transitTo = (s: GameState, uid: string) => (s.ships ?? []).filter((x) => x.to === uid).reduce((a, x) => a + x.lots.reduce((y, z) => y + z.n, 0), 0);
-export const slots = (b: Business, s?: GameState) => 1 + Math.floor(b.level / 6) + (s ? eqSlots(s, b) : 0);
+export const slots = (b: Business, s?: GameState) => 1 + Math.floor(b.level / 6) + (s ? eqSlots(s, b) : 0) + lineBatches(b);      // Aşama 12: hat başına +4 eşzamanlı parti
 export const jobBatches = (b: Business) => (b.jobs ?? []).reduce((a, j) => a + j.batches, 0);
 
 type R = { ok: true; s: GameState; msg?: string } | { ok: false; error: string };
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 const money = (n: number) => Math.round(n * 100) / 100;
 const biz = (n: GameState, uid: string) => n.businesses.find((b) => b.uid === uid);
-export function addLot(b: Business, pid: string, n: number, unitCost: number, day: number) { b.inv = b.inv ?? {}; (b.inv[pid] = b.inv[pid] ?? []).push({ n, cost: unitCost, day }); }
+export function addLot(b: Business, pid: string, n: number, unitCost: number, day: number, ref?: string) { b.inv = b.inv ?? {}; (b.inv[pid] = b.inv[pid] ?? []).push(ref ? { n, cost: unitCost, day, ref } : { n, cost: unitCost, day }); }
 /** FIFO ile adet çeker; toplam maliyeti döner (yetersizse null). */
-export function take(b: Business, pid: string, qty: number, ignoreReserve = false): { cost: number; lots: { n: number; cost: number; day: number; q?: "A" | "B" | "C" }[] } | null {
+export function take(b: Business, pid: string, qty: number, ignoreReserve = false): { cost: number; lots: { n: number; cost: number; day: number; q?: "A" | "B" | "C"; ref?: string }[] } | null {
   const have = invCount(b, pid) - (ignoreReserve ? 0 : ((b.onl as any)?.res?.[pid] ?? 0)); if (have + 1e-9 < qty) return null;      // online siparişe ayrılmış (rezerve) stok başka işe verilmez
   const lots = (b.inv?.[pid] ?? []).sort((a, c) => a.day - c.day); let need = qty, cost = 0; const out: { n: number; cost: number; day: number; q?: "A" | "B" | "C" }[] = [];
-  while (need > 1e-9 && lots.length) { const l = lots[0], u = Math.min(l.n, need); out.push({ n: u, cost: l.cost, day: l.day, q: l.q } as any); cost += u * l.cost; need -= u; l.n -= u; if (l.n <= 1e-9) lots.shift(); }
+  while (need > 1e-9 && lots.length) { const l = lots[0], u = Math.min(l.n, need); out.push({ n: u, cost: l.cost, day: l.day, q: l.q, ref: (l as any).ref } as any); cost += u * l.cost; need -= u; l.n -= u; if (l.n <= 1e-9) lots.shift(); }
   if (b.inv && !lots.length) delete b.inv[pid]; return { cost, lots: out };
 }
 
@@ -87,7 +88,7 @@ export function startJob(s: GameState, uid: string, rid: string, batches: number
   let qn = 0, qs = 0;
   for (const [pid, q] of r.inputs) { const tk = take(b, pid, q * k)!; cost += tk.cost; if (pid !== "energy") for (const l of tk.lots) { qn += l.n; qs += l.n * GRADE_YIELD[l.q ?? "B"]; } }      // atomik rezerve: ya hepsi ya hiçbiri (önce kontrol edildi); girdi kalite derecesi verimi etkiler
   const yq = qn > 0 ? qs / qn : 1;
-  n.chainSeq = (n.chainSeq ?? 0) + 1; (b.jobs = b.jobs ?? []).push({ id: n.chainSeq, rid, batches: k, end: n.day + r.days / eqSpeed(n, b), cost: money(cost), yq });
+  n.chainSeq = (n.chainSeq ?? 0) + 1; (b.jobs = b.jobs ?? []).push({ id: n.chainSeq, rid, batches: k, end: n.day + batchDays(n, b, rid, jobBatches(b) + k), ref: `${b.uid.slice(-4)}-${n.chainSeq}`, cost: money(cost), yq });
   return { ok: true, s: n, msg: `${r.name} başladı (${k} parti)` };
 }
 /** İptal: girdilerin %90'ı (parti maliyetiyle) depoya döner; %10 fire. Enerji iade edilmez. */
@@ -122,12 +123,14 @@ export function shipQuote(s: GameState, from: Business, to: Business, pid: strin
   const fuel = qty * p.weight * SHIP_RATE * r.mult * (hasLog ? 0.7 : 1), customs = qty * p.price * r.customs;
   return { ...r, cost: money(fuel + customs), fuel: money(fuel), customsFee: money(customs), hasLog };
 }
-export function shipGoods(s: GameState, fromUid: string, toUid: string, pid: string, qty: number): R {
+export function shipGoods(s: GameState, fromUid: string, toUid: string, pid: string, qty: number): R { return shipGoodsRaw(s, fromUid, toUid, pid, qty); }
+/** forceCost verilirse taşıma bedeli olarak o tutar (kendi araç yakıtı) kullanılır; verilmezse taşıyıcı (carrier) tarifesi. */
+export function shipGoodsRaw(s: GameState, fromUid: string, toUid: string, pid: string, qty: number, forceCost?: number): R {
   const n = structuredClone(s), a = biz(n, fromUid), c = biz(n, toUid), p = PRODUCTS[pid]; if (!a || !c || !p) return fail("İşletme/ürün bulunamadı");
   if (fromUid === toUid) return fail("Aynı işletmeye sevk edilemez"); if (pid === "energy") return fail("Enerji sevk edilmez");
   const q = Math.floor(qty); if (!(q >= 1)) return fail("Adet gir");
   if (invCount(c) + transitTo(n, toUid) + q > warehouseCap(c)) return fail(`Hedef depo kapasitesi yetmez (${warehouseCap(c)})`);
-  const quote = shipQuote(n, a, c, pid, q); if (quote.cost > n.money) return fail("Yetersiz nakit: taşıma/gümrük ödenemez");
+  const quote = shipQuote(n, a, c, pid, q); if (forceCost !== undefined) { quote.cost = forceCost; quote.customsFee = shipQuote(n, a, c, pid, q).customsFee; quote.cost = money(forceCost + quote.customsFee); } if (quote.cost > n.money) return fail("Yetersiz nakit: taşıma/gümrük ödenemez");
   const t = take(a, pid, q); if (!t) return fail("Kaynakta yetersiz stok");
   n.money = money(n.money - quote.cost); n.chainSeq = (n.chainSeq ?? 0) + 1;
   if ((a.city ?? 0) >= 1000 !== ((c.city ?? 0) >= 1000) || Math.floor(((a.city ?? 0) - 1) / 1000) !== Math.floor(((c.city ?? 0) - 1) / 1000)) n.shipN = (n.shipN ?? 0) + 1;     // sınır ötesi sevkiyat = ihracat rozeti
@@ -178,7 +181,7 @@ export function chainStep(s: GameState, dt: number, opexOf: (b: Business) => num
   for (const b of s.businesses) {
     for (const j of [...(b.jobs ?? [])]) if (s.day + dt >= j.end) {
       const r = RECIPE_MAP[j.rid], yv = r.yieldVar ? 1 + r.yieldVar * Math.sin(hash(b.uid) + Math.floor(j.end) * 1.3) : 1;
-      const qty = Math.max(1, Math.floor(r.out[1] * j.batches * yv * (j.yq ?? 1))); addLot(b, r.out[0], qty, money(j.cost / qty), s.day + dt);
+      const q0 = Math.max(1, Math.floor(r.out[1] * j.batches * yv * (j.yq ?? 1))), qty = Math.max(1, applyScrap(s, b, q0, money(j.cost / q0))); addLot(b, r.out[0], qty, money(j.cost / q0), s.day + dt, (j as any).ref);
       b.jobs = b.jobs!.filter((x) => x.id !== j.id); b.totalEarned += 0;
     }
     for (const [pid, lots] of Object.entries(b.inv ?? {})) { const sh = PRODUCTS[pid].shelf; if (sh > 0) { const keep = lots.filter((l) => s.day + dt - l.day <= sh); for (const l of lots) if (!keep.includes(l)) { const w = (b.waste = b.waste ?? { n: 0, value: 0 }); w.n += l.n; w.value = money(w.value + l.n * l.cost); } b.inv![pid] = keep; if (!keep.length) delete b.inv![pid]; } }      // bozulan lot COGS değil, ayrı fire kaydı
@@ -191,7 +194,7 @@ export function chainStep(s: GameState, dt: number, opexOf: (b: Business) => num
     }
   }
   for (const sh of [...(s.ships ?? [])]) if (s.day + dt >= sh.arrive) {
-    const d = biz(s, sh.to); if (d) for (const l of sh.lots) addLot(d, sh.pid, l.n, l.cost, l.day);
+    const d = biz(s, sh.to); if (d) for (const l of sh.lots) { addLot(d, sh.pid, l.n, l.cost, l.day, (l as any).ref); const lt = d.inv![sh.pid][d.inv![sh.pid].length - 1]; if ((l as any).q) lt.q = (l as any).q; }
     s.ships = s.ships!.filter((x) => x.id !== sh.id);
   }
   for (const c of s.contracts ?? []) if (c.status === "acik" && s.day + dt > c.due) { c.status = "gecikti"; }

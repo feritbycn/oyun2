@@ -23,14 +23,15 @@ export interface Business {
   brand?: boolean;      // Aşama 8: oyuncunun markasına bağlı şube
   hold?: boolean;       // Aşama 8: holding iştiraki (net kazancı holding kasasına akar)
   fr?: { id: string; code: string; owner: string; pct: number; until: number };   // franchise lisansı (sunucu sözleşmesi)
-  inv?: Record<string, { n: number; cost: number; day: number; q?: "A" | "B" | "C" }[]>;   // Aşama 7: ürün partileri (FIFO, parti maliyeti)
-  jobs?: { id: number; rid: string; batches: number; end: number; cost: number; yq?: number }[];   // üretim işleri (girdiler rezerve edildi)
+  inv?: Record<string, { n: number; cost: number; day: number; q?: "A" | "B" | "C"; ref?: string }[]>;   // Aşama 7: ürün partileri (FIFO, parti maliyeti)
+  jobs?: { id: number; rid: string; batches: number; end: number; cost: number; yq?: number; ref?: string }[];   // üretim işleri (girdiler rezerve edildi)
   sold?: Record<string, { d: number; n: number }>;   // günlük NPC satış sayacı
   // 20 aşama / Aşama 7 (supply.ts)
   eq?: { id: number; model: string; bought: number; cond: number; down: number; spent: number }[];   // ekipman birimleri (capex tek sefer; bakım/enerji günlük gider)
   orders?: { id: number; pid: string; qty: number; unit: number; sup: string; arrive: number; q: "A" | "B" | "C" }[];   // yoldaki tedarik siparişleri (nakit sipariş anında ödenir)
   reorder?: Record<string, { min: number; qty: number; sup: string }>;   // otomatik sipariş eşiği
   reFail?: Record<string, string>;   // otomatik sipariş yapılamadı uyarısı
+  fac?: unknown;   // Aşama 12/20: fabrika hatları/filo (factory.ts FacState)
   bayi?: unknown;   // Aşama 11/20: kurgusal marka bayiliği (bayi.ts BayiState)
   rebrand?: unknown;   // bayilikten kendi markaya geçiş (until)
   rv?: unknown;   // Aşama 10/20: yorum/puan durumu (reviews.ts RvState)

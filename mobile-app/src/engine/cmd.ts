@@ -1,3 +1,4 @@
+import * as FA from "./factory";
 import * as BY from "./bayi";
 import * as BR from "./brand";
 // UI bu modülü kullanır: motorun tüm işlevleri + (sunucu otoriteli modda) emir gönderen sarmalayıcılar.
@@ -53,6 +54,12 @@ export const propUpgrade = wrap("propUpgrade", L.propUpgrade, (id: number) => ({
 export const propLease = wrap("propLease", L.propLease, (id: number) => ({ id }));
 export const luxBuy = wrap("luxBuy", L.luxBuy, (id: string) => ({ id }));
 export const luxSell = wrap("luxSell", L.luxSell, (id: string) => ({ id }));
+export const addLine = wrap("addLine", FA.addLine, (uid: string) => ({ uid }));
+export const recallLot = wrap("recallLot", FA.recallLot, (uid: string, ref: string) => ({ uid, ref }));
+export const buyTruck = wrap("buyTruck", FA.buyTruck, (uid: string, model: string) => ({ uid, model }));
+export const serviceTruck = wrap("serviceTruck", FA.serviceTruck, (uid: string, id: number) => ({ uid, id }));
+export const sellTruck = wrap("sellTruck", FA.sellTruck, (uid: string, id: number) => ({ uid, id }));
+export const dispatch = wrap("dispatch", FA.dispatch, (from: string, to: string, pid: string, qty: number, truck: number) => ({ from, to, pid, qty, truck }));
 export const signBayi = wrap("signBayi", BY.signBayi, (uid: string, brandId: string) => ({ uid, brandId }));
 export const exitBayi = wrap("exitBayi", BY.exitBayi, (uid: string) => ({ uid }));
 export const renewBayi = wrap("renewBayi", BY.renewBayi, (uid: string) => ({ uid }));

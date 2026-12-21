@@ -5,6 +5,7 @@ import { chainStep } from "./production";
 import { effStaff, workforceStep } from "./workforce";
 import { onlineStep, onlineTake, onShare } from "./delivery";
 import { revMult, reviewStep } from "./reviews";
+import { factoryStep } from "./factory";
 import { bayiMult, royalty as bayiRoyalty, bayiStep } from "./bayi";
 import { brandBonus, ceoBonus, frCommission, coCommission } from "./brand";
 import { marginSplit } from "./margin";
@@ -281,6 +282,7 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
     }
     if (s.brand) s.brand.ad *= Math.pow(0.97, dt);
     if (s.holding?.ceo) { const w = Math.min(s.holding.cash, s.businesses.filter((b) => b.hold).reduce((a, b) => a + businessValue(b), 0) * 0.00005 * dt); s.holding.cash -= w; tot.opex += w; }
+    { const fx = factoryStep(s, dt); if (fx > 0) { tot.opex += fx; logDay(s, dayIdx, { opex: fx }); } }
     { const lost = workforceStep(s, dt, (b, d) => grossPerDay(b, d, s.unpaid, 1)); if (lost > 0) { tot.opex += lost; logDay(s, dayIdx, { opex: lost }); } }
     const chOut = { eq: 0 }; const sv = chainStep(s, dt, (b) => opexPerDay(b), chOut); if (sv > 0) logDay(s, dayIdx, { collected: sv }); if (chOut.eq > 0) { tot.opex += chOut.eq; logDay(s, dayIdx, { opex: chOut.eq }); }
     dividendStep(s, dt); propStep(s, dt); luxStep(s, dt);               // Aşama 10: temettü, kira/gider, lüks bakım (nakitle sınırlı)

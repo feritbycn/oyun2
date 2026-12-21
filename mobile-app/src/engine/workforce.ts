@@ -34,6 +34,7 @@ export const ROLES: RoleDef[] = [
   { id: "muhendis", name: "Mühendis", prod: 1.5, pay: 1.7, span: 0, groups: ["Üretim", "Hizmet"] },
   { id: "bakim", name: "Bakım", prod: 1.1, pay: 1.1, span: 0, groups: ["Üretim", "Oto", "Hizmet"] },
   { id: "amir", name: "Vardiya amiri", prod: 1.3, pay: 1.4, span: 25, groups: ALL },
+  { id: "sofor", name: "Şoför", prod: 1, pay: 1, span: 0, groups: ["Üretim", "Perakende", "Hizmet", "Oto"] },
   { id: "yonetici", name: "Yönetici", prod: 1.4, pay: 1.8, span: 40, groups: ALL },
 ];
 export const ROLE_MAP: Record<string, RoleDef> = Object.fromEntries(ROLES.map((r) => [r.id, r]));
@@ -48,8 +49,9 @@ export const cohortsOf = (b: Business): Cohort[] => b.coh ?? [];
 export const cohortCount = (b: Business) => cohortsOf(b).reduce((a, c) => a + c.n, 0);
 const SPAN_BASE = 12;
 /** İş istasyonu: eski personel kapasitesi (staffCap) + makine/hat başına 4 istasyon, vardiya ile çarpılır. */
-export const stations = (b: Business) => Math.floor((E.staffCap(b) + (b.eq ?? []).reduce((a, e) => a + (SU_CAP(e.model)) * 4, 0)) * SHIFT_MULT[shiftsOf(b)]);
+export const stations = (b: Business) => Math.floor((E.staffCap(b) + lineStations(b) + (b.eq ?? []).reduce((a, e) => a + (SU_CAP(e.model)) * 4, 0)) * SHIFT_MULT[shiftsOf(b)]);
 import { EQ_MAP } from "./supply";
+import { lineStations } from "./factory";
 const SU_CAP = (m: string) => EQ_MAP[m]?.cap ?? 0;
 /** Yönetim kapsamı: amir/yönetici sayısı kadar genişler. */
 export function span(b: Business): number { return Math.max(SPAN_BASE, E.staffCap(b)) + cohortsOf(b).reduce((a, c) => a + (ROLE_MAP[c.role]?.span ?? 0) * c.n, 0); }
