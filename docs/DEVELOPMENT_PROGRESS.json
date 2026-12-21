@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-21",
   "branch": "feature/16-asama-gelistirme",
-  "completed": 8.0,
+  "completed": 8.5,
   "total": 16,
   "stages": [
     {
@@ -83,7 +83,8 @@
     {
       "n": 14,
       "name": "Sponsorluk ve ödüllü reklam",
-      "status": "BEKLİYOR"
+      "status": "DEVAM EDİYOR (kısmi; AdMob ve Play Billing BLOKE, bkz. ASAMA14_SPONSOR_REKLAM.md)",
+      "notes": "Sunucu doğrulamalı ödüllü reklam akışı (SSV imza, replay engeli, tek sefer ödül, doğrudan ad komutları kapatıldı), sponsor/kampanya modülü + admin panel + rapor/CSV, ana ekran sponsor kartı. BLOKE: gerçek AdMob SDK/kimlik, Play Billing, özel sponsor videosu. EKSİK: diğer yerleşimler, ek ödül türleri, görsel yükleme."
     },
     {
       "n": 15,

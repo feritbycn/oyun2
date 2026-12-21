@@ -19,7 +19,7 @@ Tamamlanma = kabul kriterleri karşılanan aşama / 16.
 | 11 | Sosyal, sohbet, çeviri, arkadaşlık, push | DEVAM EDİYOR (kanallar/moderasyon/arkadaşlık/çeviri katmanı hazır; gerçek çeviri ve FCM bağlı değil) |
 | 12 | Haftalık bireysel sıralama, podyum, ödüller | DEVAM EDİYOR (puan/kapanış/ödül/arşiv/efekt hazır; 24 sa itiraz bekleme, admin ekranı yok) |
 | 13 | Klan savaşı: şehir hâkimiyeti, ortak projeler | DEVAM EDİYOR (kayıt/kadro/puan/ödül/hâkimiyet hazır; kasa harcama, ortak işletme, ülke/final, harita yok) |
-| 14 | Sponsorluk ve ödüllü reklam | BEKLİYOR |
+| 14 | Sponsorluk, bölgesel tabela, ödüllü video | DEVAM EDİYOR (sponsor modülü + sunucu doğrulamalı reklam akışı hazır; gerçek AdMob ve Play Billing BLOKE) |
 | 15 | Bağlılık, operasyon, admin | BEKLİYOR |
 | 16 | Son QA, GitHub, CI | BEKLİYOR |
 

@@ -1,3 +1,4 @@
+import { remote } from "../engine/remote";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LEAGUES } from "../engine/data";
 import * as E from "../engine/cmd";
@@ -34,22 +35,44 @@ export function useSync(s: GameState | null, setS: (f: (x: GameState) => GameSta
   }, [setS, say]);
 }
 
-// ---------- reklam paneli (DEMO sağlayıcı) ----------
-export function AdPanel({ s, act }: { s: GameState; act: (r: E.Result, e?: React.MouseEvent, fx?: string) => boolean }) {
-  const [, force] = useState(0);
+// ---------- reklam paneli ----------
+/** Sunucu bağlıysa ödül YALNIZ sunucu doğrulamalı oturumla verilir (sağlayıcı yoksa verilmez). Çevrimdışıyken yerel "deneme ödülü": gerçek reklam DEĞİLDİR ve öyle gösterilmez. */
+export function AdPanel({ s, act, setS }: { s: GameState; act: (r: E.Result, e?: React.MouseEvent, fx?: string) => boolean; setS?: (s: GameState) => void }) {
+  const [, force] = useState(0), [info, setInfo] = useState<any>(null), [busy, setBusy] = useState(false), [msg, setMsg] = useState("");
   useEffect(() => { const id = setInterval(() => force((x) => x + 1), 1000); return () => clearInterval(id); }, []);
-  const st = E.adStatus(s, Date.now()), reward = E.adCashReward(s);
-  const lock = st.left <= 0 || st.wait > 0;
+  useEffect(() => { if (remote.on) api("/v1/ads/status").then(setInfo).catch(() => setInfo(null)); }, [s.ads?.count]);
+  const st = E.adStatus(s, Date.now()), reward = E.adCashReward(s), lock = st.left <= 0 || st.wait > 0;
+  const server = remote.on;
+  const run = async (kind: "cash" | "gold") => {
+    setBusy(true); setMsg("");
+    try {
+      const ss: any = await api("/v1/ads/start", "POST", { kind });
+      if (ss.mode !== "debug") { setMsg("Bu sürümde reklam SDK'sı yok; ödül verilmedi."); await api("/v1/ads/cancel", "POST", { nonce: ss.nonce, reason: "sdk_yok" }); }
+      else { await api("/v1/ads/debug-complete", "POST", { nonce: ss.nonce }); const r: any = await api("/v1/ads/claim", "POST", { nonce: ss.nonce }); if (r.state && setS) setS(r.state); setMsg(`TEST ödülü: ${r.label}`); }
+    } catch (e: any) { setMsg(e.message); }
+    setBusy(false);
+  };
   return (
     <div className="card adbox">
-      <div className="row"><b>🎬 Reklam ödülleri</b><div className="sp" /><small style={{ color: "var(--mut)" }}>Bugün {st.left}/{E.AD.dailyLimit} hak</small></div>
-      <div className="row" style={{ marginTop: 8 }}>
-        <button className="btn gold sp" disabled={lock} onClick={(e) => act(E.adReward(s, Date.now()), e, `+${tl(reward)}`)}>İzle · +{tl(reward)}</button>
-        <button className="btn sp" disabled={lock} onClick={(e) => act(E.adGold(s, Date.now()), e, `+${E.AD_GOLD} altın`)}>İzle · +{E.AD_GOLD} altın</button>
-      </div>
+      <div className="row"><b>🎬 Ödüllü reklam (isteğe bağlı)</b><div className="sp" /><small style={{ color: "var(--mut)" }}>Bugün {st.left}/{E.AD.dailyLimit} hak</small></div>
+      {!server && <>
+        <div className="row" style={{ marginTop: 8 }}>
+          <button className="btn gold sp" disabled={lock} onClick={(e) => act(E.adReward(s, Date.now()), e, `+${tl(reward)}`)}>Deneme ödülü · +{tl(reward)}</button>
+          <button className="btn sp" disabled={lock} onClick={(e) => act(E.adGold(s, Date.now()), e, `+${E.AD_GOLD} altın`)}>Deneme ödülü · +{E.AD_GOLD} altın</button>
+        </div>
+        <small style={{ display: "block", color: "var(--mut)", marginTop: 4 }}>Çevrimdışı deneme: gerçek reklam gösterilmez, düğme ödülü doğrudan verir.</small>
+      </>}
+      {server && <>
+        <div className="warn" style={{ marginTop: 8 }}>{info?.label ?? "Reklam durumu alınıyor…"}</div>
+        <div className="row" style={{ marginTop: 8 }}>
+          <button className="btn gold sp" disabled={busy || lock || !info?.available} onClick={() => run("cash")}>İzle · +{tl(reward)}</button>
+          <button className="btn sp" disabled={busy || lock || !info?.available} onClick={() => run("gold")}>İzle · +{E.AD_GOLD} altın</button>
+        </div>
+        {msg && <small style={{ display: "block", marginTop: 4 }}>{msg}</small>}
+        <small style={{ display: "block", color: "var(--mut)", marginTop: 4 }}>Ödül, reklam sunucu tarafından doğrulanınca verilir; iptal/hata ödül vermez.</small>
+      </>}
       {st.boostLeftSec > 0 && <small className="pos">⚡ Gelir ×2 aktif · {dur(st.boostLeftSec)} kaldı</small>}
       {st.wait > 0 && <small style={{ color: "var(--mut)" }}> Sonraki reklam {st.wait} sn sonra</small>}
-      <small style={{ display: "block", color: "var(--mut)", marginTop: 4 }}>DEMO: gerçek reklam ağı bağlı değil, düğme ödülü doğrudan verir. Gerçek sürümde ödül reklam bitince verilir.</small>
     </div>
   );
 }

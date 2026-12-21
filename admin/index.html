@@ -66,7 +66,7 @@ $("#go").onclick = async () => {
   catch (e) { $("#lmsg").textContent = "Giriş başarısız."; }
 };
 $("#pw").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#go").click(); });
-const tabs = { "İstatistikler": stats, "Oyuncular": players, "Şüpheli hesaplar": suspicious, "Klanlar": clans, "Klan günlüğü": clanLog, "Hesap olayları": accEvents, "Bankacılık": bankCfg, "Ekonomi Denge Merkezi": econCenter, "Ekonomi / Denge": balance, "İşlem kayıtları": audit };
+const tabs = { "İstatistikler": stats, "Sponsorlar": sponsors, "Haftalık sıralama": weeklyAdmin, "Oyuncular": players, "Şüpheli hesaplar": suspicious, "Klanlar": clans, "Klan günlüğü": clanLog, "Hesap olayları": accEvents, "Bankacılık": bankCfg, "Ekonomi Denge Merkezi": econCenter, "Ekonomi / Denge": balance, "İşlem kayıtları": audit };
 function start() {
   $("#login").hidden = true; $("#app").hidden = false; $("#logout").hidden = false;
   const nav = $("#tabs"); nav.innerHTML = "";
@@ -183,6 +183,31 @@ async function econCenter() {
     await api("/admin/economy", "PUT", o); $("#msg").textContent = "Kaydedildi."; run(econCenter);
   } catch (e) { $("#msg").textContent = "Hata: " + e.message; } };
   $("#defaults").onclick = async () => { if (confirm("Tüm ekonomi ayarları varsayılana dönsün mü?")) { await api("/admin/economy/defaults", "POST"); run(econCenter); } };
+}
+async function sponsors() {
+  const d = await api("/admin/sponsors");
+  const rows = d.campaigns.map((c) => `<tr><td>${c.id}</td><td>${esc(c.title)}${c.is_demo ? " <small>(demo)</small>" : ""}</td><td>${esc((d.sponsors.find((s) => s.id == c.sponsor_id) || {}).company)}</td><td>${esc(c.countries.join(","))} ${esc(c.cities.join(",")) || "tüm iller"}</td><td>${esc(new Date(c.starts_at).toISOString().slice(0,10))} → ${esc(new Date(c.ends_at).toISOString().slice(0,10))}</td><td><b>${esc(c.status)}</b></td><td>
+    ${c.status !== "approved" && c.status !== "archived" ? `<button data-s="approved" data-id="${c.id}">Yayınla</button>` : ""} ${c.status === "approved" ? `<button class="sec" data-s="paused" data-id="${c.id}">Durdur</button>` : ""} ${c.status !== "archived" ? `<button class="bad" data-s="archived" data-id="${c.id}">Arşivle</button>` : ""} <button class="sec" data-r="${c.id}">Rapor</button></td></tr>`).join("");
+  $("#view").innerHTML = `<div class="card"><h3>Yeni sponsor</h3><label>Firma adı</label><input id="sp_co"><label>İletişim / izin belgesi notu (özel, oyuncuya gösterilmez)</label><input id="sp_ct"><button id="sp_add">Sponsor ekle</button></div>
+  <div class="card"><h3>Yeni kampanya (taslak)</h3><label>Sponsor</label><select id="cp_sp">${d.sponsors.map((s) => `<option value="${s.id}">${esc(s.company)}</option>`).join("")}</select>
+  <label>Başlık</label><input id="cp_t"><label>Açıklama</label><input id="cp_d"><label>Logo/tabela görseli (HTTPS, webp/png/jpg; yalnız izinli varlık)</label><input id="cp_i"><label>Açılış bağlantısı (HTTPS, isteğe bağlı)</label><input id="cp_u">
+  <label>Ülkeler (örn. TR)</label><input id="cp_c" value="TR"><label>İl plaka kodları (örn. 34; boş = tüm ülke)</label><input id="cp_ci"><label>Diller (örn. tr,en; boş = hepsi)</label><input id="cp_l">
+  <label>Başlangıç (UTC)</label><input id="cp_s" type="datetime-local"><label>Bitiş (UTC)</label><input id="cp_e" type="datetime-local"><label>Öncelik (0-100)</label><input id="cp_p" type="number" value="0">
+  <label><input id="cp_demo" type="checkbox" style="width:auto"> Demo/örnek (yalnız test hesaplarına gösterilir)</label><button id="cp_add">Taslak oluştur</button></div>
+  <div class="card"><table><tr><th>#</th><th>Kampanya</th><th>Firma</th><th>Bölge</th><th>Tarih</th><th>Durum</th><th></th></tr>${rows}</table></div><div id="rep"></div>`;
+  $("#sp_add").onclick = () => run(async () => { await api("/admin/sponsors", "POST", { company: $("#sp_co").value, contact: $("#sp_ct").value || undefined }); sponsors(); });
+  $("#cp_add").onclick = () => run(async () => { const csv = (v) => v.split(",").map((x) => x.trim()).filter(Boolean);
+    await api("/admin/campaigns", "POST", { sponsor_id: Number($("#cp_sp").value), title: $("#cp_t").value, description: $("#cp_d").value, image_url: $("#cp_i").value || undefined, click_url: $("#cp_u").value || undefined, countries: csv($("#cp_c").value), cities: csv($("#cp_ci").value).map(Number), langs: csv($("#cp_l").value),
+      starts_at: new Date($("#cp_s").value + "Z").toISOString(), ends_at: new Date($("#cp_e").value + "Z").toISOString(), priority: Number($("#cp_p").value || 0), is_demo: $("#cp_demo").checked }); sponsors(); });
+  document.querySelectorAll("button[data-s]").forEach((b) => b.onclick = () => run(async () => { await api(`/admin/campaigns/${b.dataset.id}/status`, "POST", { status: b.dataset.s }); sponsors(); }));
+  document.querySelectorAll("button[data-r]").forEach((b) => b.onclick = () => run(async () => { const r = await api(`/admin/campaigns/${b.dataset.r}/report`); $("#rep").innerHTML = `<div class="card"><h3>Kampanya ${b.dataset.r} raporu (şehir bazında)</h3><table><tr><th>İl</th><th>Gösterim</th><th>Tekil</th><th>Tıklama</th><th>CTR %</th></tr>${r.rows.map((x) => `<tr><td>${x.city}</td><td>${x.views}</td><td>${x.unique_viewers}</td><td>${x.clicks}</td><td>${x.ctr}</td></tr>`).join("")}</table><p><a style="color:var(--acc)" href="#" id="csv">CSV indir</a></p></div>`;
+    $("#csv").onclick = async (e) => { e.preventDefault(); const rr = await fetch(`/admin/campaigns/${b.dataset.r}/report.csv`, { headers: { Authorization: "Bearer " + token } }); const u = URL.createObjectURL(await rr.blob()); const a = document.createElement("a"); a.href = u; a.download = `kampanya-${b.dataset.r}.csv`; a.click(); }; }));
+}
+async function weeklyAdmin() {
+  const [cfg, rep, aud] = await Promise.all([api("/admin/weekly/config"), api("/admin/weekly/report"), api("/admin/weekly/audit")]);
+  $("#view").innerHTML = `<div class="card"><h3>Haftalık sıralama</h3><p>Dönem: Pazartesi 00:00 UTC. Mevcut hafta: <b>${esc(cfg.current_week)}</b></p><p>Varsayılan ödüller (1.–10.): ${cfg.default.map((r) => r.money + " TL + " + r.gold + " altın").join(" · ")}</p><p>Gelecek ödül sürümleri: ${cfg.versions.map((v) => esc(v.from_week)).join(", ") || "yok"}</p></div>
+  <div class="card"><h3>Geçen hafta podyum raporu (${esc(rep.week)})</h3><table><tr><th>Sıra</th><th>Oyuncu</th><th>Puan</th><th>Ödül</th></tr>${rep.podium.map((p) => `<tr><td>${p.rank}</td><td>${esc(p.name)}</td><td>${p.points}</td><td>${fmt(p.money)} TL + ${p.gold} altın</td></tr>`).join("")}</table></div>
+  <div class="card"><h3>Denetim</h3><table>${aud.rows.slice(0, 30).map((a) => `<tr><td>${esc(new Date(a.created_at).toLocaleString("tr-TR"))}</td><td>${esc(a.action)}</td><td>${esc(a.week || "")}</td><td>${esc(JSON.stringify(a.detail || {}).slice(0, 100))}</td></tr>`).join("")}</table></div>`;
 }
 async function audit() {
   const rows = await api("/admin/audit");

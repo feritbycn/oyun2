@@ -27,6 +27,7 @@ import { BrandSheet } from "./brandui";
 import { LifeSheet } from "./lifeui";
 import { Chat2Sheet } from "./chat2";
 import { WeeklySheet } from "./weeklyui";
+import { SponsorBanner } from "./sponsorui";
 import { ClanWarSheet } from "./cwui";
 import { MarketSheet } from "./marketui";
 import * as PRD from "../engine/production";
@@ -174,7 +175,7 @@ export default function App() {
         <div className="scroll" key={tab}>
           {groupOf(tab).tabs.length > 1 && <div className="seg small">{groupOf(tab).tabs.map((k, i) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{tr(SEGKEY[k])}</button>)}</div>}
           {tab === "tasks" && <TasksTab s={s} act={act} daily={daily} setS={setS as any} say={say} />}
-          {tab === "home" && <Home s={s} act={act} setTab={setTab} setSheet={setSheet} />}
+          {tab === "home" && <Home s={s} act={act} setTab={setTab} setSheet={setSheet} setS={setS as any} />}
           {tab === "biz" && <Biz s={s} act={act} setSheet={setSheet} />}
           {tab === "map" && <><div className="seg small"><button className={!wmap ? "on" : ""} onClick={() => setWmap(false)}>{tr("turkey")}</button><button className={wmap ? "on" : ""} onClick={() => setWmap(true)}>🌍 {tr("world")}</button></div>{wmap ? <WorldTab s={s} openBuy={(city) => setSheet({ k: "market", city })} /> : <MapTab s={s} onSel={(id) => setSheet({ k: "city", id })} />}</>}
           {tab === "staff" && <Staff s={s} act={act} setTab={setTab} hire={(uid) => setSheet({ k: "hire", uid })} />}
@@ -258,7 +259,7 @@ function tips(s: GameState): string[] {
 }
 
 
-function Home({ s, act, setTab, setSheet }: { s: GameState; act: Act; setTab: (t: Tab) => void; setSheet: (x: any) => void }) {
+function Home({ s, act, setTab, setSheet, setS }: { s: GameState; act: Act; setTab: (t: Tab) => void; setSheet: (x: any) => void; setS: (s: GameState) => void }) {
   const inc = E.incomeSummary(s), worth = E.netWorth(s), lg = E.leagueOf(worth), nx = E.nextLeague(worth);
   const staff = s.businesses.reduce((a, b) => a + b.staff, 0); const cm = E.compMap(s);
   const left = CONFIG.payCycleDays - (s.day % CONFIG.payCycleDays);
@@ -321,7 +322,8 @@ function Home({ s, act, setTab, setSheet }: { s: GameState; act: Act; setTab: (t
         {nx && <><div className="bar" style={{ marginTop: 10 }}><i style={{ width: `${Math.min(100, ((worth - lg.min) / (nx.min - lg.min)) * 100)}%` }} /></div><small>{lg.name} → {nx.name}: {tl(nx.min - worth)} kaldı</small></>}
       </details>
       <CityPickBanner s={s} act={act} />
-      <AdPanel s={s} act={act} />
+      {s.hq ? <SponsorBanner city={s.hq} /> : null}
+      <AdPanel s={s} act={act} setS={setS} />
       {s.businesses.length === 0 && <button className="btn gold full" style={{ marginTop: 12 }} onClick={() => setSheet({ k: "market" })}>İlk işletmeni kur</button>}
       <h2>Gelir – Gider (son 14 gün)</h2>
       <div className="card">

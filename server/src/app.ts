@@ -4,6 +4,8 @@ import { franchiseRoutes } from "./franchise.js";
 import { marketRoutes } from "./market.js";
 import { weeklyRoutes } from "./weekly.js";
 import { clanwarRoutes } from "./clanwar.js";
+import { adsRoutes, type AdsOptions } from "./ads.js";
+import { sponsorRoutes } from "./sponsors.js";
 import { communityRoutes, type TranslateProvider } from "./community.js";
 import * as E from "../../mobile-app/src/engine/economy";
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyReply } from "fastify";
@@ -24,7 +26,7 @@ declare module "fastify" {
 }
 
 export interface AppOptions { db: Db; jwtSecret: string; adminPassword: string; adminDir?: string; logger?: boolean; rateScale?: number;
-  guestRateMax?: number; now?: () => Date; translate?: TranslateProvider | null }
+  guestRateMax?: number; now?: () => Date; translate?: TranslateProvider | null; ads?: AdsOptions }
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: opts.logger ?? false, genReqId: (req) => String(req.headers["x-request-id"] ?? "").replace(/[^\w-]/g, "").slice(0, 64) || randomUUID() });
@@ -214,6 +216,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   await gameRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await franchiseRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await marketRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
+  await adsRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1, opts.ads);
+  await sponsorRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await clanwarRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await weeklyRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await communityRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1, opts.translate);

@@ -64,13 +64,10 @@ export const COMMANDS: Record<string, [z.ZodTypeAny, (s: GameState, a: any, now:
   instantSell: [z.object({ uid: str, id: str, qty: z.number().int().positive().max(100000), premium: z.boolean() }), (s, a) => T.instantSell(s, a.uid, a.id, a.qty, a.premium) as R],
   listOnline: [z.object({ uid: str, id: str, qty: z.number().int().positive().max(100000), ratio: num.min(0.5).max(2) }), (s, a) => T.listOnline(s, a.uid, a.id, a.qty, a.ratio) as R],
   shop: [z.object({ id: str }), (s, a) => E.buyShop(s, a.id)],
-  adReward: [z.object({}), (s, _a, now) => E.adReward(s, now) as R],
-  adGold: [z.object({}), (s, _a, now) => E.adGold(s, now) as R],
-  adBoost: [z.object({}), (s, _a, now) => E.adBoost(s, now) as R],
   adDefer: [z.object({ id: z.number().int() }), (s, a, now) => K.adDefer(s, now, a.id) as R],
   cancelListing: [z.object({ uid: str, lid: z.number().int() }), (s, a) => T.cancelListing(s, a.uid, a.lid) as R],
 };
-// Reklam, mağaza (altın), günlük giriş: ayrı doğrulama gerektirir (Aşama 14/15); bu aşamada sunucuya taşınmadı.
+// Reklam ödülleri artık /v1/ads/* (sunucu doğrulamalı oturum) ile verilir; doğrudan komut olarak YOK (Aşama 14).
 
 const MAX_MONEY = 9e15;                       // JS güvenli tamsayı sınırı; üstü reddedilir (taşma koruması)
 export const dec = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
