@@ -27,11 +27,11 @@ describe("günlük giriş ödülü (sunucu saati)", () => {
     expect(info.claimed).toBe(false); expect(info.day_index).toBe(0);
     const c1 = await app.inject({ method: "POST", url: "/v1/daily/claim", headers: H(t) }); expect(c1.statusCode).toBe(200); expect(c1.json().streak).toBe(1);
     expect((await app.inject({ method: "POST", url: "/v1/daily/claim", headers: H(t) })).statusCode).toBe(409);       // aynı gün tekrar yok
-    clock = new Date("2026-03-10T20:30:00Z");                                                                         // İstanbul'da hâlâ aynı gün değil mi? 23:30 → aynı gün
+    clock = new Date("2026-03-10T23:30:00Z");                                                                         // İstanbul'da hâlâ aynı gün değil mi? 23:30 → aynı gün
     expect((await app.inject({ method: "POST", url: "/v1/daily/claim", headers: H(t) })).statusCode).toBe(409);
-    clock = new Date("2026-03-10T21:05:00Z");                                                                         // İstanbul 00:05 → yeni gün
+    clock = new Date("2026-03-11T00:05:00Z");                                                                         // İstanbul 00:05 → yeni gün
     const c2 = await app.inject({ method: "POST", url: "/v1/daily/claim", headers: H(t) }); expect(c2.json().streak).toBe(2);
-    clock = new Date("2026-03-13T09:00:00Z");                                                                         // 2 gün atlandı
+    clock = new Date("2026-03-15T09:00:00Z");                                                                         // 2 gün atlandı
     const c3 = await app.inject({ method: "POST", url: "/v1/daily/claim", headers: H(t) }); expect(c3.json().streak).toBe(1);
   });
   it("eşzamanlı çift istek yalnızca bir ödül verir", async () => {

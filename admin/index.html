@@ -34,11 +34,13 @@
 <main>
   <div id="login" class="card" style="max-width:380px;margin:60px auto">
     <h2 style="margin-top:0">Giriş</h2>
-    <label for="pw">Yönetici parolası</label>
+    <label for="un">Kullanıcı adı (boşsa önyükleme parolası)</label>
+    <input id="un" autocomplete="username">
+    <label for="pw">Parola</label>
     <input id="pw" type="password" autocomplete="current-password">
     <p><button id="go">Giriş yap</button></p>
     <div id="lmsg" class="flag"></div>
-    <p style="color:var(--mut);font-size:13px">Not: Bu sürümde iki aşamalı doğrulama ve rol bazlı yetki yoktur (bkz. docs/STATUS.md).</p>
+    <p style="color:var(--mut);font-size:13px">Roller: super, economy, adsponsor, moderator, support, readonly. İki aşamalı doğrulama (2FA) YOKTUR; bu bilinen bir eksiktir (docs/ASAMA15_OPERASYON.md).</p>
   </div>
   <div id="app" hidden>
     <nav id="tabs"></nav>
@@ -62,11 +64,11 @@ async function api(path, method = "GET", body) {
 function logout() { token = ""; sessionStorage.removeItem("adm"); $("#login").hidden = false; $("#app").hidden = true; $("#logout").hidden = true; }
 $("#logout").onclick = logout;
 $("#go").onclick = async () => {
-  try { const j = await api("/admin/login", "POST", { password: $("#pw").value }); token = j.token; sessionStorage.setItem("adm", token); start(); }
+  try { const j = await api("/admin/login", "POST", { password: $("#pw").value, ...($("#un").value ? { username: $("#un").value } : {}) }); window.myRole = j.role; token = j.token; sessionStorage.setItem("adm", token); start(); }
   catch (e) { $("#lmsg").textContent = "Giriş başarısız."; }
 };
 $("#pw").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#go").click(); });
-const tabs = { "İstatistikler": stats, "Sponsorlar": sponsors, "Haftalık sıralama": weeklyAdmin, "Oyuncular": players, "Şüpheli hesaplar": suspicious, "Klanlar": clans, "Klan günlüğü": clanLog, "Hesap olayları": accEvents, "Bankacılık": bankCfg, "Ekonomi Denge Merkezi": econCenter, "Ekonomi / Denge": balance, "İşlem kayıtları": audit };
+const tabs = { "İstatistikler": stats, "Analitik": analytics, "Sağlık": healthTab, "Hediye kodları": gifts, "Geri bildirim": feedbackTab, "Bakım/Sürüm": appCfg, "Yöneticiler": adminsTab, "Sponsorlar": sponsors, "Haftalık sıralama": weeklyAdmin, "Oyuncular": players, "Şüpheli hesaplar": suspicious, "Klanlar": clans, "Klan günlüğü": clanLog, "Hesap olayları": accEvents, "Bankacılık": bankCfg, "Ekonomi Denge Merkezi": econCenter, "Ekonomi / Denge": balance, "İşlem kayıtları": audit };
 function start() {
   $("#login").hidden = true; $("#app").hidden = false; $("#logout").hidden = false;
   const nav = $("#tabs"); nav.innerHTML = "";
@@ -208,6 +210,49 @@ async function weeklyAdmin() {
   $("#view").innerHTML = `<div class="card"><h3>Haftalık sıralama</h3><p>Dönem: Pazartesi 00:00 UTC. Mevcut hafta: <b>${esc(cfg.current_week)}</b></p><p>Varsayılan ödüller (1.–10.): ${cfg.default.map((r) => r.money + " TL + " + r.gold + " altın").join(" · ")}</p><p>Gelecek ödül sürümleri: ${cfg.versions.map((v) => esc(v.from_week)).join(", ") || "yok"}</p></div>
   <div class="card"><h3>Geçen hafta podyum raporu (${esc(rep.week)})</h3><table><tr><th>Sıra</th><th>Oyuncu</th><th>Puan</th><th>Ödül</th></tr>${rep.podium.map((p) => `<tr><td>${p.rank}</td><td>${esc(p.name)}</td><td>${p.points}</td><td>${fmt(p.money)} TL + ${p.gold} altın</td></tr>`).join("")}</table></div>
   <div class="card"><h3>Denetim</h3><table>${aud.rows.slice(0, 30).map((a) => `<tr><td>${esc(new Date(a.created_at).toLocaleString("tr-TR"))}</td><td>${esc(a.action)}</td><td>${esc(a.week || "")}</td><td>${esc(JSON.stringify(a.detail || {}).slice(0, 100))}</td></tr>`).join("")}</table></div>`;
+}
+const jbtn = (id, fn) => { $(id).onclick = () => run(fn); };
+async function analytics() {
+  const a = await api("/admin/analytics"), u = a.users;
+  $("#view").innerHTML = `<div class="card"><h3>Analitik</h3><p>Test hesapları hariç. Kullanıcı: <b>${u.total}</b> (${esc(u.sample)}; en az ${u.min_sample} gerekir). ${esc(a.note)}</p>
+  <table><tr><th>Elde tutma</th><th>Uygun</th><th>Geri gelen</th><th>Oran</th></tr>${a.retention.map((r) => `<tr><td>D${r.day}</td><td>${r.eligible}</td><td>${r.retained}</td><td>${r.pct === null ? "<i>" + esc(r.sample) + "</i>" : r.pct + "%"}</td></tr>`).join("")}</table></div>
+  <div class="card"><h3>Huni</h3><p>Eğitim bitirdi: ${a.funnel.tutorial_done} · İlk işletme olayı: ${a.funnel.first_business_event} · Şu an işletmesi olan: ${a.funnel.with_business_now} / ${a.funnel.with_state}</p>
+  <p>Net değer: n=${a.net_worth.n}, P10 ${a.net_worth.p10 ?? "-"}, medyan ${a.net_worth.p50 ?? "-"}, P90 ${a.net_worth.p90 ?? "-"}, maks ${a.net_worth.max ?? "-"}</p><p>7 gündür girmeyen: ${a.churn_7d_inactive} · Pazar işlemi (7g): ${a.market.trades_7d} · Klan savaşı kadrosu (bu hafta): ${a.clan_war.roster_this_week}</p>
+  <p>Reklam oturumları: ${esc(JSON.stringify(a.ads))} · Reklam geliri: ${esc(a.ad_revenue)}</p><p>Ülke dağılımı: ${a.geography.map((g) => esc(g.country) + " " + g.n).join(", ") || "-"}</p>
+  <p style="color:var(--mut)">Ölçülmeyenler: ${a.not_measured.map(esc).join(", ")}</p></div>`;
+}
+async function healthTab() {
+  const h = await api("/admin/health");
+  $("#view").innerHTML = `<div class="card"><h3>Operasyon sağlığı</h3><p>Durum: <b>${h.ok ? "Tamam" : "DİKKAT"}</b> · Veritabanı gecikmesi ${h.db_ms} ms · Sunucu saati ${esc(h.server_time)}</p>
+  <p>Kapanmamış haftalık dönemler: ${esc(h.jobs.weekly_unclosed.join(", ") || "yok")} · Uzlaşılmamış klan savaşı haftaları: ${esc(h.jobs.clanwar_unsettled.join(", ") || "yok")}</p>
+  <p>Push (sağlayıcı yok): ${h.push_outbox_no_provider} · Açık şikâyet: ${h.open_reports} · Açık geri bildirim: ${h.open_feedback}</p><p style="color:var(--mut)">Ölçülmeyenler: ${h.not_measured.map(esc).join(", ")}</p></div>`;
+}
+async function gifts() {
+  const g = await api("/admin/gifts");
+  $("#view").innerHTML = `<div class="card"><h3>Hediye kodu oluştur</h3><p>Sanal para ≤ 100.000 TL, altın ≤ 100. Büyük kodları yalnız super oluşturur. Her işlem denetim kaydına düşer.</p>
+  <label>Oyun parası</label><input id="gm" type="number" value="0"><label>Altın</label><input id="gg" type="number" value="0"><label>Kullanım sayısı</label><input id="gu" type="number" value="1"><label>Son kullanma</label><input id="ge" type="datetime-local"><label>Not</label><input id="gn"><p><button id="gc">Oluştur</button></p></div>
+  <div class="card"><table><tr><th>Kod</th><th>Para</th><th>Altın</th><th>Kullanım</th><th>Bitiş</th><th>Durum</th><th></th></tr>${g.rows.map((r) => `<tr><td>${esc(r.code)}</td><td>${esc(r.money)}</td><td>${r.gold}</td><td>${r.used}/${r.max_uses}</td><td>${esc(new Date(r.expires_at).toLocaleString("tr-TR"))}</td><td>${r.active ? "aktif" : "pasif"}</td><td>${r.active ? `<button class="sec" data-d="${esc(r.code)}">Kapat</button>` : ""}</td></tr>`).join("")}</table></div>`;
+  jbtn("#gc", async () => { const r = await api("/admin/gifts", "POST", { money: +$("#gm").value, gold: +$("#gg").value, max_uses: +$("#gu").value, expires_at: new Date($("#ge").value).toISOString(), note: $("#gn").value || undefined }); $("#msg").textContent = "Kod: " + r.code; await gifts(); });
+  document.querySelectorAll("[data-d]").forEach((b) => b.onclick = () => run(async () => { await api("/admin/gifts/" + b.dataset.d + "/deactivate", "POST"); await gifts(); }));
+}
+async function feedbackTab() {
+  const f = await api("/admin/feedback");
+  $("#view").innerHTML = `<div class="card"><h3>Geri bildirim</h3><table><tr><th>#</th><th>Oyuncu</th><th>Tür</th><th>Metin</th><th>Durum</th><th>Not</th><th></th></tr>${f.rows.map((r) => `<tr><td>${r.id}</td><td>${esc(r.player || "silinmiş")}</td><td>${esc(r.kind)}</td><td>${esc(r.text)}</td><td>${esc(r.status)}</td><td><input id="fn${r.id}" value="${esc(r.admin_note || "")}"></td><td><button class="sec" data-a="${r.id}">Yanıtlandı</button> <button class="sec" data-c="${r.id}">Kapat</button></td></tr>`).join("")}</table></div>`;
+  const set = (id, status) => run(async () => { await api("/admin/feedback/" + id, "PUT", { status, admin_note: $("#fn" + id).value || undefined }); await feedbackTab(); });
+  document.querySelectorAll("[data-a]").forEach((b) => b.onclick = () => set(b.dataset.a, "answered")); document.querySelectorAll("[data-c]").forEach((b) => b.onclick = () => set(b.dataset.c, "closed"));
+}
+async function appCfg() {
+  const c = (await api("/admin/app-config")).config;
+  $("#view").innerHTML = `<div class="card"><h3>Bakım ve sürüm</h3><p>Bakım açıkken oyuncu yazma işlemleri 503 döner; okuma ve ilerleme güvendedir. Bakım için kullanıcıya gösterilecek mesaj zorunlu.</p>
+  <label><input id="am" type="checkbox" ${c.maintenance ? "checked" : ""}> Bakım modu</label><label>Mesaj</label><input id="amm" value="${esc(c.message)}"><label>Asgari sürüm (altı zorunlu güncelleme)</label><input id="amin" value="${esc(c.min_version)}"><label>En son sürüm</label><input id="alat" value="${esc(c.latest_version)}"><label>Güncelleme gerekçesi</label><input id="ar" value="${esc(c.update_reason)}"><p><button id="as">Kaydet</button></p></div>`;
+  jbtn("#as", async () => { await api("/admin/app-config", "PUT", { maintenance: $("#am").checked, message: $("#amm").value, min_version: $("#amin").value, latest_version: $("#alat").value, update_reason: $("#ar").value }); $("#msg").textContent = "Kaydedildi"; });
+}
+async function adminsTab() {
+  const a = await api("/admin/admins");
+  $("#view").innerHTML = `<div class="card"><h3>Yöneticiler (yalnız super)</h3><table><tr><th>Ad</th><th>Rol</th><th>Durum</th><th></th></tr>${a.rows.map((r) => `<tr><td>${esc(r.username)}</td><td>${esc(r.role)}</td><td>${r.active ? "aktif" : "kapalı"}</td><td><button class="sec" data-t="${r.id}" data-v="${r.active ? 0 : 1}">${r.active ? "Devre dışı" : "Etkinleştir"}</button></td></tr>`).join("")}</table></div>
+  <div class="card"><h3>Yönetici ekle</h3><label>Kullanıcı adı</label><input id="nu"><label>Parola (≥10)</label><input id="np" type="password"><label>Rol</label><select id="nr">${a.roles.map((r) => `<option>${r}</option>`).join("")}</select><p><button id="na">Ekle</button></p></div>`;
+  jbtn("#na", async () => { await api("/admin/admins", "POST", { username: $("#nu").value, password: $("#np").value, role: $("#nr").value }); await adminsTab(); });
+  document.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => run(async () => { await api("/admin/admins/" + b.dataset.t, "PUT", { active: b.dataset.v === "1" }); await adminsTab(); }));
 }
 async function audit() {
   const rows = await api("/admin/audit");

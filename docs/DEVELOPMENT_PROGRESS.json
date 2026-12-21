@@ -1,7 +1,7 @@
 {
-  "updated": "2026-12-21",
+  "updated": "2026-12-21T12:52:23Z",
   "branch": "feature/16-asama-gelistirme",
-  "completed": 8.5,
+  "completed": 9.0,
   "total": 16,
   "stages": [
     {
@@ -89,7 +89,8 @@
     {
       "n": 15,
       "name": "Bağlılık, operasyon, admin",
-      "status": "BEKLİYOR"
+      "status": "DEVAM EDİYOR (kısmi; 2FA, gerçek veri, yedek testi yok — bkz. ASAMA15_OPERASYON.md)",
+      "notes": "Admin RBAC + tam denetim, hediye kodları, UTC günlük giriş + adil af, kural tabanlı Patron Asistanı, destek/SSS/geri bildirim, veri dışa aktarma/hesap silme, bakım ve zorunlu sürüm, analitik (örneklem koruması), sağlık paneli, runbook. EKSİK: 2FA, istemci telemetri gönderimi, yedek/geri yükleme testi, gerçek PostgreSQL, push sağlayıcısı."
     },
     {
       "n": 16,

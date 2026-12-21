@@ -28,6 +28,7 @@ import { LifeSheet } from "./lifeui";
 import { Chat2Sheet } from "./chat2";
 import { WeeklySheet } from "./weeklyui";
 import { SponsorBanner } from "./sponsorui";
+import { AssistantCard, SupportPanel, GateOverlay, useAppGate } from "./opsui";
 import { ClanWarSheet } from "./cwui";
 import { MarketSheet } from "./marketui";
 import * as PRD from "../engine/production";
@@ -103,7 +104,7 @@ export default function App() {
 
   useSync(s, setS as any, say);
   useAuthority(s !== null, useCallback(() => ref.current, []), setS as any, say);
-  const daily = useDaily();
+  const daily = useDaily(); const gate = useAppGate();
   const [splash, setSplash] = useState(0);
   useEffect(() => {
     const t0 = Date.now(), id = setInterval(() => {
@@ -181,10 +182,11 @@ export default function App() {
           {tab === "staff" && <Staff s={s} act={act} setTab={setTab} hire={(uid) => setSheet({ k: "hire", uid })} />}
           {tab === "rank" && <Rank s={s} />}
           {tab === "clan" && <ClanTab s={s} say={say} />}
-          {tab === "social" && <Social s={s} />}
+          {tab === "social" && <Social s={s} say={say} />}
         </div>
       </div>
 
+      {gate && <GateOverlay g={gate} />}
       {tut >= 0 && <Tutorial i={tut} setI={setTut} setTab={setTab} />}
       {daily.open && daily.d && s && <DailySheet s={s} d={daily.d} setD={daily.setD} close={() => daily.setOpen(false)} setS={setS as any} say={say} />}
       {sheet?.k === "cw" && <ClanWarSheet close={() => setSheet(null)} say={say} />}
@@ -323,6 +325,7 @@ function Home({ s, act, setTab, setSheet, setS }: { s: GameState; act: Act; setT
       </details>
       <CityPickBanner s={s} act={act} />
       {s.hq ? <SponsorBanner city={s.hq} /> : null}
+      <AssistantCard s={s} go={setTab as any} />
       <AdPanel s={s} act={act} setS={setS} />
       {s.businesses.length === 0 && <button className="btn gold full" style={{ marginTop: 12 }} onClick={() => setSheet({ k: "market" })}>İlk işletmeni kur</button>}
       <h2>Gelir – Gider (son 14 gün)</h2>
@@ -408,13 +411,14 @@ function Soon({ title, phase, items }: { title: string; phase: string; items: st
     {items.map((i) => <div className="card" key={i}>{i}</div>)}</>);
 }
 
-function Social({ s }: { s: GameState }) {
-  const [sub, setSub] = useState<"chat" | "friends">("chat");
+function Social({ s, say }: { s: GameState; say: (m: string) => void }) {
+  const [sub, setSub] = useState<"chat" | "friends" | "help">("chat");
   return (<>
     <div className="seg"><button className={sub === "chat" ? "on" : ""} onClick={() => setSub("chat")}>Sohbet</button>
-      <button className={sub === "friends" ? "on" : ""} onClick={() => setSub("friends")}>Arkadaşlar</button></div>
+      <button className={sub === "friends" ? "on" : ""} onClick={() => setSub("friends")}>Arkadaşlar</button>
+      <button className={sub === "help" ? "on" : ""} onClick={() => setSub("help")}>Destek</button></div>
     <div style={{ height: 12 }} />
-    {sub === "chat" ? <Chat s={s} /> : <Soon title="Arkadaşlar" phase="Sonraki aşama" items={["Davet kodu ile arkadaş ekleme", "Özel mesaj ve hediye", "Ortak şirket kurma, limitli para gönderme"]} />}
+    {sub === "help" ? <SupportPanel say={say} /> : sub === "chat" ? <Chat s={s} /> : <Soon title="Arkadaşlar" phase="Sonraki aşama" items={["Davet kodu ile arkadaş ekleme", "Özel mesaj ve hediye", "Ortak şirket kurma, limitli para gönderme"]} />}
   </>);
 }
 

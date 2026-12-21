@@ -6,6 +6,7 @@ import { weeklyRoutes } from "./weekly.js";
 import { clanwarRoutes } from "./clanwar.js";
 import { adsRoutes, type AdsOptions } from "./ads.js";
 import { sponsorRoutes } from "./sponsors.js";
+import { opsRoutes, can, checkPw, type Role } from "./ops.js";
 import { communityRoutes, type TranslateProvider } from "./community.js";
 import * as E from "../../mobile-app/src/engine/economy";
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyReply } from "fastify";
@@ -38,6 +39,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   await app.register(rateLimit, { max: 120, timeWindow: "1 minute" });
   await app.register(jwt, { secret: opts.jwtSecret });
 
+  const seenDays = new Set<string>();
   app.decorate("authUser", async (req: FastifyRequest, rep: FastifyReply) => {
     try {
       await req.jwtVerify();
@@ -46,6 +48,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       const r = await db.query<{ banned_until: string | null }>("select banned_until from users where id=$1", [u.sub]);
       if (!r.rows[0]) throw new Error("kullanıcı yok");
       if (r.rows[0].banned_until && new Date(r.rows[0].banned_until) > new Date()) return rep.code(403).send({ error: "banned" });
+      const dk = u.sub + "|" + new Date(nowFn().getTime()).toISOString().slice(0, 10); if (!seenDays.has(dk)) { seenDays.add(dk); if (seenDays.size > 50000) seenDays.clear(); await db.query("insert into user_days(user_id, day) values ($1,$2) on conflict do nothing", [u.sub, dk.split("|")[1]]); }
     } catch {
       return rep.code(401).send({ error: "unauthorized" });
     }
@@ -57,6 +60,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     } catch {
       return rep.code(401).send({ error: "unauthorized" });
     }
+    const u = req.user as { arole?: string; name?: string }, role = (u.arole ?? "super") as Role;
+    if (u.name && !(await db.query("select 1 from admin_users where username=$1 and active", [u.name])).rows.length) return rep.code(401).send({ error: "unauthorized" });      // devre dışı bırakılan yönetici anında düşer
+    if (!can(role, req.method, req.url.split("?")[0])) return rep.code(403).send({ error: "forbidden", role });
   });
 
   app.get("/v1/version", async () => ({ api: 1, server: "0.3.0", min_client: 1 }));
@@ -177,11 +183,24 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   });
 
   // ---------- yönetim ----------
-  app.post("/admin/login", { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, async (req, rep) => {
-    const b = z.object({ password: z.string().min(1) }).safeParse(req.body);
-    if (!b.success || b.data.password !== opts.adminPassword) return rep.code(401).send({ error: "unauthorized" });
-    await db.query("insert into admin_audit(actor, action) values ('admin','login')");
-    return { token: app.jwt.sign({ role: "admin" }, { expiresIn: "8h" }) };
+  app.post("/admin/login", { config: { rateLimit: { max: 5 * (opts.rateScale ?? 1), timeWindow: "1 minute" } } }, async (req, rep) => {
+    const b = z.object({ username: z.string().max(40).optional(), password: z.string().min(1) }).safeParse(req.body);
+    if (!b.success) return rep.code(401).send({ error: "unauthorized" });
+    if (b.data.username) {           // rol tabanlı yönetici hesabı
+      const a = (await db.query<{ username: string; role: string; pass_hash: string; active: boolean }>("select username, role, pass_hash, active from admin_users where username=$1", [b.data.username])).rows[0];
+      if (!a || !a.active || !checkPw(b.data.password, a.pass_hash)) return rep.code(401).send({ error: "unauthorized" });
+      await db.query("insert into admin_audit(actor, action) values ($1,'login')", [`${a.username}:${a.role}`]);
+      return { token: app.jwt.sign({ role: "admin", arole: a.role, name: a.username }, { expiresIn: "8h" }), role: a.role };
+    }
+    if (b.data.password !== opts.adminPassword) return rep.code(401).send({ error: "unauthorized" });      // önyükleme (bootstrap) parolası = super admin
+    await db.query("insert into admin_audit(actor, action) values ('bootstrap:super','login')");
+    return { token: app.jwt.sign({ role: "admin", arole: "super" }, { expiresIn: "8h" }), role: "super" };
+  });
+  // Tüm yazan yönetim istekleri denetim kaydına düşer (kim, hangi rol, hangi yol, sonuç).
+  app.addHook("onResponse", async (req, rep) => {
+    const p = req.url.split("?")[0]; if (!p.startsWith("/admin/") || req.method === "GET" || p === "/admin/login") return;
+    const u = (req.user ?? {}) as { arole?: string; name?: string };
+    await db.query("insert into admin_audit(actor, action, target, detail) values ($1,$2,$3,$4)", [`${u.name ?? "bootstrap"}:${u.arole ?? "super"}`, `${req.method} ${p.replace(/\/\d+(?=\/|$)|\/[0-9a-f-]{36}/g, "/:id")}`.slice(0, 120), p.slice(0, 120), JSON.stringify({ status: rep.statusCode })]).catch(() => {});
   });
   app.get("/admin/players", { preHandler: app.authAdmin }, async () => {
     const r = await db.query(
@@ -218,10 +237,11 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   await marketRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await adsRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1, opts.ads);
   await sponsorRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
+  await opsRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await clanwarRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await weeklyRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await communityRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1, opts.translate);
-  const dayKey = (d: Date) => new Date(d.getTime() + 3 * 3600_000).toISOString().slice(0, 10);
+  const dayKey = (d: Date) => d.toISOString().slice(0, 10);      // Aşama 15: sunucu UTC günü (istemci yerel saatte gösterir)
   const DAILY = [{ gold: 2, cashDays: 2 }, { gold: 3, cashDays: 3 }, { gold: 3, cashDays: 4 }, { gold: 5, cashDays: 5 }, { gold: 5, cashDays: 7 }, { gold: 8, cashDays: 10 }, { gold: 15, cashDays: 20 }];
   const dailyInfo = async (uid: string) => {
     const now = nowFn(), today = dayKey(now), yest = dayKey(new Date(now.getTime() - 86_400_000));
@@ -229,21 +249,24 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     const claimed = r?.last_day === today;
     const cur = !r ? 0 : claimed || r.last_day === yest ? r.streak : 0;       // zincir sürüyor mu
     const nextStreak = claimed ? cur : cur + 1;
-    const next = new Date(new Date(today + "T00:00:00Z").getTime() + 86_400_000 - 3 * 3600_000);
+    const next = new Date(new Date(today + "T00:00:00Z").getTime() + 86_400_000);
     return { today, claimed, streak: cur, day_index: (nextStreak - 1) % 7, rewards: DAILY, server_time: now.toISOString(), seconds_to_next: Math.max(0, Math.round((next.getTime() - now.getTime()) / 1000)) };
   };
   app.get("/v1/daily", { preHandler: app.authUser }, async (req) => dailyInfo((req.user as { sub: string }).sub));
   app.post("/v1/daily/claim", { preHandler: app.authUser }, async (req, rep) => {
     const uid = (req.user as { sub: string }).sub, now = nowFn(), today = dayKey(now), yest = dayKey(new Date(now.getTime() - 86_400_000));
     const prev = (await db.query("select last_day, streak from daily_login where user_id=$1", [uid])).rows[0] as { last_day: string; streak: number } | undefined;
-    const streak = prev && prev.last_day === yest ? prev.streak + 1 : 1;
+    // Adil geri dönüş: tek gün kaçırılırsa seri bozulmaz (14 günde bir kez, ücretsiz; para/reklam gerekmez); daha uzun aradan sonra seri 1'e döner.
+    const dayBefore = dayKey(new Date(now.getTime() - 2 * 86_400_000)), g = (await db.query<{ grace_at: string | null }>("select grace_at from daily_login where user_id=$1", [uid])).rows[0]?.grace_at;
+    const graceOk = !g || (now.getTime() - Date.parse(g + "T00:00:00Z")) >= 14 * 86_400_000, useGrace = !!prev && prev.last_day === dayBefore && graceOk;
+    const streak = prev && (prev.last_day === yest || useGrace) ? prev.streak + 1 : 1;
     const r = await db.query(
-      "insert into daily_login(user_id, last_day, streak) values ($1,$2,$3) on conflict (user_id) do update set last_day=$2, streak=$3, total=daily_login.total+1, updated_at=now() where daily_login.last_day <> $2 returning streak",
-      [uid, today, streak]);
+      "insert into daily_login(user_id, last_day, streak) values ($1,$2,$3) on conflict (user_id) do update set last_day=$2, streak=$3, total=daily_login.total+1, updated_at=now(), grace_at=case when $4 then $2 else daily_login.grace_at end where daily_login.last_day <> $2 returning streak",
+      [uid, today, streak, useGrace]);
     if (r.rows.length === 0) return rep.code(409).send({ error: "already_claimed" });
     const reward = DAILY[(streak - 1) % 7];
     await db.tx((t) => creditGameState(t, uid, now.getTime(), "cmd", "daily", `daily-${today}`, (s) => E.applyDaily(s, reward)));
-    return { ...reward, streak, day_index: (streak - 1) % 7, server_applied: true };
+    return { ...reward, streak, day_index: (streak - 1) % 7, server_applied: true, grace_used: useGrace };
   });
   app.get("/v1/config/bank", async () => ((await db.query("select config from bank_config where id=1")).rows[0] as any)?.config ?? {});
   app.get("/admin/bank", { preHandler: app.authAdmin }, async () => ((await db.query("select config from bank_config where id=1")).rows[0] as any)?.config ?? {});
