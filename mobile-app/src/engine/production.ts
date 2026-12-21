@@ -52,9 +52,9 @@ type R = { ok: true; s: GameState; msg?: string } | { ok: false; error: string }
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 const money = (n: number) => Math.round(n * 100) / 100;
 const biz = (n: GameState, uid: string) => n.businesses.find((b) => b.uid === uid);
-function addLot(b: Business, pid: string, n: number, unitCost: number, day: number) { b.inv = b.inv ?? {}; (b.inv[pid] = b.inv[pid] ?? []).push({ n, cost: unitCost, day }); }
+export function addLot(b: Business, pid: string, n: number, unitCost: number, day: number) { b.inv = b.inv ?? {}; (b.inv[pid] = b.inv[pid] ?? []).push({ n, cost: unitCost, day }); }
 /** FIFO ile adet çeker; toplam maliyeti döner (yetersizse null). */
-function take(b: Business, pid: string, qty: number): { cost: number; lots: { n: number; cost: number; day: number }[] } | null {
+export function take(b: Business, pid: string, qty: number): { cost: number; lots: { n: number; cost: number; day: number }[] } | null {
   const have = invCount(b, pid); if (have + 1e-9 < qty) return null;
   const lots = (b.inv?.[pid] ?? []).sort((a, c) => a.day - c.day); let need = qty, cost = 0; const out: { n: number; cost: number; day: number }[] = [];
   while (need > 1e-9 && lots.length) { const l = lots[0], u = Math.min(l.n, need); out.push({ n: u, cost: l.cost, day: l.day }); cost += u * l.cost; need -= u; l.n -= u; if (l.n <= 1e-9) lots.shift(); }

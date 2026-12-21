@@ -14,7 +14,7 @@ Tamamlanma = kabul kriterleri karşılanan aşama / 16.
 | 6 | Geniş sektör kataloğu, personel, ekipman | DEVAM EDİYOR (55 sektör + ekipman; sektöre özel mekanik/uzman personel eksik) |
 | 7 | Üretim, stok, lojistik, sözleşme | DEVAM EDİYOR (zincir + lojistik + NPC sözleşme hazır; trade.ts birleşimi eksik) |
 | 8 | Marka, franchise, holding, ortaklık | DEVAM EDİYOR (marka/holding/franchise hazır; ortak şirket YOK) |
-| 9 | Oyuncu pazarı, açık artırma, ihale | BEKLİYOR |
+| 9 | Oyuncu pazarı, açık artırma, ihale | DEVAM EDİYOR (ürün pazarı/açık artırma/ihale hazır; işletme satışı yok) |
 | 10 | Dinamik ekonomi, borsa, gayrimenkul, prestij | BEKLİYOR |
 | 11 | Sosyal, sohbet, çeviri, arkadaşlık | BEKLİYOR |
 | 12 | Haftalık sıralama, podyum, ödüller | BEKLİYOR |
