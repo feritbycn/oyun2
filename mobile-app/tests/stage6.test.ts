@@ -62,3 +62,21 @@ describe("Aşama 6: ekipman", () => {
     expect(gain).toBeGreaterThan(0); expect(E.equipCost(b)! / gain).toBeLessThan(1000);
   });
 });
+
+import { SECTORS as SECS } from "../src/engine/data";
+describe("Aşama 6 tamamlama: uzman personel ve eğitim", () => {
+  const mk = (type: string) => { let s = E.newGame("U", 1); s.xp = 1e9; s.money = 1e9; s = (E.buyBusiness(s, type, 34) as any).s; return s; };
+  it("rolü olan sektörde ≥2★ aday uzman olabilir; 1★ ve rolsüz sektörde asla; uzman daha verimli ve daha pahalı", () => {
+    let specN = 0, total = 0; for (const sec of SECS.filter((x) => x.role)) { const s = mk(sec.id); for (let m = 0; m < 6; m++) { s.market = m; for (const w of E.candidates(s, s.businesses[0].uid)) { total++; if (w.spec) { specN++; expect(w.stars).toBeGreaterThanOrEqual(2); expect(w.job).toBe(sec.role); } } } }
+    expect(specN).toBeGreaterThan(total * 0.1); expect(specN).toBeLessThan(total * 0.5);
+    for (const sec of SECS.filter((x) => !x.role)) { const s = mk(sec.id); for (let m = 0; m < 4; m++) { s.market = m; expect(E.candidates(s, s.businesses[0].uid).some((w) => w.spec)).toBe(false); } }
+    const base = { id: "a", stars: 3, level: 10, job: "x" }, sp = { ...base, spec: true }; expect(E.workerQ(sp) / E.workerQ(base)).toBeCloseTo(1.10, 5); expect(E.workerPay(sp) / E.workerPay(base)).toBeCloseTo(1.15, 5);
+  });
+  it("uzman işe alınınca işletme verimi artar; eğitim seviyeyi +1 yapar, tavanı aşmaz, para ister", () => {
+    const sec = SECS.find((x) => x.role)!; let s = mk(sec.id); const uid = s.businesses[0].uid; let w = null as any; for (let m = 0; m < 40 && !w; m++) { s.market = m; w = E.candidates(s, uid).find((x) => x.spec); }
+    expect(w).toBeTruthy(); const r: any = E.hireWorker(s, uid, w.id); expect(r.ok).toBe(true); s = r.s; const q1 = E.avgQ(s.businesses[0]);
+    const t1: any = E.trainWorker(s, uid, w.id); expect(t1.ok).toBe(true); expect(t1.s.businesses[0].crew[0].level).toBe(w.level + 1); expect(t1.s.money).toBeLessThan(s.money); expect(E.avgQ(t1.s.businesses[0])).toBeGreaterThan(q1);
+    let cur = s; for (let i = 0; i < 80; i++) { const x: any = E.trainWorker(cur, uid, w.id); if (!x.ok) { expect(cur.businesses[0].crew![0].level).toBe(E.SPEC.trainMaxLevel(w.stars)); break; } cur = x.s; }
+    const poor = structuredClone(s); poor.money = 0; expect((E.trainWorker(poor, uid, w.id) as any).ok).toBe(false); expect((E.trainWorker(s, uid, "yok") as any).ok).toBe(false);
+  });
+});

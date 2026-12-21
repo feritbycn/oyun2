@@ -37,7 +37,7 @@
       "n": 6,
       "name": "Geniş sektör kataloğu, personel, ekipman",
       "status": "DEVAM EDİYOR (kısmi, bkz. ASAMA6_SEKTORLER.md)",
-      "notes": "55 aktif sektör (19+36), 5 grup, rol/ekipman/bilet/ağırlık verisi, motor kalibrasyonu, ekipman sistemi (0–5) gerçek etkili. EKSİK: sektöre özel mekanikler, uzman personel sistemi, eksik sektörler, ekipman arıza/kiralama, görseller."
+      "notes": "55 aktif sektör (19+36), 5 grup, rol/ekipman/bilet/ağırlık verisi, motor kalibrasyonu, ekipman sistemi (0–5) gerçek etkili. TAMAMLAMA TURU: uzman personel (sektör rolü, ≥2★ adaylarda %40 şans; verim +%10, maaş +%15) ve personel eğitimi (seviye +1, ücret=işe alımın %40'ı, yıldıza bağlı tavan). EKSİK: sektöre özel mekanikler, uzmansız sektöre ceza/şart, eksik sektörler, ekipman arıza/kiralama, görseller."
     },
     {
       "n": 7,

@@ -21,6 +21,7 @@ export const COMMANDS: Record<string, [z.ZodTypeAny, (s: GameState, a: any, now:
   upgradeEquip: [z.object({ uid: str }), (s, a) => E.upgradeEquip(s, a.uid)],
   upgradeStar: [z.object({ uid: str }), (s, a) => E.upgradeStar(s, a.uid)],
   hire: [z.object({ uid: str }), (s, a) => E.hire(s, a.uid)],
+  trainWorker: [z.object({ uid: str, workerId: str }), (s, a) => E.trainWorker(s, a.uid, a.workerId)],
   hireWorker: [z.object({ uid: str, workerId: str }), (s, a) => E.hireWorker(s, a.uid, a.workerId)],
   fire: [z.object({ uid: str, workerId: str.optional() }), (s, a) => E.fire(s, a.uid, a.workerId)],
   sell: [z.object({ uid: str }), (s, a) => E.sell(s, a.uid)],

@@ -14,3 +14,6 @@
 - Personel: yıldız/aday sistemi eski haliyle; uzman rol yalnız etiket (rol bazlı gelir etkisi, eğitim, terfi, moral, sözleşme, genel müdür/bölge müdürü, transfer YOK). Ekipman arızası/kiralama/otomasyon YOK; 10/20/30… seviye kapılarına ekipman şartı bağlanmadı.
 - Sektöre özgü bina/ikon görseli yok (genel bina çizimi renkli tint ile). Kullanıcı moodboard görselleri henüz oyunda kullanılmadı.
 - Kâr dengesi simülatörde bütün yeni sektörler için tek tek koşturulmadı; cihaz testi yok.
+
+## Tamamlama turu: uzman personel ve eğitim
+36 sektörün `role` alanı artık işlevsel: o sektörde ≥2★ adayların %40'ı **uzman** (`Worker.spec`, işi = sektörün rolü); uzman verimi ×1,10, maaşı/işe alma ücreti ×1,15. 19 rolsüz sektörde uzman çıkmaz. `trainWorker`: seviye +1, ücret = işe alım bedelinin %40'ı, tavan = min(60, 10 + 12×yıldız); sunucu komut listesine eklendi. Testli (`tests/stage6.test.ts`, `server/test/life.test.ts`). **Eksik:** uzmansız çalışmaya ceza/şart yok (denge riskinden bilerek yok: yalnız bonus); eğitim süresi/bekleme yok; ekipman arıza/kiralama ve sektöre özel mekanikler yok; ekonomi simülasyonu raporu uzman etkisiyle yeniden değerlendirilmedi (simülatör uzman işe almıyor); arayüz cihazda denenmedi.

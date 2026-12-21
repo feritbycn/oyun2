@@ -10,6 +10,7 @@ export const buyBusiness = wrap("buy", E.buyBusiness, (typeId: string, city: num
 export const upgrade = wrap("upgrade", E.upgrade, (uid: string) => ({ uid }));
 export const upgradeStar = wrap("upgradeStar", E.upgradeStar, (uid: string) => ({ uid }));
 export const hire = wrap("hire", E.hire, (uid: string) => ({ uid }));
+export const trainWorker = wrap("trainWorker", E.trainWorker, (uid: string, workerId: string) => ({ uid, workerId }));
 export const hireWorker = wrap("hireWorker", E.hireWorker, (uid: string, workerId: string) => ({ uid, workerId }));
 export const fire = wrap("fire", E.fire, (uid: string, workerId?: string) => ({ uid, workerId }));
 export const sell = wrap("sell", E.sell, (uid: string) => ({ uid }));

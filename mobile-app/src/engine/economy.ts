@@ -36,9 +36,10 @@ export function marketFactor(day: number, sec: SectorDef): number {
 }
 export const staffCap = (b: Business) => SECTOR_MAP[b.type].minStaff + 1 + Math.floor(b.level / 12);
 /** Personel kalite çarpanı: yıldız ve seviye verimi artırır. Genel işçi (1★, Sv1) = 1. */
-export const workerQ = (w: Worker) => 1 + 0.12 * (w.stars - 1) + 0.004 * (w.level - 1);
+export const SPEC = { q: 0.10, pay: 0.15, minStars: 2, chance: 0.4, trainMaxLevel: (stars: number) => Math.min(60, 10 + stars * 12), trainCostMult: 0.4 };
+export const workerQ = (w: Worker) => (1 + 0.12 * (w.stars - 1) + 0.004 * (w.level - 1)) * (w.spec ? 1 + SPEC.q : 1);
 /** Maaş/işe alma çarpanı: yıldız ve seviyeye göre fiyat artar. */
-export const workerPay = (w: Pick<Worker, "stars" | "level">) => (1 + 0.45 * (w.stars - 1)) * (1 + 0.012 * (w.level - 1));
+export const workerPay = (w: Pick<Worker, "stars" | "level"> & { spec?: boolean }) => (1 + 0.45 * (w.stars - 1)) * (1 + 0.012 * (w.level - 1)) * (w.spec ? 1 + SPEC.pay : 1);
 export function avgQ(b: Business): number {
   const crew = b.crew ?? [], n = Math.max(b.staff, crew.length);
   if (n === 0) return 1;
@@ -407,12 +408,14 @@ export function candidates(s: GameState, uid: string): Worker[] {
   STAR_SPREAD.forEach((stars, i) => {
     const level = Math.min(60, 1 + (stars - 1) * 8 + Math.floor(r() * 8));
     const id = `w${sh(`${uid}:${s.market ?? 0}:${i}`).toString(36)}`;
-    if (!taken.has(id)) out.push({ id, stars, level, job: jobs[Math.floor(r() * jobs.length)] });
+    const role = SECTOR_MAP[b.type]?.role, spec = !!role && stars >= SPEC.minStars && r() < SPEC.chance;      // uzman rol: yalnız ≥2★ ve sektörün rolü varsa
+    const job = spec ? role! : jobs[Math.floor(r() * jobs.length)];
+    if (!taken.has(id)) out.push(spec ? { id, stars, level, job, spec: true } : { id, stars, level, job });
   });
   return out;
 }
-export const hireFee = (b: Business, w: Pick<Worker, "stars" | "level">) => Math.round(CONFIG.workerHire * workerPay(w) * cityFx(b.city ?? 0, b.type).wage);
-export const workerMonthly = (b: Business, w: Pick<Worker, "stars" | "level">) => Math.round(wageOf(b) * workerPay(w));
+export const hireFee = (b: Business, w: Pick<Worker, "stars" | "level"> & { spec?: boolean }) => Math.round(CONFIG.workerHire * workerPay(w) * cityFx(b.city ?? 0, b.type).wage);
+export const workerMonthly = (b: Business, w: Pick<Worker, "stars" | "level"> & { spec?: boolean }) => Math.round(wageOf(b) * workerPay(w));
 export const REFRESH_COST = 500;
 export function refreshMarket(s: GameState): Result {
   if (s.money < REFRESH_COST) return fail("Yetersiz nakit");
@@ -430,6 +433,14 @@ export function hireWorker(s: GameState, uid: string, workerId: string): Result 
   n.money -= fee; b.crew = [...(b.crew ?? []), w]; b.staff++;
   n.stats.hired++; award(n, 5 + w.stars * 2); bump(n, "hire");
   return { ok: true, s: updateTasks(n), msg: `${w.stars}★ ${w.job} işe alındı` };
+}
+/** Personel eğitimi: seviye +1 (tavan: yıldıza bağlı), ücret = işe alım bedelinin %40'ı. */
+export function trainWorker(s: GameState, uid: string, workerId: string): Result {
+  const b0 = s.businesses.find((b) => b.uid === uid), w0 = b0?.crew?.find((w) => w.id === workerId); if (!b0 || !w0) return fail("Personel bulunamadı");
+  if (w0.level >= SPEC.trainMaxLevel(w0.stars)) return fail(`Bu personelin eğitim tavanı Sv ${SPEC.trainMaxLevel(w0.stars)} (yıldız arttıkça yükselir)`);
+  const cost = Math.round(hireFee(b0, w0) * SPEC.trainCostMult); if (s.money < cost) return fail("Yetersiz nakit");
+  const n = clone(s), w = find(n, uid)!.crew!.find((x) => x.id === workerId)!; n.money -= cost; w.level++; award(n, 2);
+  return { ok: true, s: n, msg: `${w.job} eğitildi: Sv ${w.level} (-${cost})` };
 }
 /** Hızlı işe alım (genel işçi, 1★). Geriye uyumluluk ve testler için. */
 export function hire(s: GameState, uid: string): Result {

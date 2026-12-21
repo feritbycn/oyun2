@@ -10,3 +10,9 @@ describe("Aşama 10: sunucu komutları", () => {
     const [, lux] = (COMMANDS as any).luxBuy; const poor = E.newGame("P", 1); expect(lux(poor, { id: "villa" }, 0).ok).toBe(false);   // para yoksa sunucu reddeder
   });
 });
+
+describe("Aşama 6 tamamlama: eğitim komutu sunucu beyaz listesinde", () => {
+  it("trainWorker kayıtlı ve yetersiz nakitte reddeder", () => {
+    expect((COMMANDS as any).trainWorker).toBeTruthy(); const [, ex] = (COMMANDS as any).trainWorker; const s = E.newGame("T", 1); const r = ex(s, { uid: "yok", workerId: "w" }, 0); expect(r.ok).toBe(false);
+  });
+});

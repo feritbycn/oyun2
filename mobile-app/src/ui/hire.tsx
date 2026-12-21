@@ -26,7 +26,7 @@ export function HireSheet({ s, uid, close, act }: { s: GameState; uid: string; c
   return (
     <div className="sheet-bg" onClick={close}><div className="sheet" onClick={(e) => e.stopPropagation()}>
       <SheetHead title="Personel piyasası" sub={`${b.name} · ${b.staff}/${E.staffCap(b)} personel`} close={close} />
-      <div className="note">Yıldız ve seviye yükseldikçe verim artar; işe alma ücreti ve aylık maaş da artar. Maaş bu ilin katsayısıyla hesaplanır. Meslek bilgisi şimdilik görünümdür.</div>
+      <div className="note">Yıldız ve seviye yükseldikçe verim artar; işe alma ücreti ve aylık maaş da artar. Maaş bu ilin katsayısıyla hesaplanır. Sektörün uzman rolündeki (≥2★) adaylar “Uzman” etiketlidir: verim +%10, maaş +%15.</div>
       {full && <div className="warn">⚠ Personel kapasitesi dolu. İşletmeyi geliştirirsen kapasite artar.</div>}
       {list.map((w) => <Candidate key={w.id} b={b} w={w} money={s.money} full={full} hire={(e) => act(E.hireWorker(s, uid, w.id), e, `-${tl(E.hireFee(b, w))}`)} />)}
       <div style={{ height: 8 }} />
@@ -40,7 +40,7 @@ function Candidate({ b, w, money, full, hire }: { b: Business; w: Worker; money:
   return (
     <div className="cand">
       <Portrait seed={w.id} size={48} />
-      <div className="sp"><b>{workerName(w.id)}</b><br /><Stars n={w.stars} /> <small style={{ color: "var(--mut)" }}>{tierName(w.stars)} · Sv {w.level} · {w.job}</small><br />
+      <div className="sp"><b>{workerName(w.id)}</b><br /><Stars n={w.stars} /> <small style={{ color: "var(--mut)" }}>{tierName(w.stars)} · Sv {w.level} · {w.job}</small>{w.spec && <small className="pos"> · Uzman</small>}<br />
         <small className="pos">Verim ×{q.toFixed(2)}</small> <small style={{ color: "var(--mut)" }}>· maaş {tl(pay)}/ay</small></div>
       <ConfirmBtn cls="btn gold" label={tl(fee)} ask={`${workerName(w.id)} işe alınsın mı? ${tl(fee)} ödenir, aylık maaş ${tl(pay)}.`} disabled={full || money < fee} onYes={hire} />
     </div>
@@ -70,7 +70,7 @@ export function Staff({ s, act, setTab, hire }: { s: GameState; act: Act; setTab
       {list.map((b) => { const crew = b.crew ?? [], generic = Math.max(0, b.staff - crew.length); return (<div key={b.uid}>
         <h2>{b.name} · {b.staff}/{E.staffCap(b)} (min {SECTOR_MAP[b.type].minStaff})</h2>
         <div className="workers">
-          {crew.map((w) => <Worker key={w.id} b={b} w={w} fire={(e) => act(E.fire(s, b.uid, w.id), e)} />)}
+          {crew.map((w) => <Worker key={w.id} b={b} w={w} fire={(e) => act(E.fire(s, b.uid, w.id), e)} train={(e) => act(E.trainWorker(s, b.uid, w.id), e)} />)}
           {Array.from({ length: generic }, (_, i) => { const w: Worker = { id: `${b.uid}-g${i}`, stars: 1, level: 1, job: "Genel işçi" }; return <Worker key={w.id} b={b} w={w} fire={(e) => act(E.fire(s, b.uid), e)} />; })}
           <div className="worker add"><button className="btn sp" onClick={() => hire(b.uid)}>＋ Personel piyasası (10 aday)</button></div>
         </div></div>); })}
@@ -79,11 +79,11 @@ export function Staff({ s, act, setTab, hire }: { s: GameState; act: Act; setTab
     </div>
   </div>);
 }
-function Worker({ b, w, fire }: { b: Business; w: Worker; fire: (e: React.MouseEvent) => void }) {
+function Worker({ b, w, fire, train }: { b: Business; w: Worker; fire: (e: React.MouseEvent) => void; train?: (e: React.MouseEvent) => void }) {
   return (<div className="worker">
     <Portrait seed={w.id} size={52} />
-    <div className="sp"><b>{workerName(w.id)}</b><br /><Stars n={w.stars} /> <small style={{ color: "var(--mut)" }}>{tierName(w.stars)} · Sv {w.level} · {w.job}</small></div>
+    <div className="sp"><b>{workerName(w.id)}</b><br /><Stars n={w.stars} /> <small style={{ color: "var(--mut)" }}>{tierName(w.stars)} · Sv {w.level} · {w.job}</small>{w.spec && <small className="pos"> · Uzman</small>}</div>
     <div style={{ textAlign: "right" }}><b className="gold-t">{tl(E.workerMonthly(b, w))}</b><br /><small style={{ color: "var(--mut)" }}>aylık maaş</small>
-      <div style={{ marginTop: 4 }}><ConfirmBtn cls="btn ghost" label="Çıkar" ask={`${workerName(w.id)} işten çıkarılsın mı?`} onYes={fire} /></div></div>
+      <div style={{ marginTop: 4 }}>{train && w.level < E.SPEC.trainMaxLevel(w.stars) && <><button className="btn ghost" onClick={train}>Eğit −{tl(Math.round(E.hireFee(b, w) * E.SPEC.trainCostMult))}</button> </>}<ConfirmBtn cls="btn ghost" label="Çıkar" ask={`${workerName(w.id)} işten çıkarılsın mı?`} onYes={fire} /></div></div>
   </div>);
 }
