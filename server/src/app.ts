@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { gameRoutes, creditGameState } from "./game.js";
+import * as E from "../../mobile-app/src/engine/economy";
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyReply } from "fastify";
 import jwt from "@fastify/jwt";
 import rateLimit from "@fastify/rate-limit";
@@ -16,7 +18,8 @@ declare module "fastify" {
   interface FastifyInstance { db: Db; authUser: (req: FastifyRequest, rep: FastifyReply) => Promise<void>; authAdmin: (req: FastifyRequest, rep: FastifyReply) => Promise<void>; }
 }
 
-export interface AppOptions { db: Db; jwtSecret: string; adminPassword: string; adminDir?: string; logger?: boolean; guestRateMax?: number; now?: () => Date }
+export interface AppOptions { db: Db; jwtSecret: string; adminPassword: string; adminDir?: string; logger?: boolean; rateScale?: number;
+  guestRateMax?: number; now?: () => Date }
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: opts.logger ?? false, genReqId: (req) => String(req.headers["x-request-id"] ?? "").replace(/[^\w-]/g, "").slice(0, 64) || randomUUID() });
@@ -95,6 +98,14 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     const p = progressBody.safeParse(req.body);
     if (!p.success) return rep.code(400).send({ error: "invalid" });
     const uid = (req.user as { sub: string }).sub;
+    // Sunucu otoriteli hesap: istemcinin bildirdiği servet YOK SAYILIR; sıralama sunucudaki durumdan hesaplanır.
+    const gs = (await db.query<{ state: any }>("select state from game_state where user_id=$1", [uid])).rows[0];
+    if (gs) {
+      const w = Math.max(0, Math.floor(E.netWorth(gs.state))), m = Math.max(0, Math.floor(gs.state.money));
+      await db.query("insert into player_economy(user_id, money, reported_net_worth, validated_net_worth, rev) values ($1,$2,$3,$3,1) on conflict (user_id) do update set money=$2, reported_net_worth=$3, validated_net_worth=$3, rev=player_economy.rev+1, last_sync=now()", [uid, m, w]);
+      const pr = periods(); for (const per of [pr.d, pr.m]) await db.query("insert into score_snapshots(user_id, period, start_worth) values ($1,$2,$3) on conflict do nothing", [uid, per, w]);
+      return { net_worth: w, money: m, flagged: false, server_authoritative: true };
+    }
     const bal = (await loadBalance()) as typeof DEFAULT_BALANCE;
     const result = await db.tx(async (q) => {
       const cur = (await q.query<{ validated_net_worth: string; last_sync: string; rev: string }>(
@@ -195,6 +206,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   });
   // ---------- günlük giriş ödülü (gün/saat sunucudan) ----------
   const nowFn = opts.now ?? (() => new Date());
+  await gameRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   const dayKey = (d: Date) => new Date(d.getTime() + 3 * 3600_000).toISOString().slice(0, 10);
   const DAILY = [{ gold: 2, cashDays: 2 }, { gold: 3, cashDays: 3 }, { gold: 3, cashDays: 4 }, { gold: 5, cashDays: 5 }, { gold: 5, cashDays: 7 }, { gold: 8, cashDays: 10 }, { gold: 15, cashDays: 20 }];
   const dailyInfo = async (uid: string) => {
@@ -215,7 +227,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       "insert into daily_login(user_id, last_day, streak) values ($1,$2,$3) on conflict (user_id) do update set last_day=$2, streak=$3, total=daily_login.total+1, updated_at=now() where daily_login.last_day <> $2 returning streak",
       [uid, today, streak]);
     if (r.rows.length === 0) return rep.code(409).send({ error: "already_claimed" });
-    return { ...DAILY[(streak - 1) % 7], streak, day_index: (streak - 1) % 7 };
+    const reward = DAILY[(streak - 1) % 7];
+    await db.tx((t) => creditGameState(t, uid, now.getTime(), "cmd", "daily", `daily-${today}`, (s) => E.applyDaily(s, reward)));
+    return { ...reward, streak, day_index: (streak - 1) % 7, server_applied: true };
   });
   app.get("/v1/config/bank", async () => ((await db.query("select config from bank_config where id=1")).rows[0] as any)?.config ?? {});
   app.get("/admin/bank", { preHandler: app.authAdmin }, async () => ((await db.query("select config from bank_config where id=1")).rows[0] as any)?.config ?? {});

@@ -1,3 +1,4 @@
+import { creditGameState } from "./game.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import crypto from "node:crypto";
@@ -88,6 +89,7 @@ export async function socialPlugin(app: FastifyInstance) {
         "update player_economy set money=money+$2, reported_net_worth=reported_net_worth+$2, validated_net_worth=validated_net_worth+$2, rev=rev+1 where user_id=$1 returning money", [uid, amount])).rows[0];
       await q.query("insert into money_ledger(user_id, client_tx_id, delta, reason, balance_after) values ($1,$2,$3,'admin_grant',$4)", [uid, `grant-${id}`, amount, Number(e.money)]);
       await ev(q, uid, "grant_claimed", { grant: id, amount });
+      await creditGameState(q, uid, Date.now(), "admin", "grant", `grant-${id}`, (s) => ({ ...s, money: s.money + amount }));
       return amount;
     });
     if (out === null) return err(rep, 404, "Bu yükleme yok veya zaten alınmış");

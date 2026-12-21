@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CONFIG, LEAGUES, priceList, PLANNED_SECTORS, SECTORS, SECTOR_MAP, STAR_NAMES, MAX_LEVEL } from "../engine/data";
-import * as E from "../engine/economy";
-import { applyEconCfg, claimQuest, ensureQuests, questProg } from "../engine/xp";
+import * as E from "../engine/cmd";
+import { applyEconCfg, ensureQuests, questProg } from "../engine/xp";
 import { CITY_MAP, plateStr } from "../engine/cities";
 import { dur, gameDate, tl } from "../engine/format";
 import { load, save, wipe } from "../engine/storage";
@@ -12,8 +12,9 @@ import { ConfirmBtn, HireSheet, SheetHead, Staff } from "./hire";
 import { Icon } from "./icons";
 import { debtOf } from "../engine/bank";
 import { TradeSheet } from "./tradeui";
-import * as TR from "../engine/trade";
+import * as TR from "../engine/cmdtrade";
 import { BankSheet } from "./bankui";
+import { useAuthority } from "./authority";
 import { DailyPanel, DailySheet, useDaily } from "./daily";
 import { applyBankCfg } from "../engine/bank";
 import { Gold, ProfileSheet, ShopSheet } from "./profile";
@@ -86,6 +87,7 @@ export default function App() {
   }, [say, burst]);
 
   useSync(s, setS as any, say);
+  useAuthority(s !== null, useCallback(() => ref.current, []), setS as any, say);
   const daily = useDaily();
   const [splash, setSplash] = useState(0);
   useEffect(() => {
@@ -461,7 +463,7 @@ function QuestList({ s, act }: { s: GameState; act: Act }) {
     <div key={x.id} className={`card task ${done ? "done" : ""}`}>
       <div className="chk">{done ? "✓" : ""}</div>
       <div className="sp"><b>{x.wk ? "Haftalık: " : ""}{x.t}</b><br /><small style={{ color: "var(--mut)" }}>{x.money ? `${tl(p)} / ${tl(x.target)}` : `${p} / ${x.target}`} · +{tl(x.xp)} XP</small></div>
-      {x.claimed ? <small>Alındı</small> : <button className="btn gold" disabled={!done} onClick={(e) => { const r = claimQuest(s, x.id); act(r.ok ? { ok: true, s: r.s, msg: r.msg } : { ok: false, error: r.error }, e, r.ok ? r.msg : undefined); }}>Al</button>}
+      {x.claimed ? <small>Alındı</small> : <button className="btn gold" disabled={!done} onClick={(e) => { const r = E.claimQuest(s, x.id); act(r.ok ? { ok: true, s: r.s, msg: r.msg } : { ok: false, error: r.error }, e, r.ok ? r.msg : undefined); }}>Al</button>}
     </div>); })}</>;
 }
 function Detail({ s, b, close, act, setSheet }: { s: GameState; b: Business; close: () => void; act: Act; setSheet: (x: any) => void }) {

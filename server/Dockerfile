@@ -3,6 +3,7 @@ WORKDIR /app/server
 COPY server/package*.json ./
 RUN npm ci
 COPY server/ ./
+COPY mobile-app/src/engine /app/mobile-app/src/engine
 RUN npm run build
 
 FROM node:22-alpine

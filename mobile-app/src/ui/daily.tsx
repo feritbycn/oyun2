@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import * as E from "../engine/economy";
+import * as E from "../engine/cmd";
 import { dur, tl } from "../engine/format";
 import type { GameState } from "../engine/types";
 import { api, online } from "../net";

@@ -7,7 +7,7 @@ Tamamlanma = kabul kriterleri karşılanan aşama / 16.
 | # | Aşama | Durum |
 |---|---|---|
 | 1 | Kod denetimi, sürümleme, altyapı | TAMAMLANDI (kısmi kapsam, bkz. notlar) |
-| 2 | Sunucu otoriteli ekonomi ve hile koruması | BEKLİYOR |
+| 2 | Sunucu otoriteli ekonomi ve hile koruması | KISMEN TAMAMLANDI (çekirdek: durum, emirler, defter, idempotency; hesap/BIGINT/çoklu cihaz eksik) |
 | 3 | Ekonomi dengesi, gider ve borç | BEKLİYOR |
 | 4 | Kompakt mobil arayüz, rehber, performans | BEKLİYOR |
 | 5 | Dünya haritası, ülke/şehir, çoklu dil | BEKLİYOR |

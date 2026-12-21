@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LEAGUES } from "../engine/data";
-import * as E from "../engine/economy";
+import * as E from "../engine/cmd";
 import { dur, tl } from "../engine/format";
 import type { GameState } from "../engine/types";
 import { api, online, serverUrl, transferLogin, useChat } from "../net";

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SECTORS, SECTOR_MAP } from "../engine/data";
 import { CITIES, CITY_MAP, cityFx, plateStr } from "../engine/cities";
-import * as E from "../engine/economy";
-import * as K from "../engine/bankops";
+import * as E from "../engine/cmd";
+import * as K from "../engine/cmdbank";
 import { ConfirmBtn } from "./hire";
 import { GEO, MAP_H, MAP_W } from "../engine/geo";
 import { tl } from "../engine/format";

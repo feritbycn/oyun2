@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CONFIG, SECTOR_MAP } from "../engine/data";
-import * as E from "../engine/economy";
+import * as E from "../engine/cmd";
 import { tl } from "../engine/format";
 import type { Business, GameState, Worker } from "../engine/types";
 import { Portrait, workerName } from "./avatar";

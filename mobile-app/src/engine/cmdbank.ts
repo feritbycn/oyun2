@@ -1,0 +1,10 @@
+import * as K from "./bankops";
+import { wrap } from "./remote";
+export * from "./bankops";
+export const takeLoan = wrap("loan", K.takeLoan, (type: string, amount: number, months: number) => ({ type, amount, months }));
+export const buyOnCredit = wrap("loanBuy", K.buyOnCredit, (typeId: string, city: number, name?: string) => ({ typeId, city, name }));
+export const payEarly = wrap("payEarly", K.payEarly, (id: number, amount: number | "full", mode?: "installment" | "term") => ({ id, amount, mode }));
+export const restructure = wrap("restructure", K.restructure, (id: number, months: number) => ({ id, months }));
+export const openDeposit = wrap("deposit", K.openDeposit, (amount: number, days: number) => ({ amount, days }));
+export const withdrawDeposit = wrap("withdraw", K.withdrawDeposit, (id: number) => ({ id }));
+export const adDefer = wrap("adDefer", (s, now: number, id: number) => K.adDefer(s, now, id), (_now: number, id: number) => ({ id }));

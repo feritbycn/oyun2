@@ -1,0 +1,22 @@
+// UI bu modülü kullanır: motorun tüm işlevleri + (sunucu otoriteli modda) emir gönderen sarmalayıcılar.
+import * as E from "./economy";
+import { claimQuest as cq } from "./xp";
+import { wrap } from "./remote";
+export * from "./economy";
+export const buyBusiness = wrap("buy", E.buyBusiness, (typeId: string, city: number, name?: string) => ({ typeId, city, name }));
+export const upgrade = wrap("upgrade", E.upgrade, (uid: string) => ({ uid }));
+export const upgradeStar = wrap("upgradeStar", E.upgradeStar, (uid: string) => ({ uid }));
+export const hire = wrap("hire", E.hire, (uid: string) => ({ uid }));
+export const hireWorker = wrap("hireWorker", E.hireWorker, (uid: string, workerId: string) => ({ uid, workerId }));
+export const fire = wrap("fire", E.fire, (uid: string, workerId?: string) => ({ uid, workerId }));
+export const sell = wrap("sell", E.sell, (uid: string) => ({ uid }));
+export const setPaused = wrap("pause", E.setPaused, (uid: string, paused: boolean) => ({ uid, paused }));
+export const setHq = wrap("setHq", E.setHq, (city: number) => ({ city }));
+export const claimTask = wrap("claimTask", E.claimTask, (id: string) => ({ id }));
+export const claimAll = wrap("claimAll", E.claimAll, () => ({}));
+export const renamePlayer = wrap("rename", E.renamePlayer, (name: string) => ({ name }));
+export const buyShop = wrap("shop", E.buyShop, (id: string) => ({ id }));
+export const adReward = wrap("adReward", E.adReward, (_now: number) => ({}));
+export const adGold = wrap("adGold", E.adGold, (_now: number) => ({}));
+export const adBoost = wrap("adBoost", E.adBoost, (_now: number) => ({}));
+export const claimQuest = wrap("claimQuest", cq as any, (id: string) => ({ id })) as typeof cq;

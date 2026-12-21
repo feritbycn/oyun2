@@ -1,7 +1,7 @@
 import { useState } from "react";
-import * as E from "../engine/economy";
+import * as E from "../engine/cmd";
 import { tl } from "../engine/format";
-import * as T from "../engine/trade";
+import * as T from "../engine/cmdtrade";
 import type { GameState } from "../engine/types";
 import { SheetHead } from "./hire";
 

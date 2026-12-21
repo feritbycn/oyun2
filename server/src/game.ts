@@ -1,0 +1,149 @@
+// Aşama 2: sunucu otoriteli oyun durumu. Motor (mobile-app/src/engine) istemciyle AYNI koddur; istemci yalnız emir gönderir.
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import * as E from "../../mobile-app/src/engine/economy";
+import * as K from "../../mobile-app/src/engine/bankops";
+import * as T from "../../mobile-app/src/engine/trade";
+import { claimQuest, ECON } from "../../mobile-app/src/engine/xp";
+import type { GameState } from "../../mobile-app/src/engine/types";
+import type { Db } from "./db.js";
+
+type R = { ok: true; s: GameState; msg?: string } | { ok: false; error: string };
+const str = z.string().min(1).max(64), num = z.number().finite();
+/** İzinli komutlar: tür → [argüman şeması, uygulayıcı]. İstemci bunun dışında hiçbir şey yaptıramaz. */
+export const COMMANDS: Record<string, [z.ZodTypeAny, (s: GameState, a: any, now: number) => R]> = {
+  buy: [z.object({ typeId: str, city: z.number().int(), name: z.string().max(40).optional() }), (s, a) => E.buyBusiness(s, a.typeId, a.city, a.name)],
+  upgrade: [z.object({ uid: str }), (s, a) => E.upgrade(s, a.uid)],
+  upgradeStar: [z.object({ uid: str }), (s, a) => E.upgradeStar(s, a.uid)],
+  hire: [z.object({ uid: str }), (s, a) => E.hire(s, a.uid)],
+  hireWorker: [z.object({ uid: str, workerId: str }), (s, a) => E.hireWorker(s, a.uid, a.workerId)],
+  fire: [z.object({ uid: str, workerId: str.optional() }), (s, a) => E.fire(s, a.uid, a.workerId)],
+  sell: [z.object({ uid: str }), (s, a) => E.sell(s, a.uid)],
+  pause: [z.object({ uid: str, paused: z.boolean() }), (s, a) => E.setPaused(s, a.uid, a.paused)],
+  setHq: [z.object({ city: z.number().int() }), (s, a) => E.setHq(s, a.city)],
+  claimTask: [z.object({ id: str }), (s, a) => E.claimTask(s, a.id)],
+  claimQuest: [z.object({ id: str }), (s, a) => claimQuest(s, a.id) as R],
+  claimAll: [z.object({}), (s) => E.claimAll(s)],
+  rename: [z.object({ name: z.string().min(2).max(20) }), (s, a) => E.renamePlayer(s, a.name)],
+  loan: [z.object({ type: str, amount: num.positive(), months: z.number().int().min(1).max(120) }), (s, a) => K.takeLoan(s, a.type, a.amount, a.months) as R],
+  loanBuy: [z.object({ typeId: str, city: z.number().int(), name: z.string().max(40).optional() }), (s, a) => K.buyOnCredit(s, a.typeId, a.city, a.name) as R],
+  payEarly: [z.object({ id: z.number().int(), amount: z.union([num.positive(), z.literal("full")]), mode: z.enum(["installment", "term"]).optional() }), (s, a) => K.payEarly(s, a.id, a.amount, a.mode) as R],
+  restructure: [z.object({ id: z.number().int(), months: z.number().int().min(1).max(120) }), (s, a) => K.restructure(s, a.id, a.months) as R],
+  deposit: [z.object({ amount: num.positive(), days: z.number().int().min(0).max(365) }), (s, a) => K.openDeposit(s, a.amount, a.days) as R],
+  withdraw: [z.object({ id: z.number().int() }), (s, a) => K.withdrawDeposit(s, a.id) as R],
+  buyStock: [z.object({ uid: str, id: str, qty: z.number().int().positive().max(100000) }), (s, a) => T.buyStock(s, a.uid, a.id, a.qty) as R],
+  instantSell: [z.object({ uid: str, id: str, qty: z.number().int().positive().max(100000), premium: z.boolean() }), (s, a) => T.instantSell(s, a.uid, a.id, a.qty, a.premium) as R],
+  listOnline: [z.object({ uid: str, id: str, qty: z.number().int().positive().max(100000), ratio: num.min(0.5).max(2) }), (s, a) => T.listOnline(s, a.uid, a.id, a.qty, a.ratio) as R],
+  shop: [z.object({ id: str }), (s, a) => E.buyShop(s, a.id)],
+  adReward: [z.object({}), (s, _a, now) => E.adReward(s, now) as R],
+  adGold: [z.object({}), (s, _a, now) => E.adGold(s, now) as R],
+  adBoost: [z.object({}), (s, _a, now) => E.adBoost(s, now) as R],
+  adDefer: [z.object({ id: z.number().int() }), (s, a, now) => K.adDefer(s, now, a.id) as R],
+  cancelListing: [z.object({ uid: str, lid: z.number().int() }), (s, a) => T.cancelListing(s, a.uid, a.lid) as R],
+};
+// Reklam, mağaza (altın), günlük giriş: ayrı doğrulama gerektirir (Aşama 14/15); bu aşamada sunucuya taşınmadı.
+
+const MAX_MONEY = 9e15;                       // JS güvenli tamsayı sınırı; üstü reddedilir (taşma koruması)
+const dec = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
+const ok = (s: GameState) => Number.isFinite(s.money) && Math.abs(s.money) < MAX_MONEY && Number.isFinite(s.xp) && Number.isInteger(s.diamonds) && s.diamonds >= 0;
+
+/** Sunucu saatine kadar ilerlet: çevrimdışı sınırı (8 sa) uygulanır, saat geri alınırsa kazanç yok. */
+export function advanceTo(s: GameState, nowMs: number): GameState {
+  const elapsed = (nowMs - s.lastReal) / 1000;
+  if (!(elapsed > 0)) return s;
+  const cap = Math.min(s.offlineCapHours, ECON.offlineCapHours) * 3600;
+  const n = E.tick(s, Math.min(elapsed, cap)); n.lastReal = nowMs; return n;
+}
+const view = (s: GameState, version: number) => ({ state: s, version, money: dec(s.money), gold: s.diamonds });
+
+async function ledger(db: Db, uid: string, kind: string, cmd: string, idem: string | null, a: GameState, b: GameState, version: number, detail?: unknown) {
+  await db.query(`insert into game_ledger(user_id, kind, cmd, idem_key, money_before, money_after, gold_before, gold_after, xp_before, xp_after, state_version, detail) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+    [uid, kind, cmd, idem, dec(a.money), dec(b.money), a.diamonds, b.diamonds, dec(a.xp), dec(b.xp), version, detail ? JSON.stringify(detail) : null]);
+}
+
+/** Başka sunucu yollarından (günlük ödül, yönetici yüklemesi) oyun durumuna güvenli kredi: aynı işlem içinde kilitler, deftere yazar. Durum yoksa (demo/eski hesap) sessizce atlar. */
+export async function creditGameState(t: Db, uid: string, nowMs: number, kind: string, cmd: string, idem: string, fn: (s: GameState) => GameState): Promise<boolean> {
+  const row = (await t.query<{ state: GameState; version: string }>("select state, version from game_state where user_id=$1 for update", [uid])).rows[0];
+  if (!row) return false;
+  if ((await t.query("select 1 from game_ledger where user_id=$1 and idem_key=$2", [uid, idem])).rows[0]) return true;
+  const base = advanceTo(row.state, nowMs), after = fn(base), v = Number(row.version) + 1;
+  await t.query("update game_state set state=$2, version=$3, updated_at=now() where user_id=$1", [uid, JSON.stringify(after), v]);
+  await ledger(t, uid, kind, cmd, idem, base, after, v);
+  return true;
+}
+
+export async function gameRoutes(app: FastifyInstance, now: () => number, rateScale = 1) {
+  const db = app.db;
+  const uidOf = (req: any) => (req.user as { sub: string }).sub;
+  const lim = (max: number) => ({ config: { rateLimit: { max: max * rateScale, timeWindow: "1 minute" } } });
+
+  app.get("/v1/game/state", { preHandler: app.authUser, ...lim(60) }, async (req, rep) => {
+    const uid = uidOf(req);
+    return db.tx(async (t) => {
+      const row = (await t.query<{ state: GameState; version: string }>("select state, version from game_state where user_id=$1 for update", [uid])).rows[0];
+      if (!row) return rep.code(404).send({ error: "no_state" });
+      const before = row.state, after = advanceTo(before, now());
+      if (after !== before) {
+        const v = Number(row.version) + 1;
+        await t.query("update game_state set state=$2, version=$3, updated_at=now() where user_id=$1", [uid, JSON.stringify(after), v]);
+        if (after.money !== before.money || after.xp !== before.xp) await ledger(t, uid, "accrual", "accrual", null, before, after, v);
+        return view(after, v);
+      }
+      return view(before, Number(row.version));
+    });
+  });
+
+  app.post("/v1/game/import", { preHandler: app.authUser, ...lim(5) }, async (req, rep) => {
+    const uid = uidOf(req), body = req.body as { save?: GameState };
+    const raw = body?.save;
+    if (!raw || typeof raw !== "object" || !Array.isArray((raw as any).businesses) || (raw as any).businesses.length > 5000 || JSON.stringify(raw).length > 5_000_000) return rep.code(400).send({ error: "invalid_save" });
+    let s: GameState;
+    try { s = E.migrate(raw as GameState); } catch { return rep.code(400).send({ error: "invalid_save" }); }
+    if (!ok(s)) return rep.code(400).send({ error: "invalid_numbers" });
+    s.lastReal = now();                                           // içe aktarma anından itibaren sunucu saati; geçmiş süre için ek kazanç yok
+    return db.tx(async (t) => {
+      const ex = (await t.query("select 1 from game_state where user_id=$1 for update", [uid])).rows[0];
+      if (ex) return rep.code(409).send({ error: "already_imported" });
+      await t.query("insert into game_state(user_id, state, version, imported) values ($1,$2,1,true)", [uid, JSON.stringify(s)]);
+      const worth = E.netWorth(s);
+      const known = (await t.query<{ w: string }>("select validated_net_worth::text as w from player_economy where user_id=$1", [uid])).rows[0];
+      // Şüpheli eski kayıt: engellenmez, denetim kuyruğuna yazılır (meşru varlıklar korunur).
+      if (known && worth > Number(known.w) * 3 + 1_000_000) await t.query("insert into risk_events(user_id, kind, detail) values ($1,'import_anomaly',$2)", [uid, JSON.stringify({ worth, validated: Number(known.w) })]);
+      await ledger(t, uid, "import", "import", null, { ...s, money: 0, diamonds: 0, xp: 0 } as GameState, s, 1, { worth, businesses: s.businesses.length });
+      return view(s, 1);
+    });
+  });
+
+  app.post("/v1/game/cmd", { preHandler: app.authUser, ...lim(90) }, async (req, rep) => {
+    const uid = uidOf(req);
+    const b = z.object({ key: z.string().min(8).max(64).regex(/^[\w-]+$/), type: z.string().max(30), args: z.unknown().optional() }).safeParse(req.body);
+    if (!b.success) return rep.code(400).send({ error: "invalid" });
+    const def = COMMANDS[b.data.type]; if (!def) return rep.code(400).send({ error: "unknown_command" });
+    const args = def[0].safeParse(b.data.args ?? {}); if (!args.success) return rep.code(400).send({ error: "invalid_args" });
+    return db.tx(async (t) => {
+      const row = (await t.query<{ state: GameState; version: string }>("select state, version from game_state where user_id=$1 for update", [uid])).rows[0];   // satır kilidi: eşzamanlı emirler sıraya girer
+      if (!row) return rep.code(404).send({ error: "no_state" });
+      const dup = (await t.query<{ response: unknown }>("select response from game_idem where user_id=$1 and idem_key=$2", [uid, b.data.key])).rows[0];
+      if (dup) return dup.response;                                // aynı işlem tekrarı: tek sonuç
+      const base = advanceTo(row.state, now());
+      const r = def[1](base, args.data, now());
+      if (!r.ok) return rep.code(422).send({ error: r.error });
+      if (!ok(r.s)) return rep.code(422).send({ error: "overflow_or_invalid" });
+      const v = Number(row.version) + 1;
+      await t.query("update game_state set state=$2, version=$3, updated_at=now() where user_id=$1", [uid, JSON.stringify(r.s), v]);
+      await ledger(t, uid, "cmd", b.data.type, b.data.key, base, r.s, v, { args: args.data });
+      const resp = { ...view(r.s, v), msg: r.msg ?? null };
+      await t.query("insert into game_idem(user_id, idem_key, response) values ($1,$2,$3)", [uid, b.data.key, JSON.stringify(resp)]);
+      return resp;
+    });
+  });
+
+  // Yönetici: denetim kuyruğu ve bir oyuncunun oyun defteri (yalnız okuma)
+  app.get("/admin/risk", { preHandler: app.authAdmin }, async () => ({ rows: (await db.query("select r.id, r.user_id, u.username, r.kind, r.detail, r.status, r.created_at from risk_events r join users u on u.id=r.user_id order by r.id desc limit 200")).rows }));
+  app.get("/admin/game-ledger/:id", { preHandler: app.authAdmin }, async (req, rep) => {
+    const id = z.string().uuid().safeParse((req.params as any).id); if (!id.success) return rep.code(400).send({ error: "invalid" });
+    return { rows: (await db.query("select id, tx_id, kind, cmd, idem_key, money_before::text, money_after::text, gold_before, gold_after, xp_before::text, xp_after::text, state_version, detail, created_at from game_ledger where user_id=$1 order by id desc limit 500", [id.data])).rows };
+  });
+  app.get("/v1/game/ledger", { preHandler: app.authUser, ...lim(30) }, async (req) =>
+    ({ rows: (await db.query("select id, tx_id, kind, cmd, money_before::text, money_after::text, gold_before, gold_after, state_version, created_at from game_ledger where user_id=$1 order by id desc limit 100", [uidOf(req)])).rows }));
+}

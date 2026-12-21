@@ -72,7 +72,7 @@ export async function api<T = any>(path: string, method = "GET", body?: unknown)
   let tok = ls.get(TOK) || (await login());
   let r = await http(path, method, body, tok);
   if (r.status === 401) { tok = await login(); r = await http(path, method, body, tok); }
-  if (r.status >= 400) throw new Error(r.json.error || `Sunucu hatası (${r.status})`);
+  if (r.status >= 400) throw Object.assign(new Error(r.json.error || `Sunucu hatası (${r.status})`), { status: r.status });
   return r.json as T;
 }
 /** Aktarma kodu ile bu cihazı mevcut hesaba bağlar. */

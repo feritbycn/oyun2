@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { BANK_CFG, depositsTotal, scoreClass, type Loan } from "../engine/bank";
-import * as K from "../engine/bankops";
-import * as E from "../engine/economy";
+import * as K from "../engine/cmdbank";
+import * as E from "../engine/cmd";
 import { gameDate, tl } from "../engine/format";
 import type { GameState } from "../engine/types";
 import { CONFIG } from "../engine/data";

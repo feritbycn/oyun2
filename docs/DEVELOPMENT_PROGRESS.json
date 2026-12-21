@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-21",
   "branch": "feature/16-asama-gelistirme",
-  "completed": 1,
+  "completed": 1.5,
   "total": 16,
   "stages": [
     {
@@ -12,7 +12,7 @@
     {
       "n": 2,
       "name": "Sunucu otoriteli ekonomi ve hile koruması",
-      "status": "BEKLİYOR"
+      "status": "TAMAMLANDI (kısmi kapsam, bkz. API_ASAMA2.md)"
     },
     {
       "n": 3,
