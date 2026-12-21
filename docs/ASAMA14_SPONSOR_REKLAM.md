@@ -16,3 +16,6 @@ Testler: `server/test/ads.test.ts` (5), `server/test/sponsors.test.ts` (4).
 - Ödüllü özel sponsor videosu (madde 6), "stok/lojistik hızlandırma, aday yenileme, faiz indirimi/taksit erteleme" ödül türleri ve çevrimdışı rapor ödülünün yeniden etiketlemesi yapılmadı; admin'den reklam limit/ödül ayarı yok (kodda sabit: 6/gün, 45 sn, 2.000 TL, 5 altın, 10 dk ×2; global boost tavanı 30 dk).
 - Sponsor görselleri yükleme/işleme/CDN boru hattı yok (yalnız harici HTTPS URL; izin sorumluluğu admin'de). Sponsor tabelası yalnız ana ekranda; harita ikonu, şehir panoraması, işletme görseli yerleşimleri, "Bu bölge … sponsorluğunda" yok; çoklu bölge önizleme mobil/ülke düzeyinde sınırlı; bot/tekrar filtresi yalnız sıklık/tıklama sınırı; reklam/telemetri için kullanıcı izni/yaş ekranı yok.
 - Gerçek cihaz testi yok.
+
+## Tamamlama turu: yerleşimler
+Sponsor etiketi artık Ana ekran, Harita, İşletmeler ve Sıralama sekmelerinde (`placement`: home/map/biz/rank); gösterim/tıklama yerleşim bazlı kaydedilir, `GET /admin/campaigns/:id/placements` raporlar (migration 022, testli). Sıklık sınırı kampanya+gün başına TOPLAMDIR (yerleşimler aynı sınırı paylaşır). Sohbet/video/ödül ekranı yerleşimi yok; gerçek reklam ağı hâlâ BLOKE.

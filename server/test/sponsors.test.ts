@@ -42,6 +42,13 @@ describe("Aşama 14: sponsor kampanyası", () => {
     const demo = (await adm("POST", "/admin/campaigns", { sponsor_id: sid, title: "Örnek Sponsor", countries: ["TR"], starts_at: new Date(clock).toISOString(), ends_at: new Date(clock + 86400_000).toISOString(), priority: 99, is_demo: true })).json().id; await adm("POST", `/admin/campaigns/${demo}/status`, { status: "approved" });
     expect((await show(tk, "country=TR&city=34&lang=tr")).some((x) => x.title === "Örnek Sponsor")).toBe(false);
   });
+  it("yerleşim bazlı telemetri: harita/işletme/sıralama gösterimi ayrı raporlanır; geçersiz yerleşim reddedilir", async () => {
+    const id = (await adm("POST", "/admin/campaigns", { sponsor_id: sid, title: "Yerlesim", countries: ["TR"], freq_cap: 5, starts_at: new Date(clock).toISOString(), ends_at: new Date(clock + 86400_000).toISOString() })).json().id; await adm("POST", `/admin/campaigns/${id}/status`, { status: "approved" });
+    for (const placement of ["home", "map", "map", "biz", "rank"]) await app.inject({ method: "POST", url: `/v1/sponsors/${id}/view`, headers: H(tk), payload: { city: 34, placement } });
+    expect((await app.inject({ method: "POST", url: `/v1/sponsors/${id}/view`, headers: H(tk), payload: { city: 34, placement: "bilinmeyen" } })).statusCode).toBe(400);
+    await app.inject({ method: "POST", url: `/v1/sponsors/${id}/click`, headers: H(tk), payload: { city: 34, placement: "map" } });
+    const rows = (await adm("GET", `/admin/campaigns/${id}/placements`)).json().rows; expect(rows.find((r: any) => r.placement === "map")).toMatchObject({ views: 2, clicks: 1 }); expect(rows.map((r: any) => r.placement).sort()).toEqual(["biz", "home", "map", "rank"]);
+  });
   it("silme yok: arşiv geri dönmez; admin dışı erişim yok", async () => {
     expect((await adm("POST", `/admin/campaigns/${cid}/status`, { status: "archived" })).statusCode).toBe(200); expect((await adm("POST", `/admin/campaigns/${cid}/status`, { status: "approved" })).statusCode).toBe(422); expect(await show(tk, "country=TR&city=34&lang=tr")).not.toContainEqual(expect.objectContaining({ id: cid }));
     expect((await app.inject({ method: "GET", url: "/admin/sponsors", headers: H(tk) })).statusCode).toBe(401);

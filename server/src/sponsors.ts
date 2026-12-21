@@ -34,12 +34,12 @@ export async function sponsorRoutes(app: FastifyInstance, now: () => number, rat
     return { items: items.map((r) => ({ id: Number(r.id), sponsor: r.company, title: r.title, label: r.is_demo ? "Örnek / demo" : r.label, description: r.description, image_url: r.image_url, click_url: r.click_url, demo: r.is_demo })), disclosure: "Reklam / Sponsorlu içerik; şehir ve ülke adları değişmez." };
   });
   const evt = (kind: "view" | "click") => async (req: any, rep: any) => {
-    const id = Number(req.params.id), uid = uidOf(req), b = z.object({ city: z.number().int().min(0).max(99999).default(0) }).safeParse(req.body ?? {}); if (!b.success || !id) return rep.code(400).send({ error: "invalid" });
+    const id = Number(req.params.id), uid = uidOf(req), b = z.object({ city: z.number().int().min(0).max(99999).default(0), placement: z.enum(["home", "map", "biz", "rank"]).default("home") }).safeParse(req.body ?? {}); if (!b.success || !id) return rep.code(400).send({ error: "invalid" });
     const c = (await db.query<any>("select id, freq_cap from sponsor_campaigns where id=$1 and status='approved' and starts_at <= $2 and ends_at > $2", [id, iso(now())])).rows[0]; if (!c) return rep.code(404).send({ error: "Kampanya yok/yayında değil" });
     const day = dayOf(now()), n = Number((await db.query<any>("select count(*) n from sponsor_events where campaign_id=$1 and user_id=$2 and kind=$3 and day=$4", [id, uid, kind, day])).rows[0].n);
     if (kind === "view" && n >= c.freq_cap) return { ok: true, counted: false };                       // sıklık sınırı: tekrar/bot gösterimi sayılmaz
     if (kind === "click") { const v = Number((await db.query<any>("select count(*) n from sponsor_events where campaign_id=$1 and user_id=$2 and kind='view' and day=$3", [id, uid, day])).rows[0].n); if (!v) return rep.code(422).send({ error: "Önce gösterim gerekir" }); if (n >= 3) return { ok: true, counted: false }; }
-    await db.query("insert into sponsor_events(campaign_id, user_id, kind, city, day, created_at) values ($1,$2,$3,$4,$5,$6)", [id, uid, kind, b.data.city, day, iso(now())]); return { ok: true, counted: true };
+    await db.query("insert into sponsor_events(campaign_id, user_id, kind, city, day, created_at, placement) values ($1,$2,$3,$4,$5,$6,$7)", [id, uid, kind, b.data.city, day, iso(now()), b.data.placement]); return { ok: true, counted: true };
   };
   app.post("/v1/sponsors/:id/view", { ...pre, ...lim(60) }, evt("view")); app.post("/v1/sponsors/:id/click", { ...pre, ...lim(30) }, evt("click"));
 
@@ -69,6 +69,7 @@ export async function sponsorRoutes(app: FastifyInstance, now: () => number, rat
     if (!c.countries.includes(q.data.country.toUpperCase())) why.push("ülke eşleşmiyor"); if (c.cities.length && !c.cities.includes(q.data.city)) why.push("şehir eşleşmiyor"); if (c.langs.length && !c.langs.includes(q.data.lang)) why.push("dil eşleşmiyor");
     return { visible: why.length === 0, reasons: why, card: { sponsor: c.company, title: c.title, label: c.is_demo ? "Örnek / demo" : c.label, description: c.description, image_url: c.image_url } };
   });
+  app.get("/admin/campaigns/:id/placements", adm, async (req) => ({ rows: (await db.query<any>("select placement, count(*) filter (where kind='view') views, count(*) filter (where kind='click') clicks from sponsor_events where campaign_id=$1 group by 1 order by 1", [Number((req.params as any).id)])).rows.map((r) => ({ placement: r.placement, views: Number(r.views), clicks: Number(r.clicks) })) }));
   const report = async (id: number) => (await db.query<any>(`select coalesce(city,0) city, count(*) filter (where kind='view') views, count(distinct user_id) filter (where kind='view') unique_viewers, count(*) filter (where kind='click') clicks from sponsor_events where campaign_id=$1 group by 1 order by 1`, [id])).rows.map((r) => ({ city: r.city, views: Number(r.views), unique_viewers: Number(r.unique_viewers), clicks: Number(r.clicks), ctr: Number(r.views) ? Math.round(Number(r.clicks) / Number(r.views) * 10000) / 100 : 0 }));
   app.get("/admin/campaigns/:id/report", adm, async (req) => ({ rows: await report(Number((req.params as any).id)) }));
   app.get("/admin/campaigns/:id/report.csv", adm, async (req, rep) => { const rows = await report(Number((req.params as any).id)); rep.header("content-type", "text/csv; charset=utf-8"); return "city,views,unique_viewers,clicks,ctr_pct\n" + rows.map((r) => `${r.city},${r.views},${r.unique_viewers},${r.clicks},${r.ctr}`).join("\n") + "\n"; });

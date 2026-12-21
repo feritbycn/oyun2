@@ -120,3 +120,6 @@
 - Simülatördeki oyuncu basit bir bottur; seviye kapılarını (ör. 4★ uzman personel) kullanmadığı için orta seviyelerde takılıyor. Raporda normal profil 90. günde ~Sv 33, yoğun profil 180. günde ~Sv 117: hedeflerin (Sv 50: 1–2 ay, Sv 100: 3–6 ay) normal oyuncu için **yavaş** kaldığı görülüyor; XP/görev değerleri gerçek oyuncu verisiyle yeniden ayarlanmalı (panelden XP çarpanı değiştirilebilir). Servet büyümesi ise hâlâ hızlı (AFK profil 180 günde ~157 milyon TL).
 - Sistem sıfırdan gerçek oyuncuyla test edilmedi. Prestij, fabrikalar, ekipman/otomasyon, banka dışı para yutakları (lüks harcama vb.), aylık denge raporu ve sunucu doğrulamalı kredi YOK.
 - Bildirim/Android davranışı değişmedi; APK'da bu sürüm CI'dan geçince denenmelidir.
+
+## Aşama 4 tamamlama: kod bölme
+9 ağır sheet (banka, ticaret, zincir/sözleşme, marka, yaşam, sohbet2, haftalık, klan savaşı, pazar) `React.lazy` ile ayrı parçalar; ana paket 511→449 kB. FPS/açılış süresi gerçek cihazda ÖLÇÜLMEDİ.

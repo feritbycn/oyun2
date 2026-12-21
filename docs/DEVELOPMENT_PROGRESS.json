@@ -25,7 +25,7 @@
       "n": 4,
       "name": "Kompakt mobil arayüz, rehber, performans",
       "status": "DEVAM EDİYOR (kısmi, bkz. notlar)",
-      "notes": "5 sekmeli alt gezinme (Ana/İşletmeler[Şirketlerim|Personel]/Harita/Görevler/Topluluk[Sıralama|Klan|Sohbet]), ilk açılışta 6 adımlı rehber (Atla/İleri), nav+rehber+perf testleri. EKSİK: ekranların toplu kompaktlaştırması, bileşen bölme/lazy load, gerçek cihazda FPS/ekran görüntüsü doğrulaması."
+      "notes": "5 sekmeli alt gezinme (Ana/İşletmeler[Şirketlerim|Personel]/Harita/Görevler/Topluluk[Sıralama|Klan|Sohbet]), ilk açılışta 6 adımlı rehber (Atla/İleri), nav+rehber+perf testleri. TAMAMLAMA TURU: 9 ağır sheet lazy yüklenir (ana paket 511→449 kB). EKSİK: ekranların toplu kompaktlaştırması, harita/veri bölme, gerçek cihazda FPS/ekran görüntüsü doğrulaması."
     },
     {
       "n": 5,
@@ -85,7 +85,7 @@
       "n": 14,
       "name": "Sponsorluk ve ödüllü reklam",
       "status": "DEVAM EDİYOR (kısmi; AdMob ve Play Billing BLOKE, bkz. ASAMA14_SPONSOR_REKLAM.md)",
-      "notes": "Sunucu doğrulamalı ödüllü reklam akışı (SSV imza, replay engeli, tek sefer ödül, doğrudan ad komutları kapatıldı), sponsor/kampanya modülü + admin panel + rapor/CSV, ana ekran sponsor kartı. BLOKE: gerçek AdMob SDK/kimlik, Play Billing, özel sponsor videosu. EKSİK: diğer yerleşimler, ek ödül türleri, görsel yükleme."
+      "notes": "Sunucu doğrulamalı ödüllü reklam akışı (SSV imza, replay engeli, tek sefer ödül, doğrudan ad komutları kapatıldı), sponsor/kampanya modülü + admin panel + rapor/CSV, ana ekran sponsor kartı. BLOKE: gerçek AdMob SDK/kimlik, Play Billing, özel sponsor videosu. TAMAMLAMA TURU: sponsor 4 yerleşimde (Ana, Harita, İşletmeler, Sıralama), yerleşim bazlı rapor (migration 022). EKSİK: ek ödül türleri, görsel yükleme."
     },
     {
       "n": 15,

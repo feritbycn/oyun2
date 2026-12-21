@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { CONFIG, LEAGUES, priceList, PLANNED_SECTORS, SECTORS, SECTOR_MAP, STAR_NAMES, MAX_LEVEL } from "../engine/data";
 import * as E from "../engine/cmd";
 import { applyEconCfg, ensureQuests, questProg } from "../engine/xp";
@@ -11,9 +11,7 @@ import * as N from "../notify";
 import { ConfirmBtn, HireSheet, SheetHead, Staff } from "./hire";
 import { Icon } from "./icons";
 import { debtOf } from "../engine/bank";
-import { TradeSheet } from "./tradeui";
 import * as TR from "../engine/cmdtrade";
-import { BankSheet } from "./bankui";
 import { useAuthority } from "./authority";
 import { DailyPanel, DailySheet, useDaily } from "./daily";
 import { applyBankCfg } from "../engine/bank";
@@ -22,20 +20,24 @@ import { BuyWizard, CityDetail, CityPickBanner, MapTab } from "./map";
 import { AccountBox, AdPanel, Chat, ClanTab, Rank, useSync } from "./social";
 import { t as tr, initLocale, setLocale, subscribe, getLocale, LOCALES, type Loc } from "./i18n";
 import { WorldTab } from "./world";
-import { ChainSheet, ContractsSheet } from "./chain";
-import { BrandSheet } from "./brandui";
-import { LifeSheet } from "./lifeui";
-import { Chat2Sheet } from "./chat2";
-import { WeeklySheet } from "./weeklyui";
 import { SponsorBanner } from "./sponsorui";
 import { sendEvent } from "./opsui";
 import { CompanyPanel, PContractPanel } from "./companyui";
 import { AssistantCard, SupportPanel, GateOverlay, useAppGate } from "./opsui";
-import { ClanWarSheet } from "./cwui";
-import { MarketSheet } from "./marketui";
 import * as PRD from "../engine/production";
 import { GROUPS, groupOf, TUTORIAL, TUTORIAL_KEY, type Tab } from "./nav";
 import { Portrait, workerName } from "./avatar";
+// Aşama 4: ağır sheet'ler ilk açılışta yüklenmez (kod bölme); açılınca ayrı parça olarak gelir.
+const BankSheet = lazy(() => import("./bankui").then((m) => ({ default: m.BankSheet })));
+const ChainSheet = lazy(() => import("./chain").then((m) => ({ default: m.ChainSheet })));
+const ContractsSheet = lazy(() => import("./chain").then((m) => ({ default: m.ContractsSheet })));
+const BrandSheet = lazy(() => import("./brandui").then((m) => ({ default: m.BrandSheet })));
+const LifeSheet = lazy(() => import("./lifeui").then((m) => ({ default: m.LifeSheet })));
+const Chat2Sheet = lazy(() => import("./chat2").then((m) => ({ default: m.Chat2Sheet })));
+const WeeklySheet = lazy(() => import("./weeklyui").then((m) => ({ default: m.WeeklySheet })));
+const ClanWarSheet = lazy(() => import("./cwui").then((m) => ({ default: m.ClanWarSheet })));
+const MarketSheet = lazy(() => import("./marketui").then((m) => ({ default: m.MarketSheet })));
+const TradeSheet = lazy(() => import("./tradeui").then((m) => ({ default: m.TradeSheet })));
 import { BuildingArt, LeagueBadge, SceneArt, Stars } from "./art";
 
 type Sheet = null | { k: "cw" } | { k: "weekly" } | { k: "chat2" } | { k: "life" } | { k: "pazar" } | { k: "brand" } | { k: "chain"; uid: string } | { k: "contracts" } | { k: "trade"; uid: string } | { k: "bank"; amount?: number } | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
@@ -180,10 +182,10 @@ export default function App() {
           {groupOf(tab).tabs.length > 1 && <div className="seg small">{groupOf(tab).tabs.map((k, i) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{tr(SEGKEY[k])}</button>)}</div>}
           {tab === "tasks" && <TasksTab s={s} act={act} daily={daily} setS={setS as any} say={say} />}
           {tab === "home" && <Home s={s} act={act} setTab={setTab} setSheet={setSheet} setS={setS as any} />}
-          {tab === "biz" && <Biz s={s} act={act} setSheet={setSheet} />}
-          {tab === "map" && <><div className="seg small"><button className={!wmap ? "on" : ""} onClick={() => setWmap(false)}>{tr("turkey")}</button><button className={wmap ? "on" : ""} onClick={() => setWmap(true)}>🌍 {tr("world")}</button></div>{wmap ? <WorldTab s={s} openBuy={(city) => setSheet({ k: "market", city })} /> : <MapTab s={s} onSel={(id) => setSheet({ k: "city", id })} />}</>}
+          {tab === "biz" && <>{s.hq ? <SponsorBanner city={s.hq} placement="biz" /> : null}<Biz s={s} act={act} setSheet={setSheet} /></>}
+          {tab === "map" && <>{s.hq ? <SponsorBanner city={s.hq} placement="map" /> : null}<div className="seg small"><button className={!wmap ? "on" : ""} onClick={() => setWmap(false)}>{tr("turkey")}</button><button className={wmap ? "on" : ""} onClick={() => setWmap(true)}>🌍 {tr("world")}</button></div>{wmap ? <WorldTab s={s} openBuy={(city) => setSheet({ k: "market", city })} /> : <MapTab s={s} onSel={(id) => setSheet({ k: "city", id })} />}</>}
           {tab === "staff" && <Staff s={s} act={act} setTab={setTab} hire={(uid) => setSheet({ k: "hire", uid })} />}
-          {tab === "rank" && <Rank s={s} />}
+          {tab === "rank" && <>{s.hq ? <SponsorBanner city={s.hq} placement="rank" /> : null}<Rank s={s} /></>}
           {tab === "clan" && <ClanTab s={s} say={say} />}
           {tab === "social" && <Social s={s} say={say} />}
         </div>
@@ -192,6 +194,7 @@ export default function App() {
       {gate && <GateOverlay g={gate} />}
       {tut >= 0 && <Tutorial i={tut} setI={setTut} setTab={setTab} />}
       {daily.open && daily.d && s && <DailySheet s={s} d={daily.d} setD={daily.setD} close={() => daily.setOpen(false)} setS={setS as any} say={say} />}
+      <Suspense fallback={null}>
       {sheet?.k === "cw" && <ClanWarSheet close={() => setSheet(null)} say={say} />}
       {sheet?.k === "weekly" && <WeeklySheet close={() => setSheet(null)} />}
       {sheet?.k === "chat2" && <Chat2Sheet close={() => setSheet(null)} say={say} />}
@@ -202,6 +205,7 @@ export default function App() {
       {sheet?.k === "contracts" && <ContractsSheet s={s} close={() => setSheet(null)} act={act} />}
       {sheet?.k === "trade" && <TradeSheet s={s} uid={sheet.uid} close={() => setSheet(null)} act={act} />}
       {sheet?.k === "bank" && <BankSheet s={s} close={() => setSheet(null)} act={act} setS={setS} init={sheet.amount ? { amount: sheet.amount } : undefined} />}
+      </Suspense>
       {sheet?.k === "shop" && <ShopSheet s={s} close={() => setSheet(null)} act={act} />}
       {sheet?.k === "profile" && <ProfileSheet s={s} close={() => setSheet(null)} act={act} />}
       {sheet?.k === "hire" && <HireSheet s={s} uid={sheet.uid} close={() => setSheet(null)} act={act} />}
