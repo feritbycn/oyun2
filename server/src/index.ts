@@ -8,6 +8,8 @@ const app = await buildApp({ db, jwtSecret: config.jwtSecret, adminPassword: con
 await app.listen({ port: config.port, host: "0.0.0.0" });
 // Haftalık sıralama: saatlik kapanış denetimi (çoklu örnekte güvenli: hafta tek sefer kapanır, ödeme kimlik anahtarlıdır).
 import { closeDueWeeks } from "./weekly.js";
+import { sweepContracts } from "./pcontract.js";
+setInterval(() => { sweepContracts(db, Date.now()).catch((e) => app.log.error(e)); }, 600_000).unref();
 setInterval(() => { closeDueWeeks(db, Date.now()).catch((e) => app.log.error(e)); }, 3600_000).unref();
 import { cwTick } from "./clanwar.js";
 setInterval(() => { cwTick(db, Date.now()).catch((e) => app.log.error(e)); }, 600_000).unref();

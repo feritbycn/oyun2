@@ -10,13 +10,13 @@ import type { GameState } from "../../mobile-app/src/engine/types";
 import type { Db } from "./db.js";
 import { advanceTo, dec, ledger } from "./game.js";
 
-class HttpErr extends Error { constructor(public code: number, msg: string, public riskEv?: { uid: string; kind: string; detail: unknown }) { super(msg); } }
+export class HttpErr extends Error { constructor(public code: number, msg: string, public riskEv?: { uid: string; kind: string; detail: unknown }) { super(msg); } }
 const r2 = (n: number) => Math.round(n * 100) / 100;
 type States = Record<string, GameState>;
 type Row = { user_id: string; state: GameState; version: string };
 
 /** Oyuncu satırlarını sıralı kilitle, sunucu saatine ilerlet, fn içinde değiştir, hepsini kaydet + deftere yaz. */
-async function withStates<T>(t: Db, uids: string[], nowMs: number, tag: { cmd: string; idem: string }, fn: (st: States) => Promise<T> | T): Promise<T> {
+export async function withStates<T>(t: Db, uids: string[], nowMs: number, tag: { cmd: string; idem: string }, fn: (st: States) => Promise<T> | T): Promise<T> {
   const ids = [...new Set(uids)].sort(); const rows: Record<string, Row> = {}, st: States = {}, before: States = {};
   for (const id of ids) { const r = (await t.query<Row>("select user_id, state, version from game_state where user_id=$1 for update", [id])).rows[0]; if (!r) throw new HttpErr(422, "Oyuncunun oyun durumu yok"); rows[id] = r; st[id] = advanceTo(r.state, nowMs); before[id] = structuredClone(st[id]); }
   const out = await fn(st);

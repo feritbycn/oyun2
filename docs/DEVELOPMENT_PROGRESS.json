@@ -43,7 +43,7 @@
       "n": 7,
       "name": "Üretim, stok, lojistik, sözleşme",
       "status": "DEVAM EDİYOR (kısmi, bkz. ASAMA7_URETIM.md)",
-      "notes": "13 ürün/9 tarif, atomik üretim, FIFO parti maliyeti, depo/raf ömrü, lojistik+gümrük+transit, tedarik tüketimi, NPC satış, NPC sözleşme (teminat/kısmi teslim/ceza/iptal), UI, sunucu komutları, zincir testleri. EKSİK: trade.ts birleşimi, kalite/model döngüsü, oyuncu-oyuncu sözleşme, daha fazla zincir."
+      "notes": "13 ürün/9 tarif, atomik üretim, FIFO parti maliyeti, depo/raf ömrü, lojistik+gümrük+transit, tedarik tüketimi, NPC satış, NPC sözleşme (teminat/kısmi teslim/ceza/iptal), UI, sunucu komutları, zincir testleri. TAMAMLAMA TURU: oyuncu–oyuncu tedarik sözleşmesi (peşin emanet, %10 teminat, parça parça teslim, temerrüt, komisyon; migration 021). EKSİK: trade.ts birleşimi, kalite/model döngüsü, sözleşmede kalite/ceza ayarı, daha fazla zincir."
     },
     {
       "n": 8,

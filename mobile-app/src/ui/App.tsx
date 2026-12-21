@@ -29,7 +29,7 @@ import { Chat2Sheet } from "./chat2";
 import { WeeklySheet } from "./weeklyui";
 import { SponsorBanner } from "./sponsorui";
 import { sendEvent } from "./opsui";
-import { CompanyPanel } from "./companyui";
+import { CompanyPanel, PContractPanel } from "./companyui";
 import { AssistantCard, SupportPanel, GateOverlay, useAppGate } from "./opsui";
 import { ClanWarSheet } from "./cwui";
 import { MarketSheet } from "./marketui";
@@ -422,7 +422,7 @@ function Social({ s, say }: { s: GameState; say: (m: string) => void }) {
       <button className={sub === "co" ? "on" : ""} onClick={() => setSub("co")}>Ortaklık</button>
       <button className={sub === "help" ? "on" : ""} onClick={() => setSub("help")}>Destek</button></div>
     <div style={{ height: 12 }} />
-    {sub === "co" ? <CompanyPanel s={s} say={say} /> : sub === "help" ? <SupportPanel say={say} /> : sub === "chat" ? <Chat s={s} /> : <Soon title="Arkadaşlar" phase="Sonraki aşama" items={["Davet kodu ile arkadaş ekleme", "Özel mesaj ve hediye", "Ortak şirket kurma, limitli para gönderme"]} />}
+    {sub === "co" ? <><CompanyPanel s={s} say={say} /><PContractPanel s={s} say={say} /></> : sub === "help" ? <SupportPanel say={say} /> : sub === "chat" ? <Chat s={s} /> : <Soon title="Arkadaşlar" phase="Sonraki aşama" items={["Davet kodu ile arkadaş ekleme", "Özel mesaj ve hediye", "Ortak şirket kurma, limitli para gönderme"]} />}
   </>);
 }
 

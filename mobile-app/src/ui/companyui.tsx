@@ -25,3 +25,24 @@ export function CompanyPanel({ s, say }: { s: GameState; say: (m: string) => voi
       <small style={{ color: "var(--mut)" }}>Ortak, giriş bedelini sana öder ve işletmenin net kârından sabit pay alır. Ortaklar toplamı %49'u geçemez; işletme ortaklıkken satılamaz; ayrılan ortağa giriş bedeli iade edilmez.</small></div>
   </>);
 }
+
+/** Oyuncu–oyuncu tedarik sözleşmesi: alıcı bedeli peşin emanete koyar, satıcı %10 teminat yatırır, teslimat parça parça. */
+export function PContractPanel({ s, say }: { s: GameState; say: (m: string) => void }) {
+  const [d, setD] = useState<any>(null); const [f, setF] = useState({ to: "", pid: "flour", qty: "10", price: "15", hours: "24", biz: "" }); const [dq, setDq] = useState<Record<string, string>>({});
+  const load = () => api<any>("/v1/pcontract").then(setD).catch(() => {}); useEffect(() => { if (online()) load(); }, []);
+  const k = () => "pc-" + Math.random().toString(36).slice(2, 14); const act = async (fn: () => Promise<any>, ok: string) => { try { await fn(); say(ok); load(); } catch (e: any) { say(e.message); } };
+  if (!online() || !d) return null;
+  return (<>
+    {d.rows.map((c: any) => (<div className="card" key={c.id}><b>{c.pid}</b> <small>· {c.delivered}/{c.qty} · {Number(c.unit_price).toLocaleString("tr-TR")} TL · {c.status} · {c.mine_buyer ? `satıcı ${c.seller}` : `alıcı ${c.buyer}`}</small>
+      {c.status === "teklif" && !c.mine_buyer && <><button className="btn" onClick={() => act(() => api(`/v1/pcontract/${c.id}/accept`, "POST"), "Kabul edildi (teminat yatırıldı)")}>Kabul (teminat %{d.collateral_pct * 100})</button> <button className="btn ghost" onClick={() => act(() => api(`/v1/pcontract/${c.id}/decline`, "POST"), "Reddedildi")}>Reddet</button></>}
+      {c.status === "teklif" && c.mine_buyer && <button className="btn ghost" onClick={() => act(() => api(`/v1/pcontract/${c.id}/decline`, "POST"), "İptal edildi, emanet iade")}>İptal</button>}
+      {c.status === "aktif" && !c.mine_buyer && <div className="row"><input className="txt" inputMode="numeric" placeholder="adet" value={dq[c.id] ?? ""} onChange={(e) => setDq({ ...dq, [c.id]: e.target.value })} /><button className="btn" disabled={!s.businesses[0]} onClick={() => act(() => api(`/v1/pcontract/${c.id}/deliver`, "POST", { key: k(), qty: Number(dq[c.id] || 0), biz_uid: s.businesses[0].uid }), "Teslim edildi")}>Teslim et (ilk işletmenden)</button></div>}
+    </div>))}
+    <div className="card"><b>Tedarik sözleşmesi öner</b>
+      <input className="txt" placeholder="Tedarikçi kullanıcı adı" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /><input className="txt" placeholder="Ürün kodu (ör. flour)" value={f.pid} onChange={(e) => setF({ ...f, pid: e.target.value })} />
+      <div className="row"><input className="txt" inputMode="numeric" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /><small>adet</small><input className="txt" inputMode="decimal" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /><small>TL/adet</small><input className="txt" inputMode="numeric" value={f.hours} onChange={(e) => setF({ ...f, hours: e.target.value })} /><small>saat</small></div>
+      <select value={f.biz} onChange={(e) => setF({ ...f, biz: e.target.value })}><option value="">Teslim alacak işletme</option>{s.businesses.map((b) => <option key={b.uid} value={b.uid}>{b.name}</option>)}</select>
+      <button className="btn" disabled={!f.biz || !f.to} onClick={() => act(() => api("/v1/pcontract/offer", "POST", { key: k(), to: f.to, pid: f.pid, qty: Number(f.qty), unit_price: Number(f.price), hours: Number(f.hours), buyer_biz: f.biz }), "Teklif gönderildi (bedel emanete alındı)")}>Teklif gönder</button>
+      <small style={{ color: "var(--mut)" }}>Toplam bedel peşin emanete alınır. Süre dolarsa eksik teslim oranında satıcının teminatı sana geçer. Her ödemeden pazar komisyonu (%{Math.round((d.fee_pct ?? 0) * 100)}) kesilir. Fiyat pazar bandı içinde olmalı.</small></div>
+  </>);
+}
