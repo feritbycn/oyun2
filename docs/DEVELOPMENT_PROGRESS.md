@@ -11,7 +11,7 @@ Tamamlanma = kabul kriterleri karşılanan aşama / 16.
 | 3 | Ekonomi dengesi, gider ve borç | TAMAMLANDI (kısmi: admin marj alanı, BIGINT para, cihaz testi eksik) |
 | 4 | Kompakt mobil arayüz, rehber, performans | DEVAM EDİYOR (5 sekme + rehber hazır; cihaz doğrulaması yok) |
 | 5 | Dünya haritası, ülke/şehir, çoklu dil | DEVAM EDİYOR (liste tabanlı dünya + 9 dil ana akış; sınır haritası yok) |
-| 6 | Geniş sektör kataloğu, personel, ekipman | BEKLİYOR |
+| 6 | Geniş sektör kataloğu, personel, ekipman | DEVAM EDİYOR (55 sektör + ekipman; sektöre özel mekanik/uzman personel eksik) |
 | 7 | Üretim, stok, lojistik, sözleşme | BEKLİYOR |
 | 8 | Marka, franchise, holding, ortaklık | BEKLİYOR |
 | 9 | Oyuncu pazarı, açık artırma, ihale | BEKLİYOR |

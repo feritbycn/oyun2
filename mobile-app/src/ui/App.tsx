@@ -498,6 +498,8 @@ function Detail({ s, b, close, act, setSheet }: { s: GameState; b: Business; clo
         <button className="btn gold sp" disabled={b.level >= MAX_LEVEL} onClick={(e) => act(E.upgrade(s, b.uid), e)}>Seviye · {tl(E.upgradeCost(b))}</button></div>
       {TR.hasTrade(b.type) && <button className="btn gold full" style={{ marginBottom: 8 }} onClick={() => setSheet({ k: "trade", uid: b.uid })}>Ticaret · stok ({TR.stockCount(b)}/{TR.stockCap(b)})</button>}
       {E.levelBlockers(s, b).map((x, i) => <div key={i} className="warn">🔒 {x}</div>)}
+      <button className="btn full" disabled={E.equipBlockers(s, b).length > 0} title={E.equipBlockers(s, b).join(" · ")} onClick={(e) => act(E.upgradeEquip(s, b.uid), e)}>{E.equipCost(b) ? `Ekipman ${E.equipOf(b)}/${E.EQUIP_MAX} → ${E.equipOf(b) + 1} · ${tl(E.equipCost(b)!)}` : "Ekipman tam"}</button>
+      <small style={{ color: "var(--mut)" }}>{(SECTOR_MAP[b.type].group ?? "")} · rol: {SECTOR_MAP[b.type].role ?? "Genel işçi"} · {E.equipBlockers(s, b).join(" · ") || "Her seviye +%5 ciro, +%4 bakım gideri"}</small>
       <button className="btn full" disabled={bl.length > 0} onClick={(e) => act(E.upgradeStar(s, b.uid), e)}>{sc ? `Yıldız yükselt · ${tl(sc)}` : "En yüksek yıldız"}</button>
       {bl.length > 0 && <small style={{ color: "var(--mut)", display: "block", marginTop: 4 }}>{bl.join(" · ")}</small>}
       {pr.map((p) => <div className="warn" key={p}>⚠ {p}</div>)}

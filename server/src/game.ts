@@ -14,6 +14,7 @@ const str = z.string().min(1).max(64), num = z.number().finite();
 export const COMMANDS: Record<string, [z.ZodTypeAny, (s: GameState, a: any, now: number) => R]> = {
   buy: [z.object({ typeId: str, city: z.number().int(), name: z.string().max(40).optional() }), (s, a) => E.buyBusiness(s, a.typeId, a.city, a.name)],
   upgrade: [z.object({ uid: str }), (s, a) => E.upgrade(s, a.uid)],
+  upgradeEquip: [z.object({ uid: str }), (s, a) => E.upgradeEquip(s, a.uid)],
   upgradeStar: [z.object({ uid: str }), (s, a) => E.upgradeStar(s, a.uid)],
   hire: [z.object({ uid: str }), (s, a) => E.hire(s, a.uid)],
   hireWorker: [z.object({ uid: str, workerId: str }), (s, a) => E.hireWorker(s, a.uid, a.workerId)],

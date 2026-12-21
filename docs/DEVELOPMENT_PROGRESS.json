@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-21",
   "branch": "feature/16-asama-gelistirme",
-  "completed": 4.0,
+  "completed": 4.5,
   "total": 16,
   "stages": [
     {
@@ -35,7 +35,8 @@
     {
       "n": 6,
       "name": "Geniş sektör kataloğu, personel, ekipman",
-      "status": "BEKLİYOR"
+      "status": "DEVAM EDİYOR (kısmi, bkz. ASAMA6_SEKTORLER.md)",
+      "notes": "55 aktif sektör (19+36), 5 grup, rol/ekipman/bilet/ağırlık verisi, motor kalibrasyonu, ekipman sistemi (0–5) gerçek etkili. EKSİK: sektöre özel mekanikler, uzman personel sistemi, eksik sektörler, ekipman arıza/kiralama, görseller."
     },
     {
       "n": 7,

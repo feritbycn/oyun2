@@ -8,6 +8,7 @@ export interface Business {
   name: string;
   level: number;
   stars: number;
+  equip?: number;          // Aşama 6: ekipman seviyesi 0–5 (eski kayıtlarda yok = 0)
   staff: number;
   pending: number;      // eski sürüm uyumu için; artık hep 0 (gelir doğrudan kasaya akar)
   founded: number;      // kuruluş günü

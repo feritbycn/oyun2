@@ -76,17 +76,36 @@ export function revenueParts(b: Business) {
   const raw = STAR_MULT[b.stars] * staffBonus;
   return { core, levelMult: levelMult(b.level), starMult: STAR_MULT[b.stars], staffBonus, bonus: Math.min(ECON.bonusCap, raw), capped: raw > ECON.bonusCap, staffPen };
 }
+/** Ekipman: seviye başına +%5 kapasite/ciro, +%4 bakım/enerji gideri. Satın alma bina seviyesi 3×(ekipman+1) ister. */
+export const EQUIP_MAX = 5;
+export const equipOf = (b: Business) => Math.min(EQUIP_MAX, Math.max(0, b.equip ?? 0));
+export const equipCost = (b: Business): number | null => equipOf(b) >= EQUIP_MAX ? null : Math.round(setupCost(b.type, b.city ?? 0) * 0.25 * Math.pow(1 + equipOf(b), 1.6));
+export function equipBlockers(s: GameState, b: Business): string[] {
+  const out: string[] = []; const c = equipCost(b);
+  if (c === null) return ["Ekipman en üst seviyede"];
+  if (b.level < 3 * (equipOf(b) + 1)) out.push(`İşletme seviyesi ${3 * (equipOf(b) + 1)} gerekli`);
+  if (b.staff < SECTOR_MAP[b.type].minStaff) out.push("Önce minimum kadroyu tamamla");
+  if (s.money < c) out.push("Yetersiz nakit");
+  return out;
+}
+export function upgradeEquip(s: GameState, uid: string): Result {
+  const b0 = s.businesses.find((b) => b.uid === uid); if (!b0) return fail("İşletme bulunamadı");
+  const bl = equipBlockers(s, b0); if (bl.length) return fail(bl[0]);
+  const cost = equipCost(b0)!; const n = clone(s); const b = find(n, uid)!;
+  n.money -= cost; b.equip = equipOf(b) + 1; b.invested += cost; award(n, 10 + 5 * b.equip); bump(n, "upg");
+  return { ok: true, s: updateTasks(n), msg: `Ekipman ${b.equip}. seviye` };
+}
 export function grossPerDay(b: Business, day: number, unpaid = 0, comp = 1): number {
   if (b.paused) return 0;
   const sec = SECTOR_MAP[b.type]; const fx = cityFx(b.city ?? 0, b.type);
   const grow = 1 + Math.min(3, day / 365) * fx.growth;
   const sat = 0.7 + (0.5 * satisfaction(b, unpaid)) / 100;
   const rp = revenueParts(b);
-  return rp.core * rp.bonus * rp.staffPen * sat * marketFactor(day, sec) * (unpaid > 0 ? 0.9 : 1) * fx.rev * grow * comp;
+  return rp.core * rp.bonus * rp.staffPen * (1 + 0.05 * equipOf(b)) * sat * marketFactor(day, sec) * (unpaid > 0 ? 0.9 : 1) * fx.rev * grow * comp;
 }
 /** Bilet (müşteri başı) fiyatı; seviye ve yıldızla büyür. */
 const TICKET: Record<string, number> = { cay: 12, manav: 35, bakkal: 30, aksesuar: 90, yikama: 60, eticaret: 120, kafe: 45, tamir: 150, restoran: 110, market: 70, fastfood: 90, telefon: 180, galeri: 300, kiralama: 900, akaryakit: 400, luxgaleri: 1500, otel: 2500, avm: 150, araba: 20000 };
-export const ticketOf = (b: Business) => (TICKET[b.type] ?? 50) * (1 + 0.02 * (b.level - 1)) * (1 + 0.08 * (b.stars - 1));   // müşteri sayısı ≈ ciro / bilet (seviyeyle doğrusal büyür)
+export const ticketOf = (b: Business) => (TICKET[b.type] ?? SECTOR_MAP[b.type]?.ticket ?? 50) * (1 + 0.02 * (b.level - 1)) * (1 + 0.08 * (b.stars - 1));   // müşteri sayısı ≈ ciro / bilet (seviyeyle doğrusal büyür)
 /** Günde karşılanan müşteri sayısı (gerçek gelirden türetilir). */
 export const servedPerDay = (b: Business, day: number, unpaid = 0, comp = 1) => grossPerDay(b, day, unpaid, comp) / ticketOf(b);
 /** Binanın tam kadroyla karşılayabileceği müşteri/gün: seviye ve personel kapasitesiyle büyür. */
@@ -98,7 +117,7 @@ export function capacityPerDay(b: Business, day: number): number {
 export const floorsOf = (level: number, stars = 1) => Math.min(8, 1 + Math.floor((level - 1) / 8) + Math.floor((stars - 1) / 2));
 export function opexPerDay(b: Business): number {
   const sec = SECTOR_MAP[b.type];
-  return sec.opexPerDay * ECON.opexMult * levelMult(b.level) * (1 + 0.05 * (b.stars - 1)) * cityFx(b.city ?? 0, b.type).opex;
+  return sec.opexPerDay * ECON.opexMult * (1 + 0.04 * equipOf(b)) * levelMult(b.level) * (1 + 0.05 * (b.stars - 1)) * cityFx(b.city ?? 0, b.type).opex;
 }
 export const wageOf = (b: Business) => CONFIG.workerSalary * ECON.wageMult * cityFx(b.city ?? 0, b.type).wage;
 /** Aylık toplam maaş: ayrıntılı personel kendi yıldız/seviyesine göre, kalanlar genel işçi. */

@@ -127,7 +127,7 @@ export function CityDetail({ s, id, close, act, newBiz, openBiz }: { s: GameStat
 export function BuyWizard({ s, close, act, startCity }: { s: GameState; close: () => void; act: (r: E.Result, e?: React.MouseEvent, fx?: string) => boolean; startCity?: number }) {
   const [type, setType] = useState<string | null>(null);
   const [city, setCity] = useState<number | null>(startCity ?? null);
-  const [q, setQ] = useState(""), [name, setName] = useState("");
+  const [q, setQ] = useState(""), [name, setName] = useState(""), [grp, setGrp] = useState(""), [sq, setSq] = useState("");
   const lvl = E.playerLevel(s.xp);
   const sec = type ? SECTOR_MAP[type] : null;
   const step = !sec ? 1 : !city ? 2 : 3;
@@ -139,9 +139,11 @@ export function BuyWizard({ s, close, act, startCity }: { s: GameState; close: (
       <SheetHead title={["", "İşletme türü", "İl seçimi", "Onay"][step]} sub={`Adım ${step} / 3`} close={() => (step === 3 ? setCity(null) : step === 2 ? setType(null) : close())} />
       {step === 1 && (<>
         <h3>Hangi işletmeyi kuracaksın?</h3>
-        {SECTORS.map((x) => { const lock = lvl < x.reqLevel; return (
+        <input className="txt" placeholder={`Sektör ara (${SECTORS.length} sektör)`} value={sq} onChange={(e) => setSq(e.target.value)} />
+        <div className="chips" style={{ margin: "8px 0" }}>{["", "Perakende", "Oto", "Sağlık", "Üretim", "Hizmet"].map((g) => <button key={g} className={"pillbtn" + (grp === g ? " on" : "")} onClick={() => setGrp(g)}>{g || "Tümü"}</button>)}</div>
+        {SECTORS.filter((x) => (!grp || (x.group ?? "Perakende") === grp) && (!sq || x.name.toLocaleLowerCase("tr").includes(sq.toLocaleLowerCase("tr")))).sort((a, b) => a.reqLevel - b.reqLevel).map((x) => { const lock = lvl < x.reqLevel; return (
           <div key={x.id} className="lrow" style={{ opacity: lock ? 0.55 : 1, cursor: "pointer" }} onClick={() => !lock && setType(x.id)}>
-            <span className="sp"><b>{x.name}</b><br /><small style={{ color: "var(--mut)" }}>{lock ? `Oyuncu seviyesi ${x.reqLevel} gerekli` : `${tl(x.cost)} (il ile değişir) · risk ${x.risk} · ${x.minStaff}+ personel`}</small></span><b>›</b></div>); })}
+            <span className="sp"><b>{x.name}</b><br /><small style={{ color: "var(--mut)" }}>{lock ? `Oyuncu seviyesi ${x.reqLevel} gerekli` : `${tl(x.cost)} (il ile değişir) · risk ${x.risk} · ${x.minStaff}+ ${x.role ?? "personel"}${x.license ? " · sanal ruhsat" : ""}`}</small></span><b>›</b></div>); })}
         <div style={{ height: 10 }} /><button className="btn ghost full" onClick={close}>Kapat</button>
       </>)}
       {step === 2 && sec && (<>
@@ -161,6 +163,7 @@ export function BuyWizard({ s, close, act, startCity }: { s: GameState; close: (
           <span>İşe alma maliyeti (min {sec.minStaff} personel)</span><span>{s.businesses.length === 0 ? "ücretsiz (ilk personel hediye)" : tl(p.hire)}</span>
           <span>İlk aylık maaş gideri</span><span>{tl(p.firstMonthSalary)}</span>
           <span>Gerekli stok</span><span>Bu sürümde stok sistemi yok (gider içine dahil)</span>
+          <span>Personel rolü</span><span>{sec.role ?? "Genel işçi"}{sec.license ? " · kurgusal ruhsat (kuruluşa dahil)" : ""}</span>
           <span>Gerekli ekipman</span><span>{sec.equipment} (kuruluş fiyatına dahil)</span>
           <span>Minimum işletme sermayesi</span><span className={s.money >= p.minCapital ? "pos" : "neg"}>{tl(s.businesses.length === 0 ? p.setup + p.firstMonthSalary : p.minCapital)}</span>
           <span>Tahmini günlük ciro</span><span>{tl(p.gross)}</span>

@@ -1,3 +1,4 @@
+import { NEW_SECTORS } from "./sectors2.gen";
 // Oyun verisi. Değerler sunucu/yönetim panelinden ileride ezilebilir (Config).
 export type Risk = "Düşük" | "Orta" | "Yüksek";
 
@@ -18,6 +19,10 @@ export interface SectorDef {
   tradeBase?: [number, number]; // stoklu ticaret: [hemen satış, online] günlük alıcı bütçesi (TL, 1. seviye)
   tint: [string, string];  // bina renkleri
   blurb: string;
+  group?: string;          // Aşama 6: sektör grubu
+  role?: string;           // uzman personel rolü
+  ticket?: number;         // müşteri başı bilet (TL, 1. seviye)
+  license?: boolean;       // kurgusal oyun içi ruhsat gerekir
 }
 
 export const SECTORS: SectorDef[] = [
@@ -42,16 +47,13 @@ export const SECTORS: SectorDef[] = [
   { id: "araba", name: "Otomobil Firması", cost: 6000000, reqLevel: 100, revPerDay: 57670, opexPerDay: 56121, minStaff: 40, equipment: "Montaj hattı, Ar-Ge, bayi ağı", risk: "Yüksek", growth: 1.19, volatility: 0.25, season: 0.08, capDays: 6, tint: ["#3b3f55", "#cfd5ee"], blurb: "Kendi markanı üret, bayilere sat. Model fiyat listesi ayrıntı ekranında." },
 ];
 
+SECTORS.push(...NEW_SECTORS);
 export const SECTOR_MAP: Record<string, SectorDef> = Object.fromEntries(SECTORS.map((s) => [s.id, s]));
 
-// Şartnamedeki 42 sektör: şu an kodlananlar yukarıdaki 10'dur. Kalanı Aşama 3'te açılacak (kilitli liste).
+// Aşama 6 sonrası HÂLÂ eklenmemiş sektörler (aktif değil, oynanamaz): sonraki aşamalarda/tur planında.
 export const PLANNED_SECTORS: string[] = [
-  "Süpermarket zinciri",
-  "İnşaat şirketi", "Emlak şirketi", "Gayrimenkul yatırımları", "Kereste fabrikası", "Mobilya fabrikası", "Beton fabrikası",
-  "Demir-çelik fabrikası", "Tekstil fabrikası", "Gıda fabrikası", "Elektronik fabrikası", "Tarım", "Hayvancılık",
-  "Lojistik şirketi", "Kargo şirketi", "Turizm şirketi", "Bankacılık", "Enerji üretimi",
-  "Madencilik", "Teknoloji şirketi", "Havayolu şirketi", "Liman işletmeciliği", "Deniz taşımacılığı", "Sağlık sektörü",
-  "Eğitim sektörü", "Telekomünikasyon", "Futbol kulübü", "Uzay teknolojileri", "Uluslararası ticaret",
+  "Gayrimenkul yatırımları", "Kereste fabrikası", "Mobilya fabrikası", "Beton/çimento fabrikası", "Elektronik fabrikası", "Bankacılık/finans (sanal)", "Madencilik",
+  "Havayolu şirketi", "Liman işletmeciliği", "Deniz taşımacılığı", "Tren taşımacılığı", "Telekomünikasyon", "Medya", "Spor kulübü", "Uzay teknolojileri", "Uluslararası ticaret", "Depo", "Rüzgâr enerjisi",
 ];
 
 export const STAR_NAMES = ["", "Küçük işletme", "Gelişen işletme", "Profesyonel işletme", "Büyük işletme", "Premium işletme"];
