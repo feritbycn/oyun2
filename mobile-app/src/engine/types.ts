@@ -31,6 +31,10 @@ export interface Business {
   orders?: { id: number; pid: string; qty: number; unit: number; sup: string; arrive: number; q: "A" | "B" | "C" }[];   // yoldaki tedarik siparişleri (nakit sipariş anında ödenir)
   reorder?: Record<string, { min: number; qty: number; sup: string }>;   // otomatik sipariş eşiği
   reFail?: Record<string, string>;   // otomatik sipariş yapılamadı uyarısı
+  coh?: { role: string; stars: number; lvl: number; n: number }[];   // Aşama 8/20: toplu personel grupları (kohort)
+  shifts?: number;   // vardiya sayısı 1–3
+  errDay?: number;   // hata kaydının son işlenen günü (idempotans)
+  err?: { n: number; loss: number; by: Record<string, number> };   // kümülatif hata/kayıp
   waste?: { n: number; value: number };   // bozulan/fire stok (COGS'tan ayrı)
 }
 export interface LedgerDay { day: number; income: number; salary: number; opex: number; collected: number; bal?: number }

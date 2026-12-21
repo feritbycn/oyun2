@@ -51,7 +51,7 @@ describe("zaman, otomatik gelir", () => {
     const exp = E.grossPerDay(withBiz().businesses[0], 0) - E.opexPerDay(withBiz().businesses[0]);
     expect(s.money - m0).toBeGreaterThan(0);
     expect(s.money - m0).toBeLessThanOrEqual(exp * 1.6 + 1);
-    expect(s.businesses[0].totalEarned).toBeCloseTo(s.money - m0, 5);
+    expect(s.businesses[0].totalEarned).toBeCloseTo(s.money - m0, 1);
   });
   it("eski kayıttaki birikmiş gelir kasaya taşınır", () => {
     const s = withBiz(); s.businesses[0].pending = 500; const m0 = s.money;

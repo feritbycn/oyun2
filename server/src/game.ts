@@ -4,6 +4,7 @@ import { z } from "zod";
 import * as E from "../../mobile-app/src/engine/economy";
 import * as K from "../../mobile-app/src/engine/bankops";
 import * as PR from "../../mobile-app/src/engine/production";
+import * as WF from "../../mobile-app/src/engine/workforce";
 import * as SU from "../../mobile-app/src/engine/supply";
 import * as BR from "../../mobile-app/src/engine/brand";
 import * as T from "../../mobile-app/src/engine/trade";
@@ -60,6 +61,10 @@ export const COMMANDS: Record<string, [z.ZodTypeAny, (s: GameState, a: any, now:
   buyEquip: [z.object({ uid: str, model: str }), (s, a) => SU.buyEquip(s, a.uid, a.model) as R],
   sellEquip: [z.object({ uid: str, id: z.number().int() }), (s, a) => SU.sellEquip(s, a.uid, a.id) as R],
   overhaulEquip: [z.object({ uid: str, id: z.number().int() }), (s, a) => SU.overhaulEquip(s, a.uid, a.id) as R],
+  bulkHire: [z.object({ uid: str, role: str, stars: z.number().int().min(1).max(5), n: z.number().int().positive().max(100000) }), (s, a) => WF.bulkHire(s, a.uid, a.role, a.stars, a.n) as R],
+  bulkFire: [z.object({ uid: str, role: str, stars: z.number().int().min(1).max(5), n: z.number().int().positive().max(100000) }), (s, a) => WF.bulkFire(s, a.uid, a.role, a.stars, a.n) as R],
+  setShifts: [z.object({ uid: str, shifts: z.number().int().min(1).max(3) }), (s, a) => WF.setShifts(s, a.uid, a.shifts) as R],
+  trainCohort: [z.object({ uid: str, role: str, stars: z.number().int().min(1).max(5) }), (s, a) => WF.trainCohort(s, a.uid, a.role, a.stars) as R],
   cancelContract: [z.object({ id: str }), (s, a) => PR.cancelContract(s, a.id) as R],
   createBrand: [z.object({ name: z.string().max(40), color: z.string().max(12), logo: z.string().max(8) }), (s, a) => BR.createBrand(s, a.name, a.color, a.logo) as R],
   linkBranch: [z.object({ uid: str, on: z.boolean() }), (s, a) => BR.linkBranch(s, a.uid, a.on) as R],

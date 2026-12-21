@@ -2,6 +2,7 @@ import * as BR from "./brand";
 // UI bu modülü kullanır: motorun tüm işlevleri + (sunucu otoriteli modda) emir gönderen sarmalayıcılar.
 import * as PR from "./production";
 import * as SU from "./supply";
+import * as WF from "./workforce";
 import * as E from "./economy";
 import * as L from "./life";
 import { claimQuest as cq } from "./xp";
@@ -55,3 +56,7 @@ export const setReorder = wrap("setReorder", SU.setReorder as any, (uid: string,
 export const buyEquip = wrap("buyEquip", SU.buyEquip as any, (uid: string, model: string) => ({ uid, model }));
 export const sellEquip = wrap("sellEquip", SU.sellEquip as any, (uid: string, id: number) => ({ uid, id }));
 export const overhaulEquip = wrap("overhaulEquip", SU.overhaulEquip as any, (uid: string, id: number) => ({ uid, id }));
+export const bulkHire = wrap("bulkHire", WF.bulkHire as any, (uid: string, role: string, stars: number, n: number) => ({ uid, role, stars, n }));
+export const bulkFire = wrap("bulkFire", WF.bulkFire as any, (uid: string, role: string, stars: number, n: number) => ({ uid, role, stars, n }));
+export const setShifts = wrap("setShifts", WF.setShifts as any, (uid: string, shifts: number) => ({ uid, shifts }));
+export const trainCohort = wrap("trainCohort", WF.trainCohort as any, (uid: string, role: string, stars: number) => ({ uid, role, stars }));

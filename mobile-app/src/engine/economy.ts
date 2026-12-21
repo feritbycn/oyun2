@@ -2,6 +2,7 @@ import { CONFIG, LEAGUES, MAX_LEVEL, SECTOR_MAP, STAR_MULT, STAR_REQ, type Leagu
 import { CITY_MAP, cityFx, competitionMult } from "./cities";
 import { countryOfCity, entryCheck } from "./world";
 import { chainStep } from "./production";
+import { effStaff, workforceStep } from "./workforce";
 import { brandBonus, ceoBonus, frCommission, coCommission } from "./brand";
 import { marginSplit } from "./margin";
 import { eventMult, dividendStep, propStep, luxStep, lifeWorth } from "./life";
@@ -48,14 +49,14 @@ export function avgQ(b: Business): number {
 }
 export function staffEff(b: Business): number {
   const min = SECTOR_MAP[b.type].minStaff;
-  if (b.staff < min) return (0.15 + 0.35 * (b.staff / min)) * Math.min(1.3, avgQ(b));
-  return (1 + 0.12 * (b.staff - min)) * avgQ(b);
+  const st = effStaff(b); if (st < min) return (0.15 + 0.35 * (st / min)) * Math.min(1.3, avgQ(b));
+  return (1 + 0.12 * (st - min)) * avgQ(b);
 }
 export function satisfaction(b: Business, unpaid = 0): number {
   const min = SECTOR_MAP[b.type].minStaff;
-  const extra = Math.max(-1, Math.min(3, b.staff - min));
+  const es = effStaff(b), extra = Math.max(-1, Math.min(3, es - min));      // boştaki (istasyonsuz) personel memnuniyeti artırmaz
   let s = 60 + 10 * extra + b.stars * 3;
-  if (b.staff < min) s -= 20;
+  if (es < min) s -= 20;
   if (unpaid > 0) s -= 15;
   return Math.max(0, Math.min(100, s));
 }
@@ -76,8 +77,8 @@ export const levelMult = (lvl: number) => 1 + (lvl - 1) * 0.08;
 export function revenueParts(b: Business) {
   const sec = SECTOR_MAP[b.type], min = sec.minStaff;
   const core = sec.revPerDay * ECON.revMult * (ECON.sectorMult[b.type] ?? 1) * levelMult(b.level);
-  const staffPen = b.staff < min ? (0.15 + 0.35 * (b.staff / min)) * Math.min(1.3, avgQ(b)) : 1;
-  const staffBonus = b.staff >= min ? (1 + 0.12 * (b.staff - min)) * avgQ(b) : 1;
+  const st = effStaff(b), staffPen = st < min ? (0.15 + 0.35 * (st / min)) * Math.min(1.3, avgQ(b)) : 1;
+  const staffBonus = st >= min ? (1 + 0.12 * (st - min)) * avgQ(b) : 1;
   const raw = STAR_MULT[b.stars] * staffBonus;
   return { core, levelMult: levelMult(b.level), starMult: STAR_MULT[b.stars], staffBonus, bonus: Math.min(ECON.bonusCap, raw), capped: raw > ECON.bonusCap, staffPen };
 }
@@ -126,11 +127,14 @@ export function opexPerDay(b: Business): number {
   const rentCut = b.lease ? 1 - leaseRentShare(b.type) : 1;
   return rentCut * sec.opexPerDay * ECON.opexMult * (1 + 0.04 * equipOf(b)) * levelMult(b.level) * (1 + 0.05 * (b.stars - 1)) * cityFx(b.city ?? 0, b.type).opex;
 }
+export const ROLE_PAY: Record<string, number> = { kasiyer: 0.95, satis: 1, garson: 0.9, asci: 1.2, mutfak: 0.9, temizlik: 0.85, online: 1, paket: 0.9, kurye: 0.95, depo: 0.9, isci: 0.9, kalite: 1.15, operator: 1.2, muhendis: 1.7, bakim: 1.1, amir: 1.4, yonetici: 1.8 };   // workforce.ROLES.pay ile aynı (döngüsel import olmasın diye burada)
+export const SHIFT_PAYM: Record<number, number> = { 1: 1, 2: 1.1, 3: 1.25 };
 export const wageOf = (b: Business) => CONFIG.workerSalary * ECON.wageMult * cityFx(b.city ?? 0, b.type).wage;
 /** Aylık toplam maaş: ayrıntılı personel kendi yıldız/seviyesine göre, kalanlar genel işçi. */
 export function monthlyPay(b: Business): number {
   const crew = b.crew ?? [], base = wageOf(b);
-  return crew.reduce((a, w) => a + base * workerPay(w), 0) + Math.max(0, b.staff - crew.length) * base;
+  const coh = b.coh ?? []; let cn = 0, cp = 0; for (const c of coh) { cn += c.n; cp += c.n * workerPay({ stars: c.stars, level: c.lvl }) * (ROLE_PAY[c.role] ?? 1); }
+  return (crew.reduce((a, w) => a + base * workerPay(w), 0) + cp * base + Math.max(0, b.staff - crew.length - cn) * base) * (SHIFT_PAYM[Math.min(3, Math.max(1, b.shifts ?? 1))] ?? 1);
 }
 export const salaryPerDay = (b: Business) => monthlyPay(b) / CONFIG.payCycleDays;
 export const netPerDay = (b: Business, day: number, unpaid = 0, comp = 1) => grossPerDay(b, day, unpaid, comp) - (b.paused ? pausedCost(b) : opexPerDay(b)) - salaryPerDay(b);
@@ -271,6 +275,7 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
     }
     if (s.brand) s.brand.ad *= Math.pow(0.97, dt);
     if (s.holding?.ceo) { const w = Math.min(s.holding.cash, s.businesses.filter((b) => b.hold).reduce((a, b) => a + businessValue(b), 0) * 0.00005 * dt); s.holding.cash -= w; tot.opex += w; }
+    { const lost = workforceStep(s, dt, (b, d) => grossPerDay(b, d, s.unpaid, 1)); if (lost > 0) { tot.opex += lost; logDay(s, dayIdx, { opex: lost }); } }
     const chOut = { eq: 0 }; const sv = chainStep(s, dt, (b) => opexPerDay(b), chOut); if (sv > 0) logDay(s, dayIdx, { collected: sv }); if (chOut.eq > 0) { tot.opex += chOut.eq; logDay(s, dayIdx, { opex: chOut.eq }); }
     dividendStep(s, dt); propStep(s, dt); luxStep(s, dt);               // Aşama 10: temettü, kira/gider, lüks bakım (nakitle sınırlı)
     const hq = Math.min(hqFeePerDay(s) * dt, Math.max(0, s.money));          // genel merkez aidatı: nakitle sınırlı, borç yaratmaz
@@ -472,7 +477,8 @@ export function fire(s: GameState, uid: string, workerId?: string): Result {
   if (!b0 || b0.staff <= 0) return fail("Çıkarılacak personel yok");
   const n = clone(s), b = find(n, uid)!, crew = b.crew ?? [];
   if (workerId) { if (!crew.some((w) => w.id === workerId)) return fail("Personel bulunamadı"); b.crew = crew.filter((w) => w.id !== workerId); }
-  else if (b.staff > crew.length) { /* genel işçi */ }
+  else if (b.staff > crew.length + (b.coh ?? []).reduce((a, c) => a + c.n, 0)) { /* genel işçi */ }
+  else if (!crew.length) return fail("Toplu gruptan çıkarmak için 'Toplu yönetim' kullan");
   else b.crew = crew.slice(0, -1);
   b.staff--;
   return { ok: true, s: n, msg: "Personel işten çıkarıldı" };

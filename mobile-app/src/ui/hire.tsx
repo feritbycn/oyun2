@@ -6,6 +6,7 @@ import type { Business, GameState, Worker } from "../engine/types";
 import { Portrait, workerName } from "./avatar";
 import { Icon } from "./icons";
 import { Stars } from "./art";
+import { WorkforcePanel } from "./workforce_ui";
 
 type Act = (r: E.Result, e?: React.MouseEvent, fx?: string) => boolean;
 
@@ -28,6 +29,8 @@ export function HireSheet({ s, uid, close, act }: { s: GameState; uid: string; c
       <SheetHead title="Personel piyasası" sub={`${b.name} · ${b.staff}/${E.staffCap(b)} personel`} close={close} />
       <div className="note">Yıldız ve seviye yükseldikçe verim artar; işe alma ücreti ve aylık maaş da artar. Maaş bu ilin katsayısıyla hesaplanır. Sektörün uzman rolündeki (≥2★) adaylar “Uzman” etiketlidir: verim +%10, maaş +%15.</div>
       {full && <div className="warn">⚠ Personel kapasitesi dolu. İşletmeyi geliştirirsen kapasite artar.</div>}
+      <WorkforcePanel s={s} uid={uid} act={act as any} />
+      <h3>Aday personel</h3>
       {list.map((w) => <Candidate key={w.id} b={b} w={w} money={s.money} full={full} hire={(e) => act(E.hireWorker(s, uid, w.id), e, `-${tl(E.hireFee(b, w))}`)} />)}
       <div style={{ height: 8 }} />
       <ConfirmBtn cls="btn ghost full" label={`Adayları yenile (${tl(E.REFRESH_COST)})`} ask={`${tl(E.REFRESH_COST)} ödeyip 10 yeni aday görmek istiyor musun?`} onYes={() => act(E.refreshMarket(s))} />
