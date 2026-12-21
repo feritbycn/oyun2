@@ -5,6 +5,7 @@ import { chainStep } from "./production";
 import { effStaff, workforceStep } from "./workforce";
 import { onlineStep, onlineTake, onShare } from "./delivery";
 import { revMult, reviewStep } from "./reviews";
+import { estateStep } from "./estate";
 import { factoryStep } from "./factory";
 import { bayiMult, royalty as bayiRoyalty, bayiStep } from "./bayi";
 import { brandBonus, ceoBonus, frCommission, coCommission } from "./brand";
@@ -254,7 +255,7 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
     const dayIdx = Math.floor(s.day);
     const boost = (s.boostUntil ?? 0) > s.day ? 2 : 1;
     const cm = compMap(s);
-    onlineStep(s, dt); reviewStep(s, dt); bayiStep(s, dt);                         // Aşama 9: online sipariş/kurye akışı (teslim geliri ve araç gideri aşağıda aynı %25 marj yolundan geçer)
+    onlineStep(s, dt); reviewStep(s, dt); bayiStep(s, dt); estateStep(s, dt);                         // Aşama 9: online sipariş/kurye akışı (teslim geliri ve araç gideri aşağıda aynı %25 marj yolundan geçer)
     for (const b of s.businesses) {
       const olt = onlineTake(b);
       const base = grossPerDay(b, s.day, s.unpaid, compOf(cm, b)) * dt * eventMult(s.day, b.type, b.city ?? 0) * (1 - onShare(b));      // Aşama 10: olay etkisi (±%15 tavan)

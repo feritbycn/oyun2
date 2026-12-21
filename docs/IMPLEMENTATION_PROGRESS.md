@@ -16,6 +16,7 @@ Dal: `feature/20-asama-gelistirme`. Durumlar: TAMAMLANDI / DEVAM EDİYOR / BLOKE
 | 11 | Bayilik, marka, holding | DEVAM EDİYOR (kurgusal bayilik, royalty/indirim, kendi marka şartları, devir, muhafazakâr değerleme testli; oyuncular arası katalog/SLA, zincir tedariği, holding konsolidasyonu yok — `ASAMA20_11.md`) |
 | 12 | Fabrika, hat, lojistik | DEVAM EDİYOR (hatlar, işgücü darboğazı, fire/lot/geri çağırma, kendi filo, rapor testli; oyuncular arası toptan pazar/escrow, tesis kira bağı, üretim planlayıcı yok — `ASAMA20_12.md`) |
 | 13 | Profil, servet, gizlilik, yatırım | DEVAM EDİYOR (profil API/ACL, gizlilik, muhafazakâr servet, ticari mülk yasağı, prestij testli; sıralama eski servete bağlı, vitrin/galeri/rozet yok — `ASAMA20_13.md`) |
-| 14–20 | … | BEKLİYOR |
+| 14 | Evler, araç koleksiyonu | DEVAM EDİYOR (10 ev + 40 araç sprite bağlı, konum/havuz katsayıları, yükseltme, giderler, değer kaybı/satış, kredi kapısı testli; seviye başına görsel ve profil vitrin yok — `ASAMA20_14.md`) |
+| 15–20 | … | BEKLİYOR |
 
 Genel ilerleme: gerçekten tamamlanan 1/20 (%5).

@@ -31,6 +31,7 @@ import { Portrait, workerName } from "./avatar";
 const BankSheet = lazy(() => import("./bankui").then((m) => ({ default: m.BankSheet })));
 const ChainSheet = lazy(() => import("./chain").then((m) => ({ default: m.ChainSheet })));
 const ContractsSheet = lazy(() => import("./chain").then((m) => ({ default: m.ContractsSheet })));
+import { EstateSheet } from "./estate_ui";
 import { PrivacyCard } from "./player_profile";
 const BrandSheet = lazy(() => import("./brandui").then((m) => ({ default: m.BrandSheet })));
 const LifeSheet = lazy(() => import("./lifeui").then((m) => ({ default: m.LifeSheet })));
@@ -41,7 +42,7 @@ const MarketSheet = lazy(() => import("./marketui").then((m) => ({ default: m.Ma
 const TradeSheet = lazy(() => import("./tradeui").then((m) => ({ default: m.TradeSheet })));
 import { BuildingArt, LeagueBadge, SceneArt, Stars } from "./art";
 
-type Sheet = null | { k: "cw" } | { k: "weekly" } | { k: "chat2" } | { k: "life" } | { k: "pazar" } | { k: "brand" } | { k: "chain"; uid: string } | { k: "contracts" } | { k: "trade"; uid: string } | { k: "bank"; amount?: number } | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
+type Sheet = null | { k: "cw" } | { k: "weekly" } | { k: "chat2" } | { k: "life" } | { k: "estate" } | { k: "pazar" } | { k: "brand" } | { k: "chain"; uid: string } | { k: "contracts" } | { k: "trade"; uid: string } | { k: "bank"; amount?: number } | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
 type Fx = { id: number; x: number; y: number; text: string };
 const NAVKEY: Record<string, any> = { home: "home", work: "work", map: "map", clan: "clan", profile: "profile" };
 const SEGKEY: Record<string, any> = { home: "home", biz: "companies", staff: "staff", map: "map", tasks: "tasks", rank: "ranking", clan: "clan", social: "chat", profile: "profile" };
@@ -200,6 +201,7 @@ export default function App() {
       {sheet?.k === "cw" && <ClanWarSheet close={() => setSheet(null)} say={say} />}
       {sheet?.k === "weekly" && <WeeklySheet close={() => setSheet(null)} />}
       {sheet?.k === "chat2" && <Chat2Sheet close={() => setSheet(null)} say={say} />}
+      {sheet?.k === "estate" && <EstateSheet s={s} close={() => setSheet(null)} act={act} />}
       {sheet?.k === "life" && <LifeSheet s={s} close={() => setSheet(null)} act={act} />}
       {sheet?.k === "pazar" && <MarketSheet s={s} close={() => setSheet(null)} say={say} />}
       {sheet?.k === "brand" && <BrandSheet s={s} close={() => setSheet(null)} act={act} say={say} />}
@@ -465,6 +467,7 @@ function ProfileTab({ s, setSheet }: { s: GameState; setSheet: (x: Sheet) => voi
       <small style={{ color: "var(--mut)" }}>Türkçe ve İngilizce ana diller; diğer dillerin çevirileri yapay zekâ üretimidir ve anadil denetimi bekler.</small></div>
     <PrivacyCard />
     <div className="card"><button className="btn full" onClick={() => setSheet({ k: "profile" })}>Profil kartım</button>
+      <button className="btn ghost full" onClick={() => setSheet({ k: "estate" })}>🏠 Evler &amp; Araçlar</button>
       <button className="btn ghost full" onClick={() => setSheet({ k: "bank" })}>Banka</button>
       <button className="btn ghost full" onClick={() => setSheet({ k: "shop" })}>Mağaza</button>
       <button className="btn ghost full" onClick={() => setSheet({ k: "settings" })}>{tr("settings")}</button></div>

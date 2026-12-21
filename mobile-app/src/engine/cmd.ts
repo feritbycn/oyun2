@@ -1,3 +1,4 @@
+import * as ES from "./estate";
 import * as FA from "./factory";
 import * as BY from "./bayi";
 import * as BR from "./brand";
@@ -54,6 +55,15 @@ export const propUpgrade = wrap("propUpgrade", L.propUpgrade, (id: number) => ({
 export const propLease = wrap("propLease", L.propLease, (id: number) => ({ id }));
 export const luxBuy = wrap("luxBuy", L.luxBuy, (id: string) => ({ id }));
 export const luxSell = wrap("luxSell", L.luxSell, (id: string) => ({ id }));
+export const buyHome = wrap("buyHome", ES.buyHome, (model: string, city: number, loc: string, pool: boolean) => ({ model, city, loc, pool }));
+export const setResidence = wrap("setResidence", ES.setResidence, (id: number) => ({ id }));
+export const upgradeHome = wrap("upgradeHome", ES.upgradeHome, (id: number) => ({ id }));
+export const sellHome = wrap("sellHome", ES.sellHome, (id: number) => ({ id }));
+export const buyCar = wrap("buyCar", ES.buyCar, (fam: string, tier: number) => ({ fam, tier }));
+export const serviceCar = wrap("serviceCar", ES.serviceCar, (id: number) => ({ id }));
+export const upgradeCar = wrap("upgradeCar", ES.upgradeCar, (id: number) => ({ id }));
+export const sellCar = wrap("sellCar", ES.sellCar, (id: number) => ({ id }));
+export const payEstateArrears = wrap("payEstateArrears", ES.payArrears, () => ({}));
 export const addLine = wrap("addLine", FA.addLine, (uid: string) => ({ uid }));
 export const recallLot = wrap("recallLot", FA.recallLot, (uid: string, ref: string) => ({ uid, ref }));
 export const buyTruck = wrap("buyTruck", FA.buyTruck, (uid: string, model: string) => ({ uid, model }));

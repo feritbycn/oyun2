@@ -1,4 +1,5 @@
 // Aşama 2: sunucu otoriteli oyun durumu. Motor (mobile-app/src/engine) istemciyle AYNI koddur; istemci yalnız emir gönderir.
+import * as ES from "../../mobile-app/src/engine/estate";
 import * as FA from "../../mobile-app/src/engine/factory";
 import * as BY from "../../mobile-app/src/engine/bayi";
 import type { FastifyInstance } from "fastify";
@@ -59,6 +60,15 @@ export const COMMANDS: Record<string, [z.ZodTypeAny, (s: GameState, a: any, now:
   shipGoods: [z.object({ fromUid: str, toUid: str, pid: str, qty: z.number().int().positive().max(1000000) }), (s, a) => PR.shipGoods(s, a.fromUid, a.toUid, a.pid, a.qty) as R],
   acceptContract: [z.object({ id: str }), (s, a) => PR.acceptContract(s, a.id) as R],
   deliver: [z.object({ id: str, uid: str, qty: z.number().int().positive().max(1000000) }), (s, a) => PR.deliver(s, a.id, a.uid, a.qty) as R],
+  buyHome: [z.object({ model: str, city: z.number().int().min(1).max(200), loc: str, pool: z.boolean() }), (s, a) => ES.buyHome(s, a.model, a.city, a.loc, a.pool) as R],
+  setResidence: [z.object({ id: z.number().int().positive() }), (s, a) => ES.setResidence(s, a.id) as R],
+  upgradeHome: [z.object({ id: z.number().int().positive() }), (s, a) => ES.upgradeHome(s, a.id) as R],
+  sellHome: [z.object({ id: z.number().int().positive() }), (s, a) => ES.sellHome(s, a.id) as R],
+  buyCar: [z.object({ fam: str, tier: z.number().int().min(1).max(4) }), (s, a) => ES.buyCar(s, a.fam, a.tier) as R],
+  serviceCar: [z.object({ id: z.number().int().positive() }), (s, a) => ES.serviceCar(s, a.id) as R],
+  upgradeCar: [z.object({ id: z.number().int().positive() }), (s, a) => ES.upgradeCar(s, a.id) as R],
+  sellCar: [z.object({ id: z.number().int().positive() }), (s, a) => ES.sellCar(s, a.id) as R],
+  payEstateArrears: [z.object({}), (s) => ES.payArrears(s) as R],
   addLine: [z.object({ uid: str }), (s, a) => FA.addLine(s, a.uid) as R],
   recallLot: [z.object({ uid: str, ref: z.string().max(30) }), (s, a) => FA.recallLot(s, a.uid, a.ref) as R],
   buyTruck: [z.object({ uid: str, model: str }), (s, a) => FA.buyTruck(s, a.uid, a.model) as R],
