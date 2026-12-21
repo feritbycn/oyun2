@@ -39,7 +39,7 @@ export function createBrand(s: GameState, name: string, color: string, logo: str
 }
 export function linkBranch(s: GameState, uid: string, on: boolean): R {
   if (!s.brand) return fail("Önce marka kur"); const n = clone(s), b = n.businesses.find((x) => x.uid === uid); if (!b) return fail("İşletme bulunamadı");
-  if (b.fr) return fail("Franchise alınan şube kendi markana bağlanamaz");
+  if (b.fr) return fail("Franchise alınan şube kendi markana bağlanamaz"); if (b.co && on) return fail("Ortak şirket işletmesi markaya bağlanamaz");
   b.brand = on || undefined; return { ok: true, s: n, msg: on ? "Şube markaya bağlandı" : "Şube markadan ayrıldı" };
 }
 export const adBonus = (s: GameState) => Math.min(BRAND.adMax, (s.brand?.ad ?? 0) / 1e7);
@@ -76,7 +76,7 @@ export function createHolding(s: GameState, name: string): R {
 }
 export function holdAssign(s: GameState, uid: string, on: boolean): R {
   if (!s.holding) return fail("Önce holding kur"); const n = clone(s), b = n.businesses.find((x) => x.uid === uid); if (!b) return fail("İşletme bulunamadı");
-  if (b.fr) return fail("Franchise alınan şube iştirak yapılamaz"); b.hold = on || undefined; return { ok: true, s: n, msg: on ? "İştirak yapıldı: net kazanç holding kasasına akar" : "İştirakten çıkarıldı" };
+  if (b.fr) return fail("Franchise alınan şube iştirak yapılamaz"); if (b.co && on) return fail("Ortak şirket işletmesi iştirak yapılamaz"); b.hold = on || undefined; return { ok: true, s: n, msg: on ? "İştirak yapıldı: net kazanç holding kasasına akar" : "İştirakten çıkarıldı" };
 }
 const pushLog = (n: GameState, kind: string, amount: number) => { n.hlog = [...(n.hlog ?? []), { day: Math.floor(n.day), kind, amount }].slice(-50); };
 /** Kişisel ↔ holding kasası aktarımı. Holding → kişisel: kasanın en çok %25'i, en erken 1 oyun günü arayla (kasa boşaltma/çoklu aktarım koruması). */
@@ -102,4 +102,12 @@ export const ceoBonus = (s: GameState, b: Business) => (s.holding?.ceo && b.hold
 export function frCommission(s: GameState, b: Business, net: number): number {
   if (!b.fr || net <= 0 || b.fr.until < s.day) return 0; const c = Math.round(net * b.fr.pct * 100) / 100;
   s.frAccrued = s.frAccrued ?? {}; s.frAccrued[b.fr.id] = (s.frAccrued[b.fr.id] ?? 0) + c; return c;
+}
+
+/** Ortak şirket payı: ortak şirket işletmesinin net kârı (pozitifse) ortaklara baz puan oranında ayrılır ve ortak başına biriktirilir; kurucuyu düşürür, para YARATMAZ. */
+export const CO_MAX_BP = 4900;
+export function coCommission(s: GameState, b: Business, net: number): number {
+  if (!b.co || net <= 0) return 0; let tot = 0; const ac = (s.coAccrued = s.coAccrued ?? {});
+  for (const p of b.co.p) { const c = Math.round(net * Math.min(p.bp, CO_MAX_BP) / 10000 * 100) / 100; ac[`${b.co.id}:${p.u}`] = (ac[`${b.co.id}:${p.u}`] ?? 0) + c; tot += c; }
+  return tot;
 }

@@ -1,5 +1,6 @@
 export interface Worker { id: string; stars: number; level: number; job: string }
 export interface Business {
+  co?: { id: string; p: { u: string; bp: number }[] };   // Aşama 8: ortak şirket (yalnız sunucu yazar); p = ortaklar ve net kâr payı (baz puan, 10000 = %100)
   crew?: Worker[];      // ayrıntılı personel; staff sayısından az olabilir (kalan: genel işçi)
   uid: string;
   type: string;
@@ -33,6 +34,7 @@ export interface GameState {
   brand?: { name: string; code: string; color: string; logo: string; since: number; ad: number };
   holding?: { name: string; cash: number; since: number; ceo: boolean };
   hlog?: { day: number; kind: string; amount: number }[];
+  coAccrued?: Record<string, number>;   // Aşama 8: ortak şirket → "şirket:ortak" başına ortağa ödenecek birikmiş pay (ortak şirket işletmesinin net kârından düşüldü)
   frAccrued?: Record<string, number>;   // franchise sözleşmesi → marka sahibine ödenecek birikmiş komisyon (zaten franchise alandan düşüldü)
   contracts?: Contract[]; ships?: Ship[]; chainSeq?: number; shipN?: number;
   port?: Record<string, { n: number; cost: number }>; pvol?: { d: number; v: Record<string, number> }; divTotal?: number;   // Aşama 10: sanal borsa

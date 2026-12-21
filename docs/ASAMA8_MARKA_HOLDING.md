@@ -13,3 +13,6 @@
 - Marka itibar puanı sektöre göre ayrıştırılmadı; hizmet/ürün ağacı, franchise teklifleri vitrini (herkese açık liste), profil vitrini, oyun içi haberler, marka logosu işletme tabelası çiziminde (bina grafiğinde) yok; yalnız kartlarda emoji.
 - Holding: şehir müdürü/bölge müdürü yok; yeni fabrika/AVM prestij görevleri yok.
 - Hepsi PGlite ile test edildi; gerçek PostgreSQL ve iki cihazla gerçek zamanlı deneme yok.
+
+## Tamamlama turu: ortak şirket
+`server/src/company.ts`, migration 020, `server/test/company.test.ts`, motor `coCommission`. Kurucu BİR işletmesinin net kârından 1–4 ortağa sabit pay verir (toplam ≤%49, kurucu çoğunlukta). Ortak davetle girer ve giriş bedelini kurucuya öder (atomik, iki taraflı defter). Pay net kârdan ayrılıp ortak başına birikir (para yaratılmaz; testle doğrulandı); ortak payını tahsil eder (çift tahsilat yok). Ortak ayrılırsa/fesihte giriş bedeli iade edilmez, biriken pay tahsil edilebilir. Ortak şirket işletmesi satılamaz, markaya/holdinge/franchise'a bağlanamaz. **Eksik:** ortak kasa/ortak işletme alımı yok; pay sabit (oylama ile değişmez); giriş bedeli adil fiyat denetimi yok (iki taraf kendi ayarlar, bu yüzden hesap-hesap para aktarımı için kullanılabilir — pazar/franchise ile aynı limit yok; kötüye kullanım riski, `/admin/market/suspicious` benzeri denetim eklenmedi); arayüz cihazda denenmedi.

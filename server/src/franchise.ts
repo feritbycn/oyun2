@@ -49,7 +49,7 @@ export async function franchiseRoutes(app: FastifyInstance, now: () => number, r
       const rows = await lockBoth(t, c.owner_id, uid); if (!rows) return rep.code(422).send({ error: "Oyun durumu bulunamadı" });
       const nowMs = now(), ob = advanceTo(rows[c.owner_id].state, nowMs), fb = advanceTo(rows[uid].state, nowMs), fee = Number(c.fee);
       const biz = fb.businesses.find((x) => x.uid === b.data.biz_uid); if (!biz) return rep.code(422).send({ error: "Şube bulunamadı" });
-      if (biz.fr || biz.hold || biz.brand) return rep.code(422).send({ error: "Bu şube franchise için uygun değil (markalı/iştirak/zaten franchise)" });
+      if (biz.fr || biz.hold || biz.brand || biz.co) return rep.code(422).send({ error: "Bu şube franchise için uygun değil (markalı/iştirak/zaten franchise)" });
       if (fb.money < fee) return rep.code(422).send({ error: "Yetersiz nakit" });
       if (fee > E.netWorth(fb) * 0.10 + 1000) return rep.code(422).send({ error: "Giriş ücreti net servetinin %10'unu aşamaz (koruma)" });
       const before = { f: structuredClone(fb), o: structuredClone(ob) };

@@ -2,7 +2,7 @@ import { CONFIG, LEAGUES, MAX_LEVEL, SECTOR_MAP, STAR_MULT, STAR_REQ, type Leagu
 import { CITY_MAP, cityFx, competitionMult } from "./cities";
 import { countryOfCity, entryCheck } from "./world";
 import { chainStep } from "./production";
-import { brandBonus, ceoBonus, frCommission } from "./brand";
+import { brandBonus, ceoBonus, frCommission, coCommission } from "./brand";
 import { eventMult, dividendStep, propStep, luxStep, lifeWorth } from "./life";
 import { bankStep, debtOf, depositsTotal } from "./bank";
 import { syncBank } from "./bankops";
@@ -246,7 +246,7 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
       const bm = (b.brand ? brandBonus(s) : 0) + ceoBonus(s, b);      // marka/CEO bonusu: küçük ve sınırlı (Aşama 8)
       const gross = base * (1 + bm) + bonus;
       const net0 = gross - ox;
-      const fc = frCommission(s, b, net0), net = net0 - fc;            // franchise komisyonu yalnız net kârdan
+      const fc0 = frCommission(s, b, net0), cc = coCommission(s, b, net0 - fc0), fc = fc0 + cc, net = net0 - fc;            // franchise komisyonu ve ortak şirket payı yalnız net kârdan
       tot.revenue += gross; tot.opex += ox + fc;
       logDay(s, dayIdx, { income: gross, opex: ox + fc, collected: net });
       if (b.hold && s.holding) s.holding.cash += net; else s.money += net;      // iştirak: net kasası holdinge akar
@@ -537,6 +537,7 @@ export function adBoost(s: GameState, now: number): Result {
 export function sell(s: GameState, uid: string): Result {
   const b0 = s.businesses.find((b) => b.uid === uid);
   if (!b0) return fail("İşletme bulunamadı");
+  if (b0.co) return fail("Ortak şirket işletmesi satılamaz: önce ortaklığı feshet");
   const n = clone(s);
   n.money += businessValue(b0);
   n.businesses = n.businesses.filter((b) => b.uid !== uid);
