@@ -23,11 +23,12 @@ describe("Aşama 8 eksiği: ortak şirket", () => {
     const F = await player("kurucu", true), P1 = await player("ortak1"), P2 = await player("ortak2"), X = await player("yabanci");
     expect((await post(F.token, "/v1/company/create", { name: "Çay Ortaklığı", biz_uid: F.uid, partners: [{ to: "ortak1", pct: 30, buy_in: 1000 }, { to: "ortak2", pct: 30, buy_in: 0 }] })).statusCode).toBe(422);       // toplam %60 > %49
     expect((await post(F.token, "/v1/company/create", { name: "Çay Ortaklığı", biz_uid: "yok", partners: [{ to: "ortak1", pct: 20, buy_in: 0 }] })).statusCode).toBe(404);
-    const c = (await post(F.token, "/v1/company/create", { name: "Çay Ortaklığı", biz_uid: F.uid, partners: [{ to: "ortak1", pct: 20, buy_in: 5000 }, { to: "ortak2", pct: 10, buy_in: 0 }] })).json(); expect(c.id).toBeTruthy();
+    expect((await post(F.token, "/v1/company/create", { name: "Aktarim", biz_uid: F.uid, partners: [{ to: "ortak1", pct: 1, buy_in: 900000000 }] })).statusCode).toBe(422);       // para aktarımı için kullanılamaz
+    const c = (await post(F.token, "/v1/company/create", { name: "Çay Ortaklığı", biz_uid: F.uid, partners: [{ to: "ortak1", pct: 20, buy_in: 300 }, { to: "ortak2", pct: 10, buy_in: 0 }] })).json(); expect(c.id).toBeTruthy();
     expect((await post(F.token, "/v1/company/create", { name: "Ikinci", biz_uid: F.uid, partners: [{ to: "ortak1", pct: 5, buy_in: 0 }] })).statusCode).toBe(409);       // aynı işletme tek ortaklık
     expect((await post(X.token, `/v1/company/${c.id}/accept`)).statusCode).toBe(409);       // davetli değil
     const m0 = (await st(P1.id)).money, f0 = (await st(F.id)).money; expect((await post(P1.token, `/v1/company/${c.id}/accept`)).statusCode).toBe(200);
-    expect(m0 - (await st(P1.id)).money).toBeCloseTo(5000, 0); expect((await st(F.id)).money - f0).toBeGreaterThanOrEqual(4999);       // bedel kurucuya geçti
+    expect(m0 - (await st(P1.id)).money).toBeCloseTo(300, 0); expect((await st(F.id)).money - f0).toBeGreaterThanOrEqual(299);       // bedel kurucuya geçti
     expect((await post(P1.token, `/v1/company/${c.id}/accept`)).statusCode).toBe(409);       // çift kabul yok
     expect((await post(P2.token, `/v1/company/${c.id}/accept`)).statusCode).toBe(200);
     // 1 gerçek gün geçer: kurucunun işletmesi kâr üretir, %20 + %10 ortaklara ayrılır

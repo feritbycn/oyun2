@@ -3,6 +3,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { GameState } from "../../mobile-app/src/engine/types";
+import { businessValue } from "../../mobile-app/src/engine/economy";
 import { CO_MAX_BP } from "../../mobile-app/src/engine/brand";
 import type { Db } from "./db.js";
 import { advanceTo, dec, ledger } from "./game.js";
@@ -29,6 +30,7 @@ export async function companyRoutes(app: FastifyInstance, now: () => number, rat
     return db.tx(async (t) => {
       const st = (await t.query<Row>("select state from game_state where user_id=$1", [uid])).rows[0]?.state; const biz = st?.businesses.find((x) => x.uid === b.data.biz_uid);
       if (!biz) throw new HttpErr(404, "İşletme bulunamadı"); if (biz.fr || biz.hold || biz.brand || biz.co) throw new HttpErr(422, "Bu işletme ortaklığa uygun değil (franchise/iştirak/markalı/zaten ortak)");
+      for (const p of b.data.partners) { const cap = Math.round(businessValue(biz) * p.pct / 100 * 2); if (p.buy_in > cap) throw new HttpErr(422, `Giriş bedeli en çok ${cap} TL olabilir (işletme değerinin payının 2 katı) — hesaplar arası para aktarımını önlemek için`); }
       const names = b.data.partners.map((p) => p.to); if (new Set(names).size !== names.length) throw new HttpErr(422, "Aynı ortak iki kez eklenemez");
       const us: { id: string; p: (typeof b.data.partners)[0] }[] = [];
       for (const p of b.data.partners) { const u = (await t.query<{ id: string }>("select id from users where username=$1", [p.to])).rows[0]; if (!u) throw new HttpErr(404, `Oyuncu bulunamadı: ${p.to}`); if (u.id === uid) throw new HttpErr(422, "Kendini ortak ekleyemezsin"); us.push({ id: u.id, p }); }
@@ -52,7 +54,7 @@ export async function companyRoutes(app: FastifyInstance, now: () => number, rat
       const rows = await lock(t, [uid, c.owner_id]), nowMs = now(), me = advanceTo(rows[uid].state, nowMs), ow = advanceTo(rows[c.owner_id].state, nowMs), biz = ow.businesses.find((x) => x.uid === c.biz_uid);
       if (!biz) throw new HttpErr(409, "Kurucunun işletmesi artık yok"); if (biz.fr || biz.hold || biz.brand) throw new HttpErr(409, "İşletme artık ortaklığa uygun değil");
       const sum = (biz.co?.p ?? []).reduce((a, x) => a + x.bp, 0) + p.share_bp; if (sum > CO_MAX_BP) throw new HttpErr(422, "Toplam ortak payı sınırı aşılır");
-      const fee = Number(p.buy_in); if (me.money < fee) throw new HttpErr(422, "Giriş bedeli için nakit yetersiz");
+      const fee = Number(p.buy_in); if (fee > Math.round(businessValue(biz) * p.share_bp / 10000 * 2)) throw new HttpErr(422, "Giriş bedeli işletme değerine göre fazla"); if (me.money < fee) throw new HttpErr(422, "Giriş bedeli için nakit yetersiz");
       const bm = structuredClone(me), bo = structuredClone(ow);
       me.money = r2(me.money - fee); ow.money = r2(ow.money + fee); biz.co = { id: String(c.id), p: [...(biz.co?.p ?? []), { u: uid, bp: p.share_bp }] };
       const vm = Number(rows[uid].version) + 1, vo = Number(rows[c.owner_id].version) + 1; await save(t, uid, me, vm); await save(t, c.owner_id, ow, vo);
