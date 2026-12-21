@@ -16,7 +16,12 @@ const imp = (token: string, save: any) => app.inject({ method: "POST", url: "/v1
 const cmd = (token: string, key: string, type: string, args: any = {}) => app.inject({ method: "POST", url: "/v1/game/cmd", headers: H(token), payload: { key, type, args } });
 const st = async (token: string) => (await app.inject({ method: "GET", url: "/v1/game/state", headers: H(token) })).json();
 const post = (token: string, url: string, payload: any = {}) => app.inject({ method: "POST", url, headers: H(token), payload });
-const fresh = (cash = 1e8) => { const s = E.newGame("T", clock); s.money = cash; s.xp = 1e7; return s; };
+// Aşama 11/20: marka kurma şartı (≥30 gün kârlı geçmiş + yeterli yorum/puan) için yaşlı, iyi puanlı bir işletme tohumlanır
+const fresh = (cash = 1e8) => {
+  let s = E.newGame("T", clock); s.money = cash; s.xp = 1e7;
+  const r: any = E.buyBusiness(s, "bakkal", 34); if (r.ok) { s = r.s; const b = s.businesses[0]; b.founded = s.day - 100; b.totalEarned = 1000; (b as any).rv = { wn: 100, ws: 480, n: 100, sum: 480, last: [], days: [], seen: [] }; }
+  return s;
+};
 async function setup(name: string, cash = 1e8) {
   const u = await user(); await db.query("update users set username=$2 where id=$1", [u.id, name]); await imp(u.token, fresh(cash));
   await cmd(u.token, `k-${name}-buy-1`, "buy", { typeId: "cay", city: 34 }); return u;

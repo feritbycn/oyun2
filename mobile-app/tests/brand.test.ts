@@ -8,6 +8,8 @@ const ok = (r: any): GameState => { expect(r.ok, r.error).toBe(true); return r.s
 function base(types = ["cay", "bakkal", "manav", "kafe", "restoran", "tamir"]) {
   let s = E.newGame("B", 1); s.xp = 1e9; s.money = 1e10;
   types.forEach((t, i) => { s = ok(E.buyBusiness(s, t, 1 + i)); const u = s.businesses[s.businesses.length - 1].uid; for (let k = 0; k < 6; k++) { const r: any = E.hire(s, u); if (r.ok) s = r.s; } });
+  // Aşama 11/20: kendi marka şartı (≥30 gün kârlı geçmiş + yeterli yorum/puan)
+  for (const b of s.businesses) { b.founded = s.day - 100; b.totalEarned = Math.max(b.totalEarned, 1000); (b as any).rv = { wn: 100, ws: 480, n: 100, sum: 480, last: [], days: [], seen: [] }; }
   return s;
 }
 describe("Aşama 8: marka", () => {

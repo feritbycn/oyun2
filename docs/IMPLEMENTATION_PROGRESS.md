@@ -13,6 +13,7 @@ Dal: `feature/20-asama-gelistirme`. Durumlar: TAMAMLANDI / DEVAM EDİYOR / BLOKE
 | 8 | Personel, ölçek, vardiya, hata, maaş | DEVAM EDİYOR (kohort, istasyon darboğazı, vardiya, deterministik hata testli; sigorta/sipariş bağlantısı yok — `ASAMA20_08.md`) |
 | 9 | Online sipariş, kurye, teslimat | DEVAM EDİYOR (sipariş akışı, stok rezerve, ETA, filo, otomasyon testli; batch/B2B araç/V2 saat yok — `ASAMA20_09.md`) |
 | 10 | Memnuniyet, yorum, talep | DEVAM EDİYOR (bileşenler, simüle yorum, Bayesian puan, talep çarpanı testli; oyuncular arası yorum/en iyiler listesi yok — `ASAMA20_10.md`) |
-| 11–20 | … | BEKLİYOR |
+| 11 | Bayilik, marka, holding | DEVAM EDİYOR (kurgusal bayilik, royalty/indirim, kendi marka şartları, devir, muhafazakâr değerleme testli; oyuncular arası katalog/SLA, zincir tedariği, holding konsolidasyonu yok — `ASAMA20_11.md`) |
+| 12–20 | … | BEKLİYOR |
 
 Genel ilerleme: gerçekten tamamlanan 1/20 (%5).

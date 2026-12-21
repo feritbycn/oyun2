@@ -5,6 +5,7 @@ import { chainStep } from "./production";
 import { effStaff, workforceStep } from "./workforce";
 import { onlineStep, onlineTake, onShare } from "./delivery";
 import { revMult, reviewStep } from "./reviews";
+import { bayiMult, royalty as bayiRoyalty, bayiStep } from "./bayi";
 import { brandBonus, ceoBonus, frCommission, coCommission } from "./brand";
 import { marginSplit } from "./margin";
 import { eventMult, dividendStep, propStep, luxStep, lifeWorth } from "./life";
@@ -109,7 +110,7 @@ export function grossPerDay(b: Business, day: number, unpaid = 0, comp = 1): num
   const grow = 1 + Math.min(3, day / 365) * fx.growth;
   const sat = 0.7 + (0.5 * satisfaction(b, unpaid)) / 100;
   const rp = revenueParts(b);
-  return rp.core * rp.bonus * rp.staffPen * (1 + 0.05 * equipOf(b)) * sat * marketFactor(day, sec) * (unpaid > 0 ? 0.9 : 1) * fx.rev * grow * comp * revMult(b);      // Aşama 10: yorum/puan talep çarpanı (Bayesian, yumuşak bantlar)
+  return rp.core * rp.bonus * rp.staffPen * (1 + 0.05 * equipOf(b)) * sat * marketFactor(day, sec) * (unpaid > 0 ? 0.9 : 1) * fx.rev * grow * comp * revMult(b) * bayiMult(b, day);      // Aşama 10: yorum/puan talep çarpanı (Bayesian, yumuşak bantlar)
 }
 /** Bilet (müşteri başı) fiyatı; seviye ve yıldızla büyür. */
 const TICKET: Record<string, number> = { cay: 12, manav: 35, bakkal: 30, aksesuar: 90, yikama: 60, eticaret: 120, kafe: 45, tamir: 150, restoran: 110, market: 70, fastfood: 90, telefon: 180, galeri: 300, kiralama: 900, akaryakit: 400, luxgaleri: 1500, otel: 2500, avm: 150, araba: 20000 };
@@ -252,16 +253,17 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
     const dayIdx = Math.floor(s.day);
     const boost = (s.boostUntil ?? 0) > s.day ? 2 : 1;
     const cm = compMap(s);
-    onlineStep(s, dt); reviewStep(s, dt);                         // Aşama 9: online sipariş/kurye akışı (teslim geliri ve araç gideri aşağıda aynı %25 marj yolundan geçer)
+    onlineStep(s, dt); reviewStep(s, dt); bayiStep(s, dt);                         // Aşama 9: online sipariş/kurye akışı (teslim geliri ve araç gideri aşağıda aynı %25 marj yolundan geçer)
     for (const b of s.businesses) {
       const olt = onlineTake(b);
       const base = grossPerDay(b, s.day, s.unpaid, compOf(cm, b)) * dt * eventMult(s.day, b.type, b.city ?? 0) * (1 - onShare(b));      // Aşama 10: olay etkisi (±%15 tavan)
-      const ox = (b.paused ? pausedCost(b) * dt : Math.min(base, opexPerDay(b) * dt)) * ((s.costCutUntil ?? 0) > s.day ? 0.75 : 1) + olt.cost;
+      let ox = (b.paused ? pausedCost(b) * dt : Math.min(base, opexPerDay(b) * dt)) * ((s.costCutUntil ?? 0) > s.day ? 0.75 : 1) + olt.cost;
       // Gelir artırıcı yalnız BAZ net kârın ek payıdır (ciroyu ikiye katlayıp gideri sabit bırakmaz → kâr 5 kata çıkmaz).
       const ctl = s.ctl && b.city === s.ctl.city && s.lastReal < s.ctl.until ? Math.min(0.05, s.ctl.pct) : 0;       // Aşama 13: şehir hâkimiyeti bonusu (en çok %5, yığılmaz)
       const bonus = (boost > 1 ? Math.max(0, base - ox) * (boost - 1) : 0) + (ctl > 0 ? Math.max(0, base - ox) * ctl : 0);
       const bm = (b.brand ? brandBonus(s) : 0) + ceoBonus(s, b);      // marka/CEO bonusu: küçük ve sınırlı (Aşama 8)
       const gross = Math.max(0, base * (1 + bm) + bonus + olt.rev);
+      ox += bayiRoyalty(b, s.day, gross);                                  // Aşama 11: bayilik royalty'si nakit gider; %25 marj yolundan geçer
       // Aşama 4 (20 aşama): %25 kesin net marj. E = tahakkuk eden işletme gideri + günlük maaş tahakkuku (+ kiralıksa kira tahakkuku); fazlası dengeleme katkısı (sink).
       const Eacc = ox + salaryPerDay(b) * dt + (b.lease?.rent ? (b.lease.rent / CONFIG.payCycleDays) * dt : 0);
       const mg = marginSplit(gross, Eacc), edenge = Math.min(mg.Edenge, Math.max(0, gross - ox));

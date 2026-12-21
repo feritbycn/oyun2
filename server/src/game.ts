@@ -1,4 +1,5 @@
 // Aşama 2: sunucu otoriteli oyun durumu. Motor (mobile-app/src/engine) istemciyle AYNI koddur; istemci yalnız emir gönderir.
+import * as BY from "../../mobile-app/src/engine/bayi";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import * as E from "../../mobile-app/src/engine/economy";
@@ -57,6 +58,11 @@ export const COMMANDS: Record<string, [z.ZodTypeAny, (s: GameState, a: any, now:
   shipGoods: [z.object({ fromUid: str, toUid: str, pid: str, qty: z.number().int().positive().max(1000000) }), (s, a) => PR.shipGoods(s, a.fromUid, a.toUid, a.pid, a.qty) as R],
   acceptContract: [z.object({ id: str }), (s, a) => PR.acceptContract(s, a.id) as R],
   deliver: [z.object({ id: str, uid: str, qty: z.number().int().positive().max(1000000) }), (s, a) => PR.deliver(s, a.id, a.uid, a.qty) as R],
+  signBayi: [z.object({ uid: str, brandId: str }), (s, a) => BY.signBayi(s, a.uid, a.brandId) as R],
+  exitBayi: [z.object({ uid: str }), (s, a) => BY.exitBayi(s, a.uid) as R],
+  renewBayi: [z.object({ uid: str }), (s, a) => BY.renewBayi(s, a.uid) as R],
+  convertToOwnBrand: [z.object({ uid: str }), (s, a) => BY.convertToOwnBrand(s, a.uid) as R],
+  setBrandProfile: [z.object({ sector: str, pack: str, family: str, quality: z.number().int().min(1).max(5) }), (s, a) => BY.setBrandProfile(s, a) as R],
   orderGoods: [z.object({ uid: str, pid: str, qty: z.number().int().positive().max(1000000), supId: str }), (s, a) => SU.orderGoods(s, a.uid, a.pid, a.qty, a.supId) as R],
   setReorder: [z.object({ uid: str, pid: str, min: z.number().int().min(0).max(1e7), qty: z.number().int().min(0).max(1e7), supId: str }), (s, a) => SU.setReorder(s, a.uid, a.pid, a.min, a.qty, a.supId) as R],
   buyEquip: [z.object({ uid: str, model: str }), (s, a) => SU.buyEquip(s, a.uid, a.model) as R],

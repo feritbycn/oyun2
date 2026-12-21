@@ -3,6 +3,7 @@
  * Hepsi OYUN KURGUSUdur: tedarikçiler "NPC"dir, fiyatlar oyun dengesi verisidir. Saf fonksiyonlar; GameState'i klonlayıp döner.
  * Muhasebe yöntemi (tek): ekipman alımı = nakit capex (anında); aşınma payı = doğrusal defter değeri (nakit değil, yalnız gösterim); bakım + enerji = günlük nakit gider (ayrıca amortisman gideri YOKTUR → çift sayım yok).
  */
+import { supplyDisc } from "./bayi";
 import * as PR from "./production";
 import { SECTOR_MAP } from "./data";
 import type { Business, GameState } from "./types";
@@ -37,7 +38,7 @@ function placeOrder(n: GameState, b: Business, pid: string, q: number, supId: st
   if (p.kind === "mamul") return { ok: false, error: "Mamul ürün tedarikçiden alınmaz" }; if (pid === "energy") return { ok: false, error: "Enerji sipariş edilmez" };
   if (!(q >= 1)) return { ok: false, error: "Adet gir" }; if (b.paused) return { ok: false, error: "Faaliyet durdurulmuş" };
   if (PR.invCount(b) + inbound(b) + q > PR.warehouseCap(b)) return { ok: false, error: `Depo kapasitesi ${PR.warehouseCap(b)} (dolu ${PR.invCount(b)}, yolda ${inbound(b)})` };
-  const unit = supUnit(n, pid, sup), cost = money(unit * q); if (cost > freeMoney(n)) return { ok: false, error: "Yetersiz serbest nakit" };
+  const unit = money(supUnit(n, pid, sup) * (1 - supplyDisc(b))), cost = money(unit * q); if (cost > freeMoney(n)) return { ok: false, error: "Yetersiz serbest nakit" };
   const days = leadDays(b.uid, pid, n.day, sup); n.money = money(n.money - cost); n.chainSeq = (n.chainSeq ?? 0) + 1;
   if (days <= 0) { PR.addLot(b, pid, q, unit, n.day); (b.inv![pid][b.inv![pid].length - 1] as any).q = sup.grade; }
   else (b.orders = b.orders ?? []).push({ id: n.chainSeq, pid, qty: q, unit, sup: supId, arrive: n.day + days, q: sup.grade });

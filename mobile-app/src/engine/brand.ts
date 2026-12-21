@@ -6,11 +6,12 @@
  */
 import type { Business, GameState } from "./types";
 import * as E from "./economy";
+import { ownBrandBlockers, valuation } from "./bayi";
 import { SECTOR_MAP } from "./data";
 
 export const BRAND_COLORS = ["#e0682d", "#3b6fe0", "#2f9e6f", "#8a4fe0", "#e0a216", "#16a8c7", "#c63d5a", "#4a5568"] as const;
 export const BRAND_LOGOS = ["🏢", "⭐", "🦅", "🔷", "🌿", "🔥", "⚙️", "🛒", "🍞", "🚚", "💎", "🌐"] as const;   // hazır kütüphane; dosya yükleme yok
-export const BRAND = { minLevel: 8, cost: 50_000, minLen: 3, maxLen: 24, maxBonus: 0.06, adMax: 0.02, qualitySat: 60, adMin: 1000 };
+export const BRAND = { minLevel: 15, cost: 250_000, minLen: 3, maxLen: 24, maxBonus: 0.06, adMax: 0.02, qualitySat: 60, adMin: 1000 };
 export const HOLDING = { minLevel: 30, minBiz: 5, minSectors: 3, minCash: 20_000_000, fee: 2_000_000, outCap: 0.25, outGapDays: 1, ceoFee: 500_000, ceoBonus: 0.03, ceoDaily: 0.00005 };
 const BAD = ["amk", "orospu", "sik", "piç", "yarrak", "fuck", "shit", "nazi", "hitler", "bitch", "porn", "admin", "moderat", "claude", "anthropic", "official"];
 /** İsim moderasyonu: uzunluk, izinli karakter, küfür/taklit listesi. Sunucu aynı kontrolü tekrarlar. */
@@ -29,7 +30,7 @@ type R = E.Result; const fail = (error: string): { ok: false; error: string } =>
 const clone = <T,>(x: T): T => structuredClone(x);
 export function createBrand(s: GameState, name: string, color: string, logo: string): R {
   if (s.brand) return fail("Zaten bir markan var");
-  const lvl = E.playerLevel(s.xp); if (lvl < BRAND.minLevel) return fail(`Marka için seviye ${BRAND.minLevel} gerekli`);
+  const bl = ownBrandBlockers(s); if (bl.length) return fail(bl[0]);
   if (s.businesses.length < 1) return fail("Marka için en az 1 işletme gerekli");
   const pr = nameProblem(name); if (pr) return fail(pr);
   if (!BRAND_COLORS.includes(color as any) || !BRAND_LOGOS.includes(logo as any)) return fail("Geçersiz renk/logo");
@@ -59,7 +60,8 @@ export function chainReport(s: GameState) {
   return { rows, gross: rows.reduce((a, r) => a + r.gross, 0), net: rows.reduce((a, r) => a + r.net, 0), bonus: brandBonus(s) };
 }
 /** Marka değeri yalnız bilgi amaçlı (net servete eklenmez): bağlı şubelerin yıllık net kârının %50'si, işletme değerlerinin %10'unu aşamaz. */
-export function brandValue(s: GameState): number { const r = chainReport(s), cap = 0.1 * s.businesses.filter((b) => b.brand).reduce((a, b) => a + E.businessValue(b), 0); return Math.floor(Math.min(Math.max(0, r.net) * 180, cap)); }
+export function brandValue(s: GameState): number { return valuation(s); }
+export function brandValueOld(s: GameState): number { const r = chainReport(s), cap = 0.1 * s.businesses.filter((b) => b.brand).reduce((a, b) => a + E.businessValue(b), 0); return Math.floor(Math.min(Math.max(0, r.net) * 180, cap)); }
 
 // ---------- holding ----------
 export function holdingCheck(s: GameState): string[] {

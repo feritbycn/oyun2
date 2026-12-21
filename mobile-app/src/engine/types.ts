@@ -31,6 +31,8 @@ export interface Business {
   orders?: { id: number; pid: string; qty: number; unit: number; sup: string; arrive: number; q: "A" | "B" | "C" }[];   // yoldaki tedarik siparişleri (nakit sipariş anında ödenir)
   reorder?: Record<string, { min: number; qty: number; sup: string }>;   // otomatik sipariş eşiği
   reFail?: Record<string, string>;   // otomatik sipariş yapılamadı uyarısı
+  bayi?: unknown;   // Aşama 11/20: kurgusal marka bayiliği (bayi.ts BayiState)
+  rebrand?: unknown;   // bayilikten kendi markaya geçiş (until)
   rv?: unknown;   // Aşama 10/20: yorum/puan durumu (reviews.ts RvState)
   onl?: unknown;   // Aşama 9/20: online sipariş + kurye filosu (delivery.ts OnlineState)
   coh?: { role: string; stars: number; lvl: number; n: number }[];   // Aşama 8/20: toplu personel grupları (kohort)

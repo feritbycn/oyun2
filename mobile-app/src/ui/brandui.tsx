@@ -6,6 +6,7 @@ import { remote } from "../engine/remote";
 import { api } from "../net";
 import { tl } from "../engine/format";
 import { SheetHead } from "./hire";
+import { BayiTab } from "./bayi_ui";
 
 type Act = (r: any, e?: React.MouseEvent, fx?: string) => boolean;
 type Ctr = { id: string; brand_code: string; fee: string; pct: number; term_days: number; status: string; mine_owner: boolean; owner: string; franchisee: string; collected: string; biz_uid: string | null };
@@ -13,7 +14,7 @@ const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
 
 /** Marka · Holding · Franchise. Franchise yalnız sunucu bağlıyken çalışır (başka oyuncuyla sözleşme); çevrimdışıyken gizlenir. */
 export function BrandSheet({ s, close, act, say }: { s: GameState; close: () => void; act: Act; say: (t: string, e?: boolean) => void }) {
-  const [tab, setTab] = useState<"brand" | "hold" | "fr">("brand");
+  const [tab, setTab] = useState<"brand" | "hold" | "fr" | "bayi">("brand");
   const [name, setName] = useState(""), [color, setColor] = useState<string>(B.BRAND_COLORS[0]), [logo, setLogo] = useState<string>(B.BRAND_LOGOS[0]), [amt, setAmt] = useState("100000");
   const [hname, setHname] = useState("");
   const [list, setList] = useState<Ctr[]>([]), [busy, setBusy] = useState(false);
@@ -25,7 +26,8 @@ export function BrandSheet({ s, close, act, say }: { s: GameState; close: () => 
   return (
     <div className="sheet-bg" onClick={close}><div className="sheet" onClick={(e) => e.stopPropagation()}>
       <SheetHead title="Marka & Holding" sub="Sanal oyun parası" close={close} />
-      <div className="seg small">{([["brand", "Marka"], ["hold", "Holding"], ["fr", "Franchise"]] as const).map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <div className="seg small">{([["brand", "Marka"], ["hold", "Holding"], ["fr", "Franchise"], ["bayi", "Bayilik"]] as const).map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
+      {tab === "bayi" && <BayiTab s={s} act={act} />}
       {tab === "brand" && (s.brand ? <>
         <div className="card" style={{ borderLeft: `6px solid ${s.brand.color}` }}><b style={{ fontSize: 20 }}>{s.brand.logo} {s.brand.name}</b><br /><small>Kod: {s.brand.code} · kuruluş gün {s.brand.since + 1}</small></div>
         <div className="kv"><span>Bağlı şube</span><span>{rep.rows.length}</span><span>Günlük ciro / net</span><span>{tl(rep.gross)} / {tl(rep.net)}</span><span>Gelir bonusu</span><span>+%{(B.brandBonus(s) * 100).toFixed(1)} (üst sınır %{(B.BRAND.maxBonus + B.BRAND.adMax) * 100})</span><span>Reklam puanı</span><span>{tl(s.brand.ad)} (günlük %3 söner)</span><span>Marka değeri (bilgi)</span><span>{tl(B.brandValue(s))} · net servete eklenmez</span></div>
