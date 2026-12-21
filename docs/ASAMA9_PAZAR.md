@@ -17,3 +17,6 @@
 
 ## Tamamlama turu
 `POST /v1/market/dispute` (yalnız işlem tarafları, 14 gün, işlem başına 1), admin karar + isteğe bağlı `flagged` (yalnız inceleme kuyruğu; servet silinmez, ban yok), `GET /admin/market/suspicious` (7 günde aynı çift ≥5 işlem, tek yön oranı). Bu bir **şüphe işaretidir, kanıt değil**; cihaz/IP bazlı bağlantı tespiti yok (IP saklanmıyor). Admin HTML 'Pazar itirazları' sekmesi var. Oyuncu tarafı itiraz ekranı ve işletme/araç/ekipman satışı, kargo YAPILMADI.
+
+## Tamamlama turu 2: işletme satışı
+`server/src/bizsale.ts`, migration 023, `server/test/bizsale.test.ts`. İlan verilince işletme satıcının durumundan çıkıp emanete (anlık görüntü) alınır; satılana dek gelir üretmez. Fiyat değerin (%85 yatırım) %60–160'ı; alıcıda seviye/işletme sayısı/ülke girişi şartları aranır (yeni kuruluş XP ödülü verilmez); %5 komisyon yok edilir; iptal veya süre dolunca işletme satıcıya geri döner; marka/holding/franchise/ortak şirket bağlı veya açık pazar ilanlı işletme satılamaz; aynı çift 7 günde ≤2 satış; işlem `market_trades` (kind 'isletme') kaydında (ikili yoğunlaşma denetimi görür). **Bilinen sınırlar:** ilan süresince satıcının net değeri düşer (işletme emanette); işletme borcu/kredisi devredilmez (kredi oyuncuya bağlı); çalışanlar işletmeyle birlikte geçer; araç/ekipman ayrı satışı ve kargo YOK; arayüz cihazda denenmedi.

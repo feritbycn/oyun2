@@ -46,3 +46,21 @@ export function PContractPanel({ s, say }: { s: GameState; say: (m: string) => v
       <small style={{ color: "var(--mut)" }}>Toplam bedel peşin emanete alınır. Süre dolarsa eksik teslim oranında satıcının teminatı sana geçer. Her ödemeden pazar komisyonu (%{Math.round((d.fee_pct ?? 0) * 100)}) kesilir. Fiyat pazar bandı içinde olmalı.</small></div>
   </>);
 }
+
+/** Oyuncular arası işletme satışı: ilanla birlikte işletme emanete alınır (satılana dek gelir üretmez). */
+export function BizSalePanel({ s, say }: { s: GameState; say: (m: string) => void }) {
+  const [d, setD] = useState<any>(null); const [f, setF] = useState({ biz: "", price: "" });
+  const load = () => api<any>("/v1/bizsale").then(setD).catch(() => {}); useEffect(() => { if (online()) load(); }, []);
+  const k = () => "bs-" + Math.random().toString(36).slice(2, 14); const act = async (fn: () => Promise<any>, ok: string) => { try { await fn(); say(ok); load(); } catch (e: any) { say(e.message); } };
+  if (!online() || !d) return null; const sel = s.businesses.find((b) => b.uid === f.biz);
+  return (<>
+    {d.rows.map((r: any) => (<div className="card" key={r.id}><b>{r.name}</b> <small>· {r.sector} · Sv {r.level} · {r.stars}★ · {r.staff} personel · {Number(r.price).toLocaleString("tr-TR")} TL · {r.status} · {r.mine ? "senin ilanın" : `satıcı ${r.seller}`}</small>
+      {r.status === "acik" && !r.mine && <button className="btn" onClick={() => act(() => api(`/v1/bizsale/${r.id}/buy`, "POST", { key: k() }), "İşletme satın alındı")}>Satın al</button>}
+      {r.status === "acik" && r.mine && <button className="btn ghost" onClick={() => act(() => api(`/v1/bizsale/${r.id}/cancel`, "POST"), "İlan iptal, işletme geri geldi")}>İlanı kaldır</button>}</div>))}
+    <div className="card"><b>İşletme sat</b>
+      <select value={f.biz} onChange={(e) => setF({ ...f, biz: e.target.value })}><option value="">İşletme seç</option>{s.businesses.filter((b) => !b.co && !b.fr && !b.hold && !b.brand).map((b) => <option key={b.uid} value={b.uid}>{b.name}</option>)}</select>
+      <input className="txt" inputMode="numeric" placeholder={sel ? `Fiyat (değerin %60–160'ı: ${Math.round(sel.invested * 0.85 * 0.6)} – ${Math.round(sel.invested * 0.85 * 1.6)} TL)` : "Fiyat"} value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} />
+      <button className="btn" disabled={!f.biz || !f.price} onClick={() => act(() => api("/v1/bizsale/list", "POST", { key: k(), biz_uid: f.biz, price: Number(f.price), hours: 48 }), "İlan açıldı (işletme emanette)")}>İlana koy (48 saat)</button>
+      <small style={{ color: "var(--mut)" }}>İlandaki işletme gelir üretmez ve bakım yapılamaz. %{Math.round((d.fee_pct ?? 0) * 100)} komisyon yok edilir. Alıcı seviye ve işletme sınırını sağlamalı. Süre dolarsa işletme sana döner.</small></div>
+  </>);
+}

@@ -9,6 +9,8 @@ await app.listen({ port: config.port, host: "0.0.0.0" });
 // Haftalık sıralama: saatlik kapanış denetimi (çoklu örnekte güvenli: hafta tek sefer kapanır, ödeme kimlik anahtarlıdır).
 import { closeDueWeeks } from "./weekly.js";
 import { sweepContracts } from "./pcontract.js";
+import { sweepSales } from "./bizsale.js";
+setInterval(() => { sweepSales(db, Date.now()).catch((e) => app.log.error(e)); }, 600_000).unref();
 setInterval(() => { sweepContracts(db, Date.now()).catch((e) => app.log.error(e)); }, 600_000).unref();
 setInterval(() => { closeDueWeeks(db, Date.now()).catch((e) => app.log.error(e)); }, 3600_000).unref();
 import { cwTick } from "./clanwar.js";
