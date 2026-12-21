@@ -54,3 +54,34 @@ describe("Aşama 8 eksiği: ortak şirket", () => {
     expect(acc).toBeGreaterThan(0); expect(diff).toBeCloseTo(acc, 1);       // kurucudan düşen = ortağa biriken (yaratma/yok etme yok)
   });
 });
+
+describe("Aşama 10 eksiği: halka arz (kurgusal, oyun parası) ve ikincil devir", () => {
+  it("fiyat bandı, lot sınırları, komisyon yok edilir, temettü payı oranında; ikincil devirde birikmiş pay satıcıya, yeni kâr alıcıya", async () => {
+    const F = await player("arzci", true), A = await player("hisseA"), B = await player("hisseB"), X = await player("hisseX"), Y = await player("hisseY");
+    const val = (await import("../../mobile-app/src/engine/economy")).businessValue((await st(F.id)).businesses[0]); const fair = val / 100;
+    expect((await post(F.token, "/v1/company/ipo", { name: "Çay AŞ", biz_uid: F.uid, pct: 30, price_per_pct: fair * 5, hours: 24 })).statusCode).toBe(422);       // bant dışı
+    expect((await post(F.token, "/v1/company/ipo", { name: "Çay AŞ", biz_uid: F.uid, pct: 60, price_per_pct: fair, hours: 24 })).statusCode).toBe(400);       // >%49
+    const o = (await post(F.token, "/v1/company/ipo", { name: "Çay AŞ", biz_uid: F.uid, pct: 30, price_per_pct: fair, hours: 24 })).json(); expect(o.id).toBeTruthy();
+    expect((await post(F.token, "/v1/company/ipo", { name: "Çay AŞ 2", biz_uid: F.uid, pct: 5, price_per_pct: fair, hours: 24 })).statusCode).toBe(409);       // aynı işletme tek arz
+    expect((await post(F.token, `/v1/company/${o.id}/ipo-buy`, { pct: 5, key: "ipo-key-self-1" })).statusCode).toBe(422);       // kurucu alamaz
+    const f0 = (await st(F.id)).money, a0 = (await st(A.id)).money; const kA = "ipo-key-a-0001";
+    expect((await post(A.token, `/v1/company/${o.id}/ipo-buy`, { pct: 10, key: kA })).statusCode).toBe(200); expect((await post(A.token, `/v1/company/${o.id}/ipo-buy`, { pct: 10, key: kA })).statusCode).toBe(200);       // idempotent
+    expect(a0 - (await st(A.id)).money).toBeCloseTo(10 * fair, 0); expect((await st(F.id)).money - f0).toBeCloseTo(10 * fair * 0.95, 0);       // %5 komisyon yok edildi, çift ödeme yok
+    expect((await post(A.token, `/v1/company/${o.id}/ipo-buy`, { pct: 5, key: "ipo-key-a-0002" })).statusCode).toBe(422);       // kişi başı %10 tavan
+    expect((await post(B.token, `/v1/company/${o.id}/ipo-buy`, { pct: 10, key: "ipo-key-b-0001" })).statusCode).toBe(200);
+    expect((await post(X.token, `/v1/company/${o.id}/ipo-buy`, { pct: 10, key: "ipo-key-x-0001" })).statusCode).toBe(200);
+    expect((await post(X.token, `/v1/company/${o.id}/ipo-buy`, { pct: 1, key: "ipo-key-x-0002" })).statusCode).toBe(409);       // arz bitti (%30 satıldı)
+    clock += 6 * 3600_000; const ca = Number((await post(A.token, `/v1/company/${o.id}/collect`)).json().collected), cb = Number((await post(B.token, `/v1/company/${o.id}/collect`)).json().collected); expect(ca).toBeGreaterThan(0); expect(ca / cb).toBeCloseTo(1, 1);       // eşit pay = eşit temettü
+    // ikincil devir
+    clock += 3 * 3600_000; const sl = (await post(A.token, `/v1/company/${o.id}/stake/list`, { pct: 5, price_per_pct: fair * 5, hours: 12 })).statusCode; expect(sl).toBe(422);       // bant
+    const s1 = (await post(A.token, `/v1/company/${o.id}/stake/list`, { pct: 5, price_per_pct: fair, hours: 12 })).json(); expect(s1.id).toBeTruthy();
+    expect((await post(A.token, `/v1/company/${o.id}/stake/list`, { pct: 6, price_per_pct: fair, hours: 12 })).statusCode).toBe(422);       // elindeki paydan fazlası
+    expect((await post(A.token, `/v1/company/stake/${s1.id}/buy`)).statusCode).toBe(422);       // kendi payı
+    expect((await post(B.token, `/v1/company/stake/${s1.id}/buy`)).statusCode).toBe(422);       // B zaten %10 tutuyor: kişi başı tavan
+    const am = (await st(A.id)).money, bm = (await st(Y.id)).money; expect((await post(Y.token, `/v1/company/stake/${s1.id}/buy`)).statusCode).toBe(200);
+    expect((await st(A.id)).money - am).toBeGreaterThan(5 * fair * 0.95 - 1);       // satış bedeli + biriken temettü satıcıya
+    expect(bm - (await st(Y.id)).money).toBeCloseTo(5 * fair, 0); const fs = await st(F.id); const bp = Object.fromEntries(fs.businesses[0].co.p.map((x: any) => [x.u, x.bp])); expect(bp[A.id]).toBe(500); expect(bp[Y.id]).toBe(500); expect(bp[B.id]).toBe(1000);
+    expect((await post(Y.token, `/v1/company/stake/${s1.id}/buy`)).statusCode).toBe(409);       // tek satış
+    const tot = fs.businesses[0].co.p.reduce((a: number, x: any) => a + x.bp, 0); expect(tot).toBe(3000);       // toplam pay korunur
+  });
+});

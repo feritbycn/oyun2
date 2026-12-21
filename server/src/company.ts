@@ -89,4 +89,72 @@ export async function companyRoutes(app: FastifyInstance, now: () => number, rat
     await save(t, uid, s, Number(ow.version) + 1); await t.query("update companies set status='dissolved' where id=$1", [c.id]); await t.query("update company_partners set status='left' where company_id=$1 and status='invited'", [c.id]);
     return { ok: true, note: "Ortaklar biriken paylarını tahsil edebilir; giriş bedelleri iade edilmez" };
   })));
+
+  // ===== Halka arz (kurgusal; yalnız oyun parası): kurucu net kâr payını %1'lik lotlarla ve fiyat bandında satar =====
+  const IPO = { lo: 0.6, hi: 1.6, fee: 0.05, maxHolders: 20, perHolderBp: 1000, hoursMax: 168 };
+  const upsertHolder = async (t: Db, cid: string, uid: string, addBp: number, buyIn: number) => {
+    await t.query("insert into company_partners(company_id, user_id, share_bp, buy_in, status) values ($1,$2,$3,$4,'active') on conflict (company_id, user_id) do update set share_bp = company_partners.share_bp + $3, buy_in = company_partners.buy_in + $4, status='active'", [cid, uid, addBp, dec(buyIn)]);
+  };
+  app.post("/v1/company/ipo", { ...pre, ...lim(5) }, guard(async (req) => {
+    const b = z.object({ name: z.string().trim().min(3).max(40), biz_uid: z.string().min(1).max(40), pct: z.number().int().min(1).max(49), price_per_pct: z.number().positive().max(1e12), hours: z.number().int().min(1).max(IPO.hoursMax) }).safeParse(req.body);
+    if (!b.success) throw new HttpErr(400, "Ad 3–40, pay %1–49, süre 1–168 saat"); const uid = uidOf(req);
+    return db.tx(async (t) => {
+      const biz = (await t.query<Row>("select state from game_state where user_id=$1", [uid])).rows[0]?.state.businesses.find((x) => x.uid === b.data.biz_uid); if (!biz) throw new HttpErr(404, "İşletme bulunamadı");
+      if (biz.fr || biz.hold || biz.brand || biz.co) throw new HttpErr(422, "Bu işletme halka arza uygun değil (franchise/iştirak/markalı/zaten ortak)");
+      const fair = businessValue(biz) / 100; if (b.data.price_per_pct < fair * IPO.lo || b.data.price_per_pct > fair * IPO.hi) throw new HttpErr(422, `%1 pay fiyatı ${Math.round(fair * IPO.lo)} – ${Math.round(fair * IPO.hi)} TL aralığında olmalı (işletme değerinin %1'i ±)`);
+      try { const r = await t.query<any>("insert into companies(name, owner_id, biz_uid, ipo_price_pct, ipo_left_bp, ipo_until) values ($1,$2,$3,$4,$5,$6) returning id", [b.data.name, uid, b.data.biz_uid, dec(b.data.price_per_pct), b.data.pct * 100, new Date(now() + b.data.hours * 3600_000).toISOString()]); return { id: String(r.rows[0].id) }; }
+      catch { throw new HttpErr(409, "Bu işletme için aktif bir ortaklık/halka arz var"); }
+    });
+  }));
+  app.post("/v1/company/:id/ipo-buy", { ...pre, ...lim(20) }, guard(async (req) => {
+    const b = z.object({ pct: z.number().int().min(1).max(10), key: z.string().min(8).max(64).regex(/^[\w-]+$/) }).safeParse(req.body); const id = String((req.params as any).id); if (!b.success || !/^\d+$/.test(id)) throw new HttpErr(400, "Pay %1–10");
+    const uid = uidOf(req);
+    return db.tx(async (t) => {
+      const kk = `ipo:${b.data.key}`, dup = (await t.query<any>("select response from market_idem where user_id=$1 and key=$2", [uid, kk])).rows[0]; if (dup) return dup.response;
+      const c = await co(t, id); if (c.status !== "active" || !c.ipo_price_pct) throw new HttpErr(409, "Halka arz açık değil"); if (c.owner_id === uid) throw new HttpErr(422, "Kurucu kendi arzından alamaz");
+      if (new Date(c.ipo_until).getTime() <= now()) throw new HttpErr(409, "Halka arz süresi doldu"); const bp = b.data.pct * 100; if (bp > c.ipo_left_bp) throw new HttpErr(409, `Arzda yalnız %${c.ipo_left_bp / 100} kaldı`);
+      const mine = Number((await t.query<any>("select coalesce(sum(share_bp),0) s from company_partners where company_id=$1 and user_id=$2 and status='active'", [id, uid])).rows[0].s); if (mine + bp > IPO.perHolderBp) throw new HttpErr(422, `Bir oyuncu en fazla %${IPO.perHolderBp / 100} pay tutabilir`);
+      const holders = Number((await t.query<any>("select count(*) n from company_partners where company_id=$1 and status='active'", [id])).rows[0].n); if (!mine && holders >= IPO.maxHolders) throw new HttpErr(422, "Pay sahibi sınırı doldu");
+      const price = r2(b.data.pct * Number(c.ipo_price_pct)), fee = r2(price * IPO.fee), rows = await lock(t, [uid, c.owner_id]), nowMs = now(), me = advanceTo(rows[uid].state, nowMs), ow = advanceTo(rows[c.owner_id].state, nowMs), biz = ow.businesses.find((x) => x.uid === c.biz_uid);
+      if (!biz) throw new HttpErr(409, "Kurucunun işletmesi artık yok"); if (me.money < price) throw new HttpErr(422, "Yetersiz nakit");
+      const bm = structuredClone(me), bo = structuredClone(ow); me.money = r2(me.money - price); ow.money = r2(ow.money + price - fee);
+      biz.co = biz.co ?? { id: String(c.id), p: [] }; const ex = biz.co.p.find((x) => x.u === uid); if (ex) ex.bp += bp; else biz.co.p.push({ u: uid, bp });
+      const vm = Number(rows[uid].version) + 1, vo = Number(rows[c.owner_id].version) + 1; await save(t, uid, me, vm); await save(t, c.owner_id, ow, vo);
+      await ledger(t, uid, "company", "ipo_buy", `ipo-b-${id}-${b.data.key}`, bm, me, vm, { company: id, pct: b.data.pct, price }); await ledger(t, c.owner_id, "company", "ipo_proceeds", `ipo-p-${id}-${uid}-${b.data.key}`, bo, ow, vo, { company: id, from: uid, price, fee });
+      await upsertHolder(t, id, uid, bp, price); await t.query("update companies set ipo_left_bp = ipo_left_bp - $2 where id=$1", [id, bp]);
+      const out = { ok: true, pct: b.data.pct, price }; await t.query("insert into market_idem(user_id, key, response) values ($1,$2,$3)", [uid, kk, JSON.stringify(out)]); return out;
+    });
+  }));
+  /** İkincil devir: pay sahibi payını (tamamını ya da bir kısmını) fiyat bandında satışa koyar; satışta birikmiş payı satıcıya tahsil edilir, pay alıcıya geçer. */
+  app.post("/v1/company/:id/stake/list", { ...pre, ...lim(10) }, guard(async (req) => {
+    const b = z.object({ pct: z.number().int().min(1).max(10), price_per_pct: z.number().positive().max(1e12), hours: z.number().int().min(1).max(IPO.hoursMax) }).safeParse(req.body); const id = String((req.params as any).id); if (!b.success || !/^\d+$/.test(id)) throw new HttpErr(400, "invalid"); const uid = uidOf(req);
+    return db.tx(async (t) => { const c = await co(t, id), p = (await t.query<any>("select share_bp from company_partners where company_id=$1 and user_id=$2 and status='active' for update", [id, uid])).rows[0]; if (!p) throw new HttpErr(403, "Pay sahibi değilsin");
+      const listed = Number((await t.query<any>("select coalesce(sum(bp),0) s from company_stakes where company_id=$1 and seller_id=$2 and status='acik'", [id, uid])).rows[0].s); if (listed + b.data.pct * 100 > p.share_bp) throw new HttpErr(422, "Elindeki paydan fazlasını satışa koyamazsın");
+      const st = (await t.query<{ state: GameState }>("select state from game_state where user_id=$1", [c.owner_id])).rows[0]?.state, biz = st?.businesses.find((x) => x.uid === c.biz_uid); if (!biz) throw new HttpErr(409, "Şirketin işletmesi yok");
+      const fair = businessValue(biz) / 100; if (b.data.price_per_pct < fair * IPO.lo || b.data.price_per_pct > fair * IPO.hi) throw new HttpErr(422, `%1 pay fiyatı ${Math.round(fair * IPO.lo)} – ${Math.round(fair * IPO.hi)} TL aralığında olmalı`);
+      const r = await t.query<any>("insert into company_stakes(company_id, seller_id, bp, price, expires_at) values ($1,$2,$3,$4,$5) returning id", [id, uid, b.data.pct * 100, dec(b.data.pct * b.data.price_per_pct), new Date(now() + b.data.hours * 3600_000).toISOString()]); return { id: String(r.rows[0].id) }; });
+  }));
+  app.post("/v1/company/stake/:sid/buy", { ...pre, ...lim(20) }, guard(async (req) => {
+    const sid = String((req.params as any).sid); if (!/^\d+$/.test(sid)) throw new HttpErr(400, "invalid"); const uid = uidOf(req);
+    return db.tx(async (t) => {
+      const x = (await t.query<any>("select * from company_stakes where id=$1 for update", [sid])).rows[0]; if (!x || x.status !== "acik" || new Date(x.expires_at).getTime() <= now()) throw new HttpErr(409, "Satış geçerli değil"); if (x.seller_id === uid) throw new HttpErr(422, "Kendi payını alamazsın");
+      const c = await co(t, String(x.company_id)); if (c.status !== "active") throw new HttpErr(409, "Şirket kapalı"); const sp = (await t.query<any>("select share_bp from company_partners where company_id=$1 and user_id=$2 and status='active' for update", [c.id, x.seller_id])).rows[0]; if (!sp || sp.share_bp < x.bp) throw new HttpErr(409, "Satıcının payı artık yetmiyor");
+      const mine = Number((await t.query<any>("select coalesce(sum(share_bp),0) s from company_partners where company_id=$1 and user_id=$2 and status='active'", [c.id, uid])).rows[0].s); if (mine + x.bp > IPO.perHolderBp) throw new HttpErr(422, `Bir oyuncu en fazla %${IPO.perHolderBp / 100} pay tutabilir`);
+      if (!mine && uid !== c.owner_id) { const h = Number((await t.query<any>("select count(*) n from company_partners where company_id=$1 and status='active'", [c.id])).rows[0].n); if (h >= IPO.maxHolders) throw new HttpErr(422, "Pay sahibi sınırı doldu"); }
+      if (uid === c.owner_id) throw new HttpErr(422, "Kurucu pay satın alamaz");
+      await collectIn(t, c, x.seller_id);       // satıcının biriken payı önce kendisine ödenir (alıcı eski kârı almaz)
+      const price = Number(x.price), fee = r2(price * IPO.fee), rows = await lock(t, [uid, x.seller_id, c.owner_id]), nowMs = now(), me = advanceTo(rows[uid].state, nowMs), sl = advanceTo(rows[x.seller_id].state, nowMs), ow = advanceTo(rows[c.owner_id].state, nowMs), biz = ow.businesses.find((y) => y.uid === c.biz_uid);
+      if (!biz?.co) throw new HttpErr(409, "Şirket işletmesi yok"); if (me.money < price) throw new HttpErr(422, "Yetersiz nakit");
+      const bm = structuredClone(me), bs = structuredClone(sl); me.money = r2(me.money - price); sl.money = r2(sl.money + price - fee);
+      const sx = biz.co.p.find((y) => y.u === x.seller_id)!; sx.bp -= x.bp; if (sx.bp <= 0) biz.co.p = biz.co.p.filter((y) => y.u !== x.seller_id); const bx = biz.co.p.find((y) => y.u === uid); if (bx) bx.bp += x.bp; else biz.co.p.push({ u: uid, bp: x.bp });
+      const vm = Number(rows[uid].version) + 1, vs = Number(rows[x.seller_id].version) + 1, vo = Number(rows[c.owner_id].version) + 1; await save(t, uid, me, vm); await save(t, x.seller_id, sl, vs); await save(t, c.owner_id, ow, vo);
+      await ledger(t, uid, "company", "stake_buy", `stk-b-${sid}`, bm, me, vm, { stake: sid, price }); await ledger(t, x.seller_id, "company", "stake_sell", `stk-s-${sid}`, bs, sl, vs, { stake: sid, price, fee });
+      await t.query("update company_partners set share_bp = share_bp - $3, status = case when share_bp - $3 <= 0 then 'left' else status end where company_id=$1 and user_id=$2", [c.id, x.seller_id, x.bp]); await upsertHolder(t, String(c.id), uid, x.bp, price);
+      await t.query("update company_stakes set status='satildi', buyer_id=$2, closed_at=$3 where id=$1", [sid, uid, new Date(now()).toISOString()]);
+      await t.query("insert into market_trades(listing_id, buyer_id, seller_id, pid, qty, unit_price, fee, kind) values (null,$1,$2,$3,$4,$5,$6,'hisse')", [uid, x.seller_id, `co:${c.id}`, x.bp / 100, dec(price / (x.bp / 100)), dec(fee)]); return { ok: true };
+    });
+  }));
+  app.post("/v1/company/stake/:sid/cancel", { ...pre, ...lim(10) }, guard(async (req) => { const r = await db.query("update company_stakes set status='iptal', closed_at=$3 where id=$1 and seller_id=$2 and status='acik' returning 1", [String((req.params as any).sid), uidOf(req), new Date(now()).toISOString()]); if (!r.rows.length) throw new HttpErr(409, "Satış geçerli değil"); return { ok: true }; }));
+  app.get("/v1/company/stakes", { ...pre, ...lim(30) }, async () => { const nw = new Date(now()).toISOString(); return { fee_pct: IPO.fee, rows: (await db.query(`select s.id, s.company_id, c.name, s.bp, s.price::text, s.expires_at, u.username as seller, c.ipo_price_pct::text from company_stakes s join companies c on c.id=s.company_id join users u on u.id=s.seller_id where s.status='acik' and s.expires_at > $1 order by s.id desc limit 50`, [nw])).rows,
+    ipos: (await db.query(`select c.id, c.name, c.ipo_price_pct::text, c.ipo_left_bp, c.ipo_until, u.username as owner from companies c join users u on u.id=c.owner_id where c.status='active' and c.ipo_left_bp > 0 and c.ipo_until > $1 order by c.id desc limit 50`, [nw])).rows }; });
 }

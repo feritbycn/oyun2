@@ -99,5 +99,8 @@
       "status": "DEVAM EDİYOR (kısmi; cihaz testi, uçtan uca, yeni ekonomi simülasyonu, APK/AAB, PR yapılmadı — bkz. FINAL_RAPOR.md)",
       "notes": "Tüm testler geçti, CI success, npm audit 0, zod yükseltildi, API/CHANGELOG/FINAL_RAPOR yazıldı."
     }
+  ],
+  "completion_rounds": [
+    "Tamamlama 11: halka arz (kurgusal) ve ikincil pay devri — telefonda denenmedi"
   ]
 }
