@@ -13,6 +13,7 @@ import { pcontractRoutes } from "./pcontract.js";
 import { companyRoutes } from "./company.js";
 import { treasuryRoutes } from "./treasury.js";
 import { opsRoutes, can, checkPw, totpOk, type Role } from "./ops.js";
+import { clanEconRoutes } from "./clanecon.js";
 import { profileRoutes } from "./profile.js";
 import { communityRoutes, type TranslateProvider } from "./community.js";
 import * as E from "../../mobile-app/src/engine/economy";
@@ -255,6 +256,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   await opsRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await clanwarRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await weeklyRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
+  await clanEconRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await profileRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await communityRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1, opts.translate);
   const dayKey = (d: Date) => d.toISOString().slice(0, 10);      // Aşama 15: sunucu UTC günü (istemci yerel saatte gösterir)

@@ -9,17 +9,25 @@ const cname = (id: number) => CITY_MAP[id]?.name ?? `Şehir ${id}`;
 const key = () => "k" + Math.random().toString(36).slice(2) + Date.now().toString(36);
 
 /** Klan şehir savaşı: kayıt, canlı skor, günlük katkı, hâkimiyet haritası (liste), geçmiş, klan kasasına bağış. Sunucu gerekir. */
-/** Klan kasası harcaması: lider "üye desteği" önerir, üyeler oylar. */
-function SpendPanel({ role, say }: { role: string; say: (t: string, e?: boolean) => void }) {
-  const [d, setD] = useState<any>(null); const [amt, setAmt] = useState("10000"); const [note, setNote] = useState("");
-  const load = () => api("/v1/clans/mine/spend").then(setD).catch(() => setD(null)); useEffect(() => { load(); }, []);
-  const k = () => "sp-" + Math.random().toString(36).slice(2, 12); const act = async (f: () => Promise<any>, ok: string) => { try { await f(); say(ok); load(); } catch (e: any) { say(e.message, true); } };
-  if (!d) return null;
-  return (<div className="card"><b>Klan kasası: {Number(d.treasury).toLocaleString("tr-TR")} TL</b>
-    {d.rows.slice(0, 3).map((r: any) => <div key={r.id} style={{ padding: "4px 0" }}><small>#{r.id} · {Number(r.amount).toLocaleString("tr-TR")} TL · {r.note} · <b>{r.status}</b> · {r.yes} evet / {r.no} hayır</small>
-      {r.status === "pending" && role !== "leader" && !r.voted && <span> <button className="btn ghost" onClick={() => act(() => api(`/v1/clans/mine/spend/${r.id}/vote`, "POST", { approve: true }), "Oy verildi")}>Onayla</button> <button className="btn ghost" onClick={() => act(() => api(`/v1/clans/mine/spend/${r.id}/vote`, "POST", { approve: false }), "Oy verildi")}>Reddet</button></span>}</div>)}
-    {role === "leader" && <div className="row"><input className="txt" inputMode="numeric" value={amt} onChange={(e) => setAmt(e.target.value)} /><input className="txt" placeholder="Açıklama" value={note} onChange={(e) => setNote(e.target.value)} /><button className="btn ghost" onClick={() => act(() => api("/v1/clans/mine/spend", "POST", { amount: Number(amt), note, key: k() }), "Öneri açıldı")}>Üye desteği öner</button></div>}
-    <small style={{ color: "var(--mut)" }}>Kasadan üyelere eşit pay (üye başı en çok 5.000 TL). Lider dışındaki üyelerin yarısı onaylamalı, 48 saat süre, haftada 1, en az 5 üye.</small></div>);
+/** Aşama 15/20: klan ortak ekonomisi. Kasa klanındır (kişisel bakiyeden ayrı); yetkililer işletme kiralar/mülk alır, büyük harcama iki yetkili onayı ister. Klan parası üyelere ödenemez. */
+const CMD_TR: Record<string, string> = { __lease: "İşletme kirala", buyHome: "Klan evi al", buyCar: "Klan aracı al", hire: "Personel", upgrade: "Yükseltme" };
+function ClanEconPanel({ say }: { say: (t: string, e?: boolean) => void }) {
+  const [d, setD] = useState<any>(null), [sec, setSec] = useState("cay"), [tier, setTier] = useState("1"), [q, setQ] = useState<any>(null), [open, setOpen] = useState(false);
+  const load = () => api("/v1/clans/mine/econ").then(setD).catch(() => setD(null)); useEffect(() => { load(); }, []);
+  const act = async (f: () => Promise<any>, ok: string) => { try { const r: any = await f(); say(r?.pending ? `Öneri açıldı: ${r.need} yetkili onayı gerekir (${r.expires_h} sa)` : ok); load(); } catch (e: any) { say(e.message, true); } };
+  if (!d) return null; const r = d.report;
+  const quote = () => api(`/v1/clans/mine/econ/quote?sector=${sec}&city=34&tier=${tier}&zone=standart`).then(setQ).catch((e) => say(e.message, true));
+  return (<div className="card"><b>Klan ekonomisi · kasa {tl(d.balance)}</b> <small>prestij {d.prestige.total}</small>
+    <div className="note">Günlük gelir {tl(r.income)} · gider {tl(r.costs + r.assetCost)} · net {tl(r.net)}{r.runwayDays !== null ? ` · kasa ≈${r.runwayDays} gün` : ""}</div>
+    {r.warnings.map((w: string) => <div key={w} className="warn">⚠ {w}</div>)}
+    {r.businesses.map((b: any) => <small key={b.uid} style={{ display: "block" }}>{b.name} · seviye {b.level} · net/gün {tl(b.net)} · {b.reviews} yorum {b.rating}★{b.paused ? " · ASKIDA" : ""}</small>)}
+    {d.homes.map((h: any) => <small key={h.id} style={{ display: "block" }}>🏠 {h.name} (klan mülkü)</small>)}{d.cars.map((c: any) => <small key={c.id} style={{ display: "block" }}>🚗 {c.name} (klan mülkü)</small>)}
+    {d.proposals.filter((p: any) => p.status === "pending").map((p: any) => <div key={p.id} style={{ padding: "4px 0" }}><small>#{p.id} {CMD_TR[p.cmd] ?? p.cmd} · ≈{tl(p.est_cost)} · {p.yes}/{d.cfg.approvals_needed} onay</small>
+      {d.canAct && p.mine === null && <span> <button className="btn ghost" onClick={() => act(() => api(`/v1/clans/mine/econ/proposals/${p.id}/vote`, "POST", { approve: true }), "Oy verildi")}>Onayla</button> <button className="btn ghost" onClick={() => act(() => api(`/v1/clans/mine/econ/proposals/${p.id}/vote`, "POST", { approve: false }), "Reddedildi")}>Reddet</button></span>}</div>)}
+    {d.canAct && <><button className="btn ghost" onClick={() => setOpen(!open)}>{open ? "Kapat" : "Klan işletmesi kirala"}</button>
+      {open && <div className="row"><select className="txt" value={sec} onChange={(e) => { setSec(e.target.value); setQ(null); }}>{["cay", "kafe", "restoran", "market", "firin"].map((x) => <option key={x}>{x}</option>)}</select><select className="txt" value={tier} onChange={(e) => { setTier(e.target.value); setQ(null); }}>{[1, 2, 3, 4, 5, 6, 7, 8].map((x) => <option key={x} value={x}>Kademe {x}{x >= 7 ? " (HQ)" : ""}</option>)}</select><button className="btn" onClick={quote}>Teklif al</button></div>}
+      {open && q && <div className="note">Toplam ilk ödeme {tl(q.total)} (depozito+kira+kurulum). Kasadan ödenir, üyelerden kesilmez. <button className="btn" onClick={() => act(() => api("/v1/clans/mine/econ/lease", "POST", { key: key(), sector: sec, city: 34, tier: Number(tier), zone: "standart", accept_total: Math.round(q.total * 100) }), "Kira sözleşmesi imzalandı")}>Onaya sun / kirala</button></div>}</>}
+    <small style={{ color: "var(--mut)" }}>Klan parası kişisel bakiyeye geçemez (lider dahil). Bağışlar iade edilmez. Klan varlıkları kişisel servete sayılmaz. Net işletme kârı en çok %25.</small></div>);
 }
 export function ClanWarSheet({ close, say }: { close: () => void; say: (t: string, e?: boolean) => void }) {
   const [tab, setTab] = useState<"war" | "map" | "hist">("war"); const [st, setSt] = useState<any>(null), [map, setMap] = useState<any>(null), [hist, setHist] = useState<any[]>([]), [city, setCity] = useState("34"), [don, setDon] = useState("1000");
@@ -48,7 +56,7 @@ export function ClanWarSheet({ close, say }: { close: () => void; say: (t: strin
         </>}
         {st.battle?.status && <div className="warn">Bu hafta savaşa girilemedi: {st.battle.status === "neutral" ? "yeterli rakip klan yok (antrenman/nötr)" : "yeterli uygun üye yok"}.</div>}
         {st.clan && <div className="row"><input className="txt" inputMode="numeric" value={don} onChange={(e) => setDon(e.target.value)} /><button className="btn ghost" onClick={() => act(() => api("/v1/clans/mine/donate", "POST", { amount: Number(don), key: key() }), "Kasaya bağışlandı")}>Klan kasasına bağış</button></div>}
-        {st.clan && <SpendPanel role={st.clan.role} say={say} />}
+        {st.clan && <ClanEconPanel say={say} />}
         <small style={{ color: "var(--mut)" }}>Ödül: kazanan klan kasasına 2.000 TL, katkı eşiğini geçen üyeye 200 TL + 2 altın (2. klan %50, 3. %25). Kazanan, o şehirde 1 hafta +%3 baz gelir bonusu alır.</small>
       </>}
       {tab === "map" && map && <>

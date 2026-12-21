@@ -84,22 +84,8 @@ async function toggle(t: Db, ls: any, nowMs: number, pause: boolean) {
   await t.query("update leases set paused_by_lease=$2 where id=$1", [ls.id, pause ? true : false]);
 }
 
-export async function leaseRoutes(app: FastifyInstance, now: () => number, rateScale = 1) {
-  const db: Db = app.db, pre = { preHandler: app.authUser }, uidOf = (r: any) => (r.user as { sub: string }).sub;
-  const lim = (max: number) => ({ config: { rateLimit: { max: max * rateScale, timeWindow: "1 minute" } } });
-  const guard = (fn: (req: any, rep: any) => Promise<any>) => async (req: any, rep: any) => { try { return await fn(req, rep); } catch (e) { if (e instanceof HttpErr) return rep.code(e.code).send({ error: e.message }); throw e; } };
-  const K = z.string().min(8).max(64).regex(/^[\w-]+$/);
-  const idem = async (t: Db, uid: string, key: string, fn: () => Promise<any>) => { const k = `ls:${key}`; const d = (await t.query<{ response: unknown }>("select response from market_idem where user_id=$1 and key=$2", [uid, k])).rows[0]; if (d) return d.response; const out = await fn(); await t.query("insert into market_idem(user_id, key, response) values ($1,$2,$3)", [uid, k, JSON.stringify(out ?? {})]); return out; };
-
-  /** Katalog + teklif: yalnız önizleme, hiçbir şey ödenmez. */
-  app.get("/v1/lease/quote", { ...pre, ...lim(60) }, guard(async (req) => {
-    const q = z.object({ sector: z.string().max(30), city: z.coerce.number().int(), tier: z.coerce.number().int().min(1).max(8), zone: z.string().max(12) }).safeParse(req.query); if (!q.success) throw new HttpErr(400, "Geçersiz sorgu");
-    const st = (await db.query<{ state: GameState }>("select state from game_state where user_id=$1", [uidOf(req)])).rows[0]?.state; if (!st) throw new HttpErr(422, "Oyun durumu yok");
-    const x = L.quoteLease(q.data.sector, q.data.city, q.data.tier, q.data.zone, playerLevel(st.xp)); return { ...x, time: "Kira her 30 oyun gününde (= 15 gerçek saat) tahsil edilir" };
-  }));
-  app.post("/v1/lease/sign", { ...pre, ...lim(10) }, guard(async (req) => {
-    const p = z.object({ key: K, sector: z.string().max(30), city: z.number().int(), tier: z.number().int().min(1).max(8), zone: z.string().max(12), name: z.string().trim().max(40).optional(), accept_total: z.number().int().positive() }).safeParse(req.body); if (!p.success) throw new HttpErr(400, "Geçersiz sözleşme"); const uid = uidOf(req), d = p.data, nowMs = now();
-    return db.tx((t) => idem(t, uid, d.key, async () => {
+/** Kira imzası (kişi veya klan sistem hesabı için ortak): atomik; teklif değişirse 409. */
+export async function signLease(t: Db, uid: string, d: { key: string; sector: string; city: number; tier: number; zone: string; name?: string; accept_total: number }, nowMs: number): Promise<any> {
       let out: any;
       await withStates(t, [uid], nowMs, { cmd: "lease_sign", idem: `lease-sign-${d.key}` }, async (st) => {
         const s = st[uid], q = L.quoteLease(d.sector, d.city, d.tier, d.zone, playerLevel(s.xp)); if (!q.ok) throw new HttpErr(422, q.reasons.join("; "));
@@ -116,7 +102,25 @@ export async function leaseRoutes(app: FastifyInstance, now: () => number, rateS
         await postTxnIn(t, { idem: `lease-sign-${lid}`, category: "kira_imza", source_id: `lease:${lid}`, game_period: "v2:month:0", occurred_at: new Date(nowMs), lines: [dr(P(uid, "deposit"), depM), dr(P(uid, "expense"), rentM), dr(P(uid, "equipment"), fit), dr(P(uid, "expense"), lic), cr(P(uid, "cash"), depM + rentM + fit + lic)] });
         out = { ok: true, lease: lid, biz_uid: nb.uid, rent: q.rent, deposit: q.deposit, total };
       });
-      return out;
+  return out;
+}
+export async function leaseRoutes(app: FastifyInstance, now: () => number, rateScale = 1) {
+  const db: Db = app.db, pre = { preHandler: app.authUser }, uidOf = (r: any) => (r.user as { sub: string }).sub;
+  const lim = (max: number) => ({ config: { rateLimit: { max: max * rateScale, timeWindow: "1 minute" } } });
+  const guard = (fn: (req: any, rep: any) => Promise<any>) => async (req: any, rep: any) => { try { return await fn(req, rep); } catch (e) { if (e instanceof HttpErr) return rep.code(e.code).send({ error: e.message }); throw e; } };
+  const K = z.string().min(8).max(64).regex(/^[\w-]+$/);
+  const idem = async (t: Db, uid: string, key: string, fn: () => Promise<any>) => { const k = `ls:${key}`; const d = (await t.query<{ response: unknown }>("select response from market_idem where user_id=$1 and key=$2", [uid, k])).rows[0]; if (d) return d.response; const out = await fn(); await t.query("insert into market_idem(user_id, key, response) values ($1,$2,$3)", [uid, k, JSON.stringify(out ?? {})]); return out; };
+
+  /** Katalog + teklif: yalnız önizleme, hiçbir şey ödenmez. */
+  app.get("/v1/lease/quote", { ...pre, ...lim(60) }, guard(async (req) => {
+    const q = z.object({ sector: z.string().max(30), city: z.coerce.number().int(), tier: z.coerce.number().int().min(1).max(8), zone: z.string().max(12) }).safeParse(req.query); if (!q.success) throw new HttpErr(400, "Geçersiz sorgu");
+    const st = (await db.query<{ state: GameState }>("select state from game_state where user_id=$1", [uidOf(req)])).rows[0]?.state; if (!st) throw new HttpErr(422, "Oyun durumu yok");
+    const x = L.quoteLease(q.data.sector, q.data.city, q.data.tier, q.data.zone, playerLevel(st.xp)); return { ...x, time: "Kira her 30 oyun gününde (= 15 gerçek saat) tahsil edilir" };
+  }));
+  app.post("/v1/lease/sign", { ...pre, ...lim(10) }, guard(async (req) => {
+    const p = z.object({ key: K, sector: z.string().max(30), city: z.number().int(), tier: z.number().int().min(1).max(8), zone: z.string().max(12), name: z.string().trim().max(40).optional(), accept_total: z.number().int().positive() }).safeParse(req.body); if (!p.success) throw new HttpErr(400, "Geçersiz sözleşme"); const uid = uidOf(req), d = p.data, nowMs = now();
+    return db.tx((t) => idem(t, uid, d.key, async () => {
+      return signLease(t, uid, d, nowMs);
     }));
   }));
   app.get("/v1/lease", { ...pre, ...lim(60) }, guard(async (req) => {

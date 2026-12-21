@@ -20,7 +20,7 @@ let db: Db;
 beforeAll(async () => {
   db = pgliteDb();
   const applied = await migrate(db);
-  expect(applied).toEqual(["001_core.sql", "002_social_clans.sql", "003_social_game.sql", "004_clan_invites.sql", "005_bank_config.sql", "006_daily_login.sql", "007_economy.sql", "008_game_state.sql", "009_brand_franchise.sql", "010_market.sql", "011_community.sql", "012_weekly.sql", "013_clanwar.sql", "014_ads_sponsors.sql", "015_ops.sql", "016_totp.sql", "017_treasury.sql", "018_weekly_appeal.sql", "019_market_disputes.sql", "020_company.sql", "021_pcontract.sql", "022_sponsor_placement.sql", "023_bizsale.sql", "024_ipo.sql", "025_fin_ledger.sql", "026_lease.sql", "027_guarantee.sql","028_profile.sql"]);
+  expect(applied).toEqual(["001_core.sql", "002_social_clans.sql", "003_social_game.sql", "004_clan_invites.sql", "005_bank_config.sql", "006_daily_login.sql", "007_economy.sql", "008_game_state.sql", "009_brand_franchise.sql", "010_market.sql", "011_community.sql", "012_weekly.sql", "013_clanwar.sql", "014_ads_sponsors.sql", "015_ops.sql", "016_totp.sql", "017_treasury.sql", "018_weekly_appeal.sql", "019_market_disputes.sql", "020_company.sql", "021_pcontract.sql", "022_sponsor_placement.sql", "023_bizsale.sql", "024_ipo.sql", "025_fin_ledger.sql", "026_lease.sql", "027_guarantee.sql","028_profile.sql","029_clan_econ.sql"]);
   app = await buildApp({ db, jwtSecret: "test-secret-test-secret", adminPassword: "pw", adminDir: "/nonexistent" });
 });
 afterAll(async () => { await app.close(); await db.close(); });
