@@ -14,3 +14,6 @@
 - Bağlantılı hesap/çoklu cihaz tespiti yok (guest hesaplarda device_id bire bir); yalnız çift-çift sıklık ve self-trade kontrolü. Fiyat manipülasyon incelemesi yalnız bant + sıklık; admin itiraz/bilet ekranı yok; admin yalnız komisyon/bant/limit ve işlem listesi.
 - İhale teklif puanı arayüzde basit (tek "%85" teklif düğmesi); kalite/teslim ayarlı teklif formu yok. İhale sözleşme aşaması takibi ve performans ölçümü basit (kadro şartı).
 - Gerçek PostgreSQL'de yük/eşzamanlılık denenmedi; ağ kaybı idempotency anahtarı ile test edildi, gerçek cihaz yok.
+
+## Tamamlama turu
+`POST /v1/market/dispute` (yalnız işlem tarafları, 14 gün, işlem başına 1), admin karar + isteğe bağlı `flagged` (yalnız inceleme kuyruğu; servet silinmez, ban yok), `GET /admin/market/suspicious` (7 günde aynı çift ≥5 işlem, tek yön oranı). Bu bir **şüphe işaretidir, kanıt değil**; cihaz/IP bazlı bağlantı tespiti yok (IP saklanmıyor). Admin HTML 'Pazar itirazları' sekmesi var. Oyuncu tarafı itiraz ekranı ve işletme/araç/ekipman satışı, kargo YAPILMADI.

@@ -70,7 +70,7 @@ $("#go").onclick = async () => {
   catch (e) { $("#lmsg").textContent = "Giriş başarısız."; }
 };
 $("#pw").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#go").click(); });
-const tabs = { "İstatistikler": stats, "Analitik": analytics, "Sağlık": healthTab, "Hediye kodları": gifts, "Geri bildirim": feedbackTab, "Bakım/Sürüm": appCfg, "Yöneticiler": adminsTab, "Sektör marjları": marginsTab, "Sponsorlar": sponsors, "Haftalık sıralama": weeklyAdmin, "Oyuncular": players, "Şüpheli hesaplar": suspicious, "Klanlar": clans, "Klan günlüğü": clanLog, "Hesap olayları": accEvents, "Bankacılık": bankCfg, "Ekonomi Denge Merkezi": econCenter, "Ekonomi / Denge": balance, "İşlem kayıtları": audit };
+const tabs = { "İstatistikler": stats, "Analitik": analytics, "Sağlık": healthTab, "Hediye kodları": gifts, "Geri bildirim": feedbackTab, "Bakım/Sürüm": appCfg, "Yöneticiler": adminsTab, "Sektör marjları": marginsTab, "Pazar itirazları": marketDisp, "Sponsorlar": sponsors, "Haftalık sıralama": weeklyAdmin, "Oyuncular": players, "Şüpheli hesaplar": suspicious, "Klanlar": clans, "Klan günlüğü": clanLog, "Hesap olayları": accEvents, "Bankacılık": bankCfg, "Ekonomi Denge Merkezi": econCenter, "Ekonomi / Denge": balance, "İşlem kayıtları": audit };
 function start() {
   $("#login").hidden = true; $("#app").hidden = false; $("#logout").hidden = false;
   const nav = $("#tabs"); nav.innerHTML = "";
@@ -261,6 +261,13 @@ async function adminsTab() {
 async function marginsTab() {
   const m = await api("/admin/economy/margins"); const keys = [...new Set(m.rows.flatMap((r) => Object.keys(r.expense_share_pct || {})))];
   $("#view").innerHTML = `<div class="card"><h3>Sektör marj ve gider dağılımı</h3><p style="color:var(--mut)">${esc(m.note)}</p><table><tr><th>Sektör</th><th>Ciro/gün</th><th>Net/gün</th><th>Marj %</th>${keys.map((k) => `<th>${esc(k)} %</th>`).join("")}</tr>${m.rows.map((r) => `<tr><td>${esc(r.name || r.sector)}</td><td>${r.gross_day}</td><td>${r.net_day}</td><td>${r.margin_pct}</td>${keys.map((k) => `<td>${r.expense_share_pct?.[k] ?? ""}</td>`).join("")}</tr>`).join("")}</table></div>`;
+}
+async function marketDisp() {
+  const [d, s] = await Promise.all([api("/admin/market/disputes"), api("/admin/market/suspicious")]);
+  $("#view").innerHTML = `<div class="card"><h3>Pazar itirazları</h3><table><tr><th>#</th><th>İşlem</th><th>Ürün</th><th>Metin</th><th>Durum</th><th>Gerekçe</th><th></th></tr>${d.rows.map((r) => `<tr><td>${r.id}</td><td>${r.trade_id}</td><td>${esc(r.pid)} ×${r.qty}</td><td>${esc(r.text)}</td><td>${esc(r.status)}</td><td><input id="dn${r.id}" value="${esc(r.admin_note || "")}"></td><td><button class="sec" data-r="${r.id}">Çözüldü</button> <button class="sec" data-x="${r.id}">Reddet</button></td></tr>`).join("")}</table></div>
+  <div class="card"><h3>İkili yoğunlaşma (şüphe, kanıt değil)</h3><p style="color:var(--mut)">${esc(s.note)}</p><table><tr><th>Hesap A</th><th>Hesap B</th><th>İşlem</th><th>Değer</th><th>Tek yön %</th></tr>${s.rows.map((r) => `<tr><td>${esc(r.a)}</td><td>${esc(r.b)}</td><td>${r.trades}</td><td>${Math.round(r.value)}</td><td>${r.one_way_pct}</td></tr>`).join("")}</table></div>`;
+  const dec = (id, status) => run(async () => { await api("/admin/market/disputes/" + id, "POST", { status, admin_note: $("#dn" + id).value }); await marketDisp(); });
+  document.querySelectorAll("[data-r]").forEach((b) => b.onclick = () => dec(b.dataset.r, "resolved")); document.querySelectorAll("[data-x]").forEach((b) => b.onclick = () => dec(b.dataset.x, "dismissed"));
 }
 async function twofa() {
   const r = await api("/admin/2fa/setup", "POST"); $("#view").innerHTML = `<div class="card"><h3>2FA kurulumu</h3><p>Doğrulayıcı uygulamaya bu anahtarı gir: <code>${esc(r.secret)}</code></p><p style="word-break:break-all">${esc(r.otpauth)}</p><label>Uygulamadaki 6 haneli kod</label><input id="o2"><p><button id="o2b">Etkinleştir</button></p></div>`;

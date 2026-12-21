@@ -146,6 +146,27 @@ export async function opsRoutes(app: FastifyInstance, now: () => number, rateSca
     return { note: "Olaylar oyun gününün deterministik fonksiyonudur; admin yalnız ölçeği (eventScale 0–1) ve tek tek türleri kapatabilir (/admin/economy: eventOff). Takvim oyun gününe (?day=) göre hesaplanır; her oyuncunun oyun günü kendi başlangıcından sayılır.", kinds: EVENT_KINDS.map((k) => ({ id: k.id, name: k.name, off: (cfg.eventOff ?? []).includes(k.id) })), scale: cfg.eventScale ?? 1, upcoming: upcomingEvents(Math.max(0, day), 30).slice(0, 40) };
   });
 
+  // ---- Aşama 9 eksiği: pazar itirazı + ikili yoğunlaşma (bağlantılı hesap şüphesi) ----
+  app.post("/v1/market/dispute", { ...pre, ...lim(5) }, guard(async (req) => {
+    const b = z.object({ trade_id: z.number().int().positive(), text: z.string().trim().min(5).max(500) }).safeParse(req.body); if (!b.success) throw new HttpErr(400, "İşlem no ve 5–500 karakter açıklama gerekir");
+    const tr = (await db.query<any>("select buyer_id, seller_id, created_at from market_trades where id=$1", [b.data.trade_id])).rows[0]; const u = uidOf(req);
+    if (!tr || (tr.buyer_id !== u && tr.seller_id !== u)) throw new HttpErr(404, "İşlem bulunamadı"); if (now() - new Date(tr.created_at).getTime() > 14 * DAY) throw new HttpErr(409, "İtiraz süresi (14 gün) geçti");
+    try { await db.query("insert into market_disputes(trade_id, reporter, text, created_at) values ($1,$2,$3,$4)", [b.data.trade_id, u, b.data.text, iso(now())]); } catch { throw new HttpErr(409, "Bu işlem için zaten itirazın var"); } return { ok: true };
+  }));
+  app.get("/admin/market/disputes", adm, async () => ({ rows: (await db.query("select d.id, d.trade_id, d.text, d.status, d.admin_note, d.created_at, t.pid, t.qty, t.unit_price::text, t.buyer_id, t.seller_id from market_disputes d join market_trades t on t.id=d.trade_id order by d.id desc limit 100")).rows }));
+  app.post("/admin/market/disputes/:id", adm, guard(async (req) => {
+    const b = z.object({ status: z.enum(["resolved", "dismissed"]), admin_note: z.string().min(3).max(300), flag_user: z.string().uuid().optional() }).safeParse(req.body); if (!b.success) throw new HttpErr(400, "Karar ve gerekçe zorunlu");
+    await db.query("update market_disputes set status=$2, admin_note=$3 where id=$1", [Number((req.params as any).id), b.data.status, b.data.admin_note]);
+    if (b.data.flag_user) await db.query("update users set flagged=true where id=$1", [b.data.flag_user]);       // yalnız inceleme kuyruğuna alır: servet silinmez, ban yok
+    return { ok: true };
+  }));
+  /** Aynı iki hesap arasında kısa sürede çok işlem / tek yönlü akış: bağlantılı hesap SÜPHESİ (kanıt değildir; otomatik ceza yok). */
+  app.get("/admin/market/suspicious", adm, async () => {
+    const rows = (await db.query<any>(`select least(buyer_id, seller_id) as a, greatest(buyer_id, seller_id) as b, count(*) n, sum(unit_price*qty)::float as value, count(*) filter (where buyer_id < seller_id) as ab, count(*) filter (where buyer_id > seller_id) as ba
+      from market_trades where created_at > $1 and buyer_id <> seller_id group by 1,2 having count(*) >= 5 order by count(*) desc limit 50`, [iso(now() - 7 * DAY)])).rows;
+    return { note: "Şüphe işareti: 7 günde aynı iki hesap arasında ≥5 işlem. Tek yönlü oran yüksekse (hep aynı kişi alıyor) daha şüpheli. Kanıt değildir; inceleme için.", rows: rows.map((r) => ({ a: r.a, b: r.b, trades: Number(r.n), value: r.value, one_way_pct: Math.round(Math.max(Number(r.ab), Number(r.ba)) / Number(r.n) * 100) })) };
+  });
+
   // ---- operasyon sağlığı ----
   app.get("/admin/health", adm, async () => {
     const t0 = Date.now(); await db.query("select 1"); const ms = Date.now() - t0, cur = weekId(now());

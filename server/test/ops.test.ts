@@ -151,3 +151,20 @@ describe("Aşama 10 eksiği + ekonomi ayarı sunucuya uygulanır", () => {
     for (let d = 0; d < 400; d += 3) if (eventMult(d, "bakkal", 34) !== 1) moved = true; expect(moved).toBe(true);
   });
 });
+
+describe("Aşama 9 eksiği: pazar itirazı ve ikili yoğunlaşma", () => {
+  it("yalnız işlem tarafı itiraz eder; admin karara bağlar ve bayraklar; aynı çift 5+ işlem şüpheli listesine düşer", async () => {
+    const boot = (await admin({ password: "pw" })).token, a = await guest("dev-mkd-aaaa1"), b = await guest("dev-mkd-bbbb1"), c = await guest("dev-mkd-cccc1");
+    const id = (t: string) => (JSON.parse(Buffer.from(t.split(".")[1], "base64url").toString()) as any).sub as string; const A_ = id(a.token), B_ = id(b.token);
+    const ids: number[] = []; for (let i = 0; i < 5; i++) ids.push(Number((await db.query<any>("insert into market_trades(buyer_id, seller_id, pid, qty, unit_price, fee, created_at) values ($1,$2,'un',10,100,5,$3) returning id", [A_, B_, new Date(clock.getTime() - 3600_000).toISOString()])).rows[0].id));
+    const D = (tok: string, trade_id: number, text = "Ürün gelmedi sanki") => app.inject({ method: "POST", url: "/v1/market/dispute", headers: A(tok), payload: { trade_id, text } });
+    expect((await D(c.token, ids[0])).statusCode).toBe(404);       // işlem tarafı değil
+    expect((await D(a.token, ids[0])).statusCode).toBe(200); expect((await D(a.token, ids[0])).statusCode).toBe(409);
+    const old = Number((await db.query<any>("insert into market_trades(buyer_id, seller_id, pid, qty, unit_price, fee, created_at) values ($1,$2,'un',1,1,0,$3) returning id", [A_, B_, new Date(clock.getTime() - 20 * 86400_000).toISOString()])).rows[0].id);
+    expect((await D(a.token, old)).statusCode).toBe(409);       // 14 gün geçti
+    const dl = (await app.inject({ method: "GET", url: "/admin/market/disputes", headers: A(boot) })).json().rows; expect(dl.length).toBe(1);
+    expect((await app.inject({ method: "POST", url: `/admin/market/disputes/${dl[0].id}`, headers: A(boot), payload: { status: "resolved", admin_note: "İncelendi, tekrarlı işlem", flag_user: B_ } })).statusCode).toBe(200);
+    expect((await db.query<any>("select flagged from users where id=$1", [B_])).rows[0].flagged).toBe(true);
+    const s = (await app.inject({ method: "GET", url: "/admin/market/suspicious", headers: A(boot) })).json(); expect(s.rows.length).toBe(1); expect(s.rows[0].trades).toBe(5); expect(s.rows[0].one_way_pct).toBe(100);
+  });
+});

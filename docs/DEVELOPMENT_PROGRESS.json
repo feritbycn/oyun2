@@ -55,7 +55,7 @@
       "n": 9,
       "name": "Oyuncu pazarı, açık artırma, ihale",
       "status": "DEVAM EDİYOR (kısmi, bkz. ASAMA9_PAZAR.md)",
-      "notes": "Oyuncu pazarı (escrow, pazarlık, komisyon, fiyat bandı), açık artırma (anti-snipe, otomatik iade), ihale (puanlama, teminat, aşamalı ödeme), self-trade/çift sıklık koruması, iki hesaplı testler. EKSİK: işletme/araç/ekipman satışı, kargo, grafik arayüzü, bağlantılı hesap tespiti, admin itiraz."
+      "notes": "Oyuncu pazarı (escrow, pazarlık, komisyon, fiyat bandı), açık artırma (anti-snipe, otomatik iade), ihale (puanlama, teminat, aşamalı ödeme), self-trade/çift sıklık koruması, iki hesaplı testler. TAMAMLAMA TURU: işlem itirazı + admin karar/bayrak, ikili yoğunlaşma (bağlantılı hesap şüphesi) listesi (migration 019). EKSİK: işletme/araç/ekipman satışı, kargo, grafik arayüzü, oyuncu tarafı itiraz ekranı, cihaz/IP bazlı bağlantı tespiti."
     },
     {
       "n": 10,
