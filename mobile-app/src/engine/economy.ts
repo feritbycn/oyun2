@@ -121,7 +121,9 @@ export function capacityPerDay(b: Business, day: number): number {
 export const floorsOf = (level: number, stars = 1) => Math.min(8, 1 + Math.floor((level - 1) / 8) + Math.floor((stars - 1) / 2));
 export function opexPerDay(b: Business): number {
   const sec = SECTOR_MAP[b.type];
-  return sec.opexPerDay * ECON.opexMult * (1 + 0.04 * equipOf(b)) * levelMult(b.level) * (1 + 0.05 * (b.stars - 1)) * cityFx(b.city ?? 0, b.type).opex;
+  /* Kiralık işletmede kira ayrıca faturalanır (sunucu); eski gider payındaki kira kısmı çift sayılmasın diye düşülür. */
+  const rentCut = b.lease ? 1 - leaseRentShare(b.type) : 1;
+  return rentCut * sec.opexPerDay * ECON.opexMult * (1 + 0.04 * equipOf(b)) * levelMult(b.level) * (1 + 0.05 * (b.stars - 1)) * cityFx(b.city ?? 0, b.type).opex;
 }
 export const wageOf = (b: Business) => CONFIG.workerSalary * ECON.wageMult * cityFx(b.city ?? 0, b.type).wage;
 /** Aylık toplam maaş: ayrıntılı personel kendi yıldız/seviyesine göre, kalanlar genel işçi. */
@@ -202,6 +204,8 @@ export function hqFeePerDay(s: GameState): number {
 /** Gider dökümü (ciro − net = toplam gider). Maaş gerçek tahakkuktur; kalan gider sektör sınıfına göre dağıtılır. Hepsi sanal oyun parasıdır. */
 export const EXPENSE_LABELS: Record<string, string> = { cogs: "Hammadde / satılan mal", wage: "Maaş", rent: "Kira", tax: "Vergi ve harçlar", energy: "Enerji ve bakım", logistics: "Lojistik" };
 /** Toplam giderin payları (örnek: 1.000 TL ciro, %25 marj → 750 gider: 300 mal, 200 maaş, 100 kira, 75 vergi, 50 enerji, 25 lojistik). */
+/** Eski gider karışımındaki kira payı (işletme dışı kalemler arasında); kiralık işletmede bu pay ayrı fatura olduğu için düşülür. */
+export const leaseRentShare = (type: string) => { const m = EXPENSE_MIX[MIX_OF[type] ?? "default"], n = Object.entries(m).filter(([k]) => k !== "wage").reduce((a, [, w]) => a + w, 0); return (m.rent ?? 0) / n; };
 export const EXPENSE_MIX: Record<string, Record<string, number>> = {
   default: { cogs: 0.4, wage: 4 / 15, rent: 2 / 15, tax: 0.1, energy: 1 / 15, logistics: 1 / 30 },
   hizmet: { cogs: 0.15, wage: 0.4, rent: 0.15, tax: 0.1, energy: 0.12, logistics: 0.08 },

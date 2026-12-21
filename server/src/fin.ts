@@ -32,14 +32,23 @@ export async function postTxn(db: Db, tx: Txn): Promise<{ id: string; replay: bo
     if (!Number.isSafeInteger(d) || !Number.isSafeInteger(c)) await reject(db, tx, "overflow", "toplam taşıyor");
   }
   if (d !== c) await reject(db, tx, "unbalanced", `borç ${d} ≠ alacak ${c}`);
-  return db.tx(async (t) => {
-    const again = (await t.query<any>("select id from fin_txn where idem_key=$1", [tx.idem])).rows[0]; if (again) return { id: String(again.id), replay: true };
-    let r: any;
-    try { r = await t.query<any>("insert into fin_txn(idem_key, category, source_id, game_period, settlement_due, total_minor, occurred_at) values ($1,$2,$3,$4,$5,$6,$7) returning id", [tx.idem, tx.category, tx.source_id ?? null, tx.game_period ?? null, tx.settlement_due?.toISOString() ?? null, d, tx.occurred_at.toISOString()]); }
-    catch (e: any) { throw new FinError("duplicate_period", "bu kalem bu dönemde zaten kayıtlı"); }
-    for (const l of tx.lines) await t.query("insert into fin_entry(txn_id, account_id, side, amount_minor) values ($1,$2,$3,$4)", [r.rows[0].id, await account(t, l), l.side, l.amount]);
-    return { id: String(r.rows[0].id), replay: false };
-  });
+  return db.tx((t) => insertTxn(t, tx, d));
+}
+/** Çağıran zaten bir transaction içindeyse: aynı doğrulama + yazma, iç içe tx açmadan (dengesizlik hata fırlatır, çağıranın işlemi geri alınır). */
+export async function postTxnIn(t: Db, tx: Txn): Promise<{ id: string; replay: boolean }> {
+  const dup = (await t.query<any>("select id from fin_txn where idem_key=$1", [tx.idem])).rows[0]; if (dup) return { id: String(dup.id), replay: true };
+  let d = 0, c = 0; if (tx.lines.length < 2) throw new FinError("lines", "en az iki satır gerekir");
+  for (const l of tx.lines) { assertMinor(l.amount, "satır"); if (l.amount <= 0) throw new FinError("positive", "tutar pozitif olmalı"); if (l.side === "debit") d += l.amount; else c += l.amount; }
+  if (d !== c) throw new FinError("unbalanced", `borç ${d} ≠ alacak ${c}`);
+  return insertTxn(t, tx, d);
+}
+async function insertTxn(t: Db, tx: Txn, d: number): Promise<{ id: string; replay: boolean }> {
+  const again = (await t.query<any>("select id from fin_txn where idem_key=$1", [tx.idem])).rows[0]; if (again) return { id: String(again.id), replay: true };
+  let r: any;
+  try { r = await t.query<any>("insert into fin_txn(idem_key, category, source_id, game_period, settlement_due, total_minor, occurred_at) values ($1,$2,$3,$4,$5,$6,$7) returning id", [tx.idem, tx.category, tx.source_id ?? null, tx.game_period ?? null, tx.settlement_due?.toISOString() ?? null, d, tx.occurred_at.toISOString()]); }
+  catch (e: any) { throw new FinError("duplicate_period", "bu kalem bu dönemde zaten kayıtlı"); }
+  for (const l of tx.lines) await t.query("insert into fin_entry(txn_id, account_id, side, amount_minor) values ($1,$2,$3,$4)", [r.rows[0].id, await account(t, l), l.side, l.amount]);
+  return { id: String(r.rows[0].id), replay: false };
 }
 /** Düzeltme: orijinali silmez; yönleri ters çevrilmiş yeni işlem ekler ve orijinali `reversed` işaretler (tek kez). */
 export async function reverseTxn(db: Db, id: string, idem: string, at: Date): Promise<{ id: string }> {

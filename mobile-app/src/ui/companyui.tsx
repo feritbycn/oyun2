@@ -86,3 +86,31 @@ export function IpoPanel({ s, say }: { s: GameState; say: (m: string) => void })
       <small style={{ color: "var(--mut)" }}>Oyun parasıyla, gerçek yatırım değildir. Kişi başı en fazla %10, en çok 20 pay sahibi. %{Math.round((d.fee_pct ?? 0) * 100)} komisyon yok edilir. Pay sahipleri ortak şirket kârından payı oranında temettü alır.</small></div>
   </>);
 }
+
+/** 20 aşama / Aşama 3: Kiralık işletmeler. Mekân satın alınmaz, kiralanır; teklifte depozito, ilk ay, kurulum ve ruhsat tek tek gösterilir. */
+export function LeasePanel({ s, say }: { s: GameState; say: (m: string) => void }) {
+  const [d, setD] = useState<any>(null); const [f, setF] = useState({ sector: "cay", city: "34", tier: "1", zone: "standart" }); const [q, setQ] = useState<any>(null);
+  const load = () => api<any>("/v1/lease").then(setD).catch(() => {}); useEffect(() => { if (online()) load(); }, []);
+  const k = () => "ls-" + Math.random().toString(36).slice(2, 14);
+  const quote = async () => { try { setQ(await api<any>(`/v1/lease/quote?sector=${f.sector}&city=${f.city}&tier=${f.tier}&zone=${f.zone}`)); } catch (e: any) { say(e.message); } };
+  const act = async (fn: () => Promise<any>, ok: string) => { try { await fn(); say(ok); setQ(null); load(); } catch (e: any) { say(e.message); } };
+  const fm = (n: number) => Number(n).toLocaleString("tr-TR") + " TL";
+  if (!online() || !d) return null;
+  return (<>
+    {d.rows.map((r: any) => (<div className="card" key={r.id}><b>Kira #{r.id}</b> <small>· {r.sector} · mekân {r.tier} · {r.zone} · {r.status === "suspended" ? "ASKIDA (kira ödenmedi)" : "aktif"}</small>
+      <div>Aylık kira {fm(r.rent)} · depozito {fm(r.deposit)} <small>(kira her 30 oyun günü = 15 gerçek saat)</small></div>
+      {r.notice && <div style={{ color: "var(--warn, #e0a030)" }}>Zam bildirimi: {fm(r.notice.from)} → {fm(r.notice.to)} ({r.notice.why})</div>}
+      {r.invoices.slice(0, 3).map((i: any) => <small key={i.month} style={{ display: "block" }}>Ay {i.month}: {fm(i.amount)} · {i.status === "open" ? "ÖDENMEDİ" : "ödendi"}</small>)}
+      <button className="btn ghost" onClick={() => act(() => api(`/v1/lease/${r.id}/close`, "POST", { key: k() }), "Sözleşme kapatıldı, depozito iade edildi")}>Kapat (depozito iadesi)</button></div>))}
+    <div className="card"><b>İşletme kirala</b>
+      <input className="txt" placeholder="Sektör kodu (örn. cay, kafe)" value={f.sector} onChange={(e) => setF({ ...f, sector: e.target.value })} />
+      <input className="txt" inputMode="numeric" placeholder="İl plaka kodu" value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} />
+      <select value={f.tier} onChange={(e) => setF({ ...f, tier: e.target.value })}>{[1, 2, 3, 4, 5, 6, 7, 8].map((t) => <option key={t} value={t}>Mekân {t}</option>)}</select>
+      <select value={f.zone} onChange={(e) => setF({ ...f, zone: e.target.value })}>{["standart", "merkez", "avm", "sahil", "prestij", "kirsal"].map((z) => <option key={z} value={z}>{z}</option>)}</select>
+      <button className="btn ghost" onClick={quote}>Teklif al</button>
+      {q && <div>{q.reasons?.length ? q.reasons.map((x: string) => <div key={x} style={{ color: "crimson" }}>{x}</div>) : null}
+        <div>Aylık kira {fm(q.rent)} · depozito {fm(q.deposit)} (iade edilir) · ilk ay {fm(q.firstMonth)} · kurulum {fm(q.fit)} · ruhsat {fm(q.licence)}</div><b>Toplam {fm(q.total)}</b>
+        <button className="btn" disabled={!q.ok} onClick={() => act(() => api("/v1/lease/sign", "POST", { key: k(), sector: f.sector, city: Number(f.city), tier: Number(f.tier), zone: f.zone, accept_total: Math.round(q.total * 100) }), "Kira sözleşmesi imzalandı")}>Onayla ve imzala</button></div>}
+      <small style={{ color: "var(--mut)" }}>Kiralık mekân sana ait olmaz ve mal varlığına eklenmez. Depozito kapatınca (ödenmemiş fatura düşülerek) tek sefer iade edilir. Kira ödenmezse 3 oyun günü sonra faaliyet askıya alınır; işletmen ve borcun silinmez.</small></div>
+  </>);
+}

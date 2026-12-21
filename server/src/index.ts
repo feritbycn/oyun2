@@ -11,8 +11,10 @@ import { closeDueWeeks } from "./weekly.js";
 import { sweepContracts } from "./pcontract.js";
 import { sweepSales } from "./bizsale.js";
 import { leased } from "./fin.js";
+import { sweepLeases } from "./leasing.js";
 /** Çok örnekli çalışmada her zamanlanmış iş yalnız kirayı alan örnekte koşar; çöken örneğin kirası dolunca devralınır. */
 const job = (name: string, every: number, fn: (now: number) => Promise<unknown>) => setInterval(() => { leased(db, name, every * 2, Date.now(), async () => { await fn(Date.now()); }).catch((e) => app.log.error(e)); }, every).unref();
+job("sweepLeases", 600_000, (n) => sweepLeases(db, n));
 job("sweepSales", 600_000, (n) => sweepSales(db, n));
 job("sweepContracts", 600_000, (n) => sweepContracts(db, n));
 job("closeDueWeeks", 3600_000, (n) => closeDueWeeks(db, n));

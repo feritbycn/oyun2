@@ -22,7 +22,7 @@ import { t as tr, initLocale, setLocale, subscribe, getLocale, LOCALES, type Loc
 import { WorldTab } from "./world";
 import { SponsorBanner } from "./sponsorui";
 import { sendEvent } from "./opsui";
-import { CompanyPanel, PContractPanel, BizSalePanel, IpoPanel } from "./companyui";
+import { CompanyPanel, PContractPanel, BizSalePanel, IpoPanel, LeasePanel } from "./companyui";
 import { AssistantCard, SupportPanel, GateOverlay, useAppGate } from "./opsui";
 import * as PRD from "../engine/production";
 import { GROUPS, groupOf, TUTORIAL, TUTORIAL_KEY, type Tab } from "./nav";
@@ -426,7 +426,7 @@ function Social({ s, say }: { s: GameState; say: (m: string) => void }) {
       <button className={sub === "co" ? "on" : ""} onClick={() => setSub("co")}>Ortaklık</button>
       <button className={sub === "help" ? "on" : ""} onClick={() => setSub("help")}>Destek</button></div>
     <div style={{ height: 12 }} />
-    {sub === "co" ? <><CompanyPanel s={s} say={say} /><PContractPanel s={s} say={say} /><BizSalePanel s={s} say={say} /><IpoPanel s={s} say={say} /></> : sub === "help" ? <SupportPanel say={say} /> : sub === "chat" ? <Chat s={s} /> : <Soon title="Arkadaşlar" phase="Sonraki aşama" items={["Davet kodu ile arkadaş ekleme", "Özel mesaj ve hediye", "Ortak şirket kurma, limitli para gönderme"]} />}
+    {sub === "co" ? <><CompanyPanel s={s} say={say} /><PContractPanel s={s} say={say} /><BizSalePanel s={s} say={say} /><IpoPanel s={s} say={say} /><LeasePanel s={s} say={say} /></> : sub === "help" ? <SupportPanel say={say} /> : sub === "chat" ? <Chat s={s} /> : <Soon title="Arkadaşlar" phase="Sonraki aşama" items={["Davet kodu ile arkadaş ekleme", "Özel mesaj ve hediye", "Ortak şirket kurma, limitli para gönderme"]} />}
   </>);
 }
 

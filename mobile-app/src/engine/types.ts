@@ -1,5 +1,6 @@
 export interface Worker { id: string; stars: number; level: number; job: string; spec?: boolean }      // spec: sektörün uzman rolü (Aşama 6 tamamlama)
 export interface Business {
+  lease?: { id: string; tier: number; zone: string };   // 20 aşama/Aşama 3: kiralık mekân (yalnız sunucu yazar); mülk sahipliği yok, kira sunucuda faturalanır
   co?: { id: string; p: { u: string; bp: number }[] };   // Aşama 8: ortak şirket (yalnız sunucu yazar); p = ortaklar ve net kâr payı (baz puan, 10000 = %100)
   crew?: Worker[];      // ayrıntılı personel; staff sayısından az olabilir (kalan: genel işçi)
   uid: string;
