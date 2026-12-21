@@ -4,6 +4,7 @@ import { z } from "zod";
 import crypto from "node:crypto";
 import * as E from "../../mobile-app/src/engine/economy";
 import { SECTORS } from "../../mobile-app/src/engine/data";
+import { upcomingEvents, EVENT_KINDS } from "../../mobile-app/src/engine/life";
 import type { GameState } from "../../mobile-app/src/engine/types";
 import type { Db } from "./db.js";
 import { creditGameState } from "./game.js";
@@ -137,6 +138,12 @@ export async function opsRoutes(app: FastifyInstance, now: () => number, rateSca
       return { sector: sec.id, name: sec.name, level: bb.level, gross_day: Math.round(g / 96), net_day: Math.round(n / 96), margin_pct: g > 0 ? Math.round(n / g * 1000) / 10 : 0, expense_share_pct: Object.fromEntries(Object.entries(by).map(([k, v]) => [k, g > 0 ? Math.round(v / g * 1000) / 10 : 0])) };
     });
     return { note: "Motor varsayılanlarıyla, tam kadro/ekipmansız örnek işletme; güncel admin çarpanlarını (revMult/opexMult) yansıtmaz.", rows };
+  });
+
+  // ---- Aşama 10 eksiği: olay takvimi (deterministik; yalnız ölçek/kapatma admin'de) ----
+  app.get("/admin/events", adm, async (req) => {
+    const cfg = ((await db.query<any>("select config from econ_config where id=1")).rows[0]?.config ?? {}) as any, day = Math.max(0, Number((req.query as any).day) || 0);
+    return { note: "Olaylar oyun gününün deterministik fonksiyonudur; admin yalnız ölçeği (eventScale 0–1) ve tek tek türleri kapatabilir (/admin/economy: eventOff). Takvim oyun gününe (?day=) göre hesaplanır; her oyuncunun oyun günü kendi başlangıcından sayılır.", kinds: EVENT_KINDS.map((k) => ({ id: k.id, name: k.name, off: (cfg.eventOff ?? []).includes(k.id) })), scale: cfg.eventScale ?? 1, upcoming: upcomingEvents(Math.max(0, day), 30).slice(0, 40) };
   });
 
   // ---- operasyon sağlığı ----

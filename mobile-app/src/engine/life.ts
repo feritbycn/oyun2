@@ -4,6 +4,7 @@
 import { AFFINITY, CITY_MAP, plateStr } from "./cities";
 import { SECTOR_MAP } from "./data";
 import type { GameState } from "./types";
+import { ECON } from "./xp";
 
 type R = { ok: true; s: GameState; msg?: string } | { ok: false; error: string };
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
@@ -51,11 +52,12 @@ const affOf = (type: string, key: string) => key === "all" ? 1 : Math.min(1, Mat
 export function eventMult(day: number, type: string, city: number): number {
   let tot = 0;
   for (const e of activeEvents(day)) {
+    if (ECON.eventOff.includes(e.kind)) continue;
     const kind = EVENT_KINDS.find((x) => x.id === e.kind)!;
     if (kind.minCity !== undefined && (CITY_MAP[city]?.tourism ?? 0) < kind.minCity) continue;      // bölgesel filtre
     tot += e.effect * affOf(type, e.key);
   }
-  return 1 + Math.max(-EVENT_CAP, Math.min(EVENT_CAP, tot));
+  return 1 + Math.max(-EVENT_CAP, Math.min(EVENT_CAP, tot * ECON.eventScale));
 }
 
 // ───────────────────────── 2) SANAL BORSA ─────────────────────────

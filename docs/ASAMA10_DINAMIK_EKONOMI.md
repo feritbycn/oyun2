@@ -18,3 +18,6 @@ Kod: `mobile-app/src/engine/life.ts` (motor; sunucu aynı kodu çalıştırır, 
 - Rozet görselleri emoji; "ihracat" sınır ötesi sevkiyatla, "kârlı dönem" son 30 gün defteriyle ölçülüyor.
 - Haftalık puana/sıralamaya etkisi (Aşama 12) henüz bağlanmadı; net servete bağlı (varlıklar bir kez sayılır).
 - Gerçek cihaz ve gerçek PostgreSQL testi yok.
+
+## Tamamlama turu
+Admin olay takvimi (`GET /admin/events?day=`), olay etkisi ölçeği `eventScale` (0 = kapalı) ve tek tek kapatma `eventOff` (Ekonomi ayarı üzerinden). Olaylar hâlâ deterministiktir; admin yeni olay ekleyemez (kasıtlı: takvim istemci/sunucuda aynı kalmalı). **Düzeltilen hata:** admin ekonomi ayarı (revMult, opexMult vb.) önceden yalnız istemcide uygulanıyordu; sunucunun otoriter hesabı varsayılanla çalışıyordu. Artık sunucu da uyguluyor ve 'varsayılana dön' eski değerleri gerçekten sıfırlıyor (testli). Eksik: halka arz/oyuncu hissesi, vitrin, prestij katmanı, takvim arayüzü admin HTML'de yok.

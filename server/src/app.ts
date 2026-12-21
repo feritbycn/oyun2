@@ -10,6 +10,7 @@ import { treasuryRoutes } from "./treasury.js";
 import { opsRoutes, can, checkPw, totpOk, type Role } from "./ops.js";
 import { communityRoutes, type TranslateProvider } from "./community.js";
 import * as E from "../../mobile-app/src/engine/economy";
+import { applyEconCfg } from "../../mobile-app/src/engine/xp";
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyReply } from "fastify";
 import jwt from "@fastify/jwt";
 import rateLimit from "@fastify/rate-limit";
@@ -282,13 +283,18 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   });
   // ---------- Ekonomi Denge Merkezi ----------
   // Sınırlar: istemci ayrıca kendi içinde kıstırır. Sürüm artınca eski ayarlar geriye dönük borç/kredi şartlarını DEĞİŞTİRMEZ (krediler imzalandığı andaki şartları istemcide saklar).
-  const ECON_LIMITS: Record<string, [number, number]> = { revMult: [0.5, 2], bonusCap: [1.5, 5], xpRate: [0.25, 3], opexMult: [0.5, 2], wageMult: [0.5, 2], upgradeMult: [0.5, 2], loanLimitMult: [0.2, 3], offlineCapHours: [1, 12], dailyXpBase: [20, 1000], dailyXpPerLevel: [0, 100] };
+  const ECON_LIMITS: Record<string, [number, number]> = { eventScale: [0, 1], revMult: [0.5, 2], bonusCap: [1.5, 5], xpRate: [0.25, 3], opexMult: [0.5, 2], wageMult: [0.5, 2], upgradeMult: [0.5, 2], loanLimitMult: [0.2, 3], offlineCapHours: [1, 12], dailyXpBase: [20, 1000], dailyXpPerLevel: [0, 100] };
   const econSchema = z.object({
+    eventScale: z.number().optional(), eventOff: z.array(z.string().max(20)).max(20).optional(),
     revMult: z.number().optional(), bonusCap: z.number().optional(), xpRate: z.number().optional(), opexMult: z.number().optional(), wageMult: z.number().optional(),
     upgradeMult: z.number().optional(), loanLimitMult: z.number().optional(), offlineCapHours: z.number().optional(), dailyXpBase: z.number().optional(), dailyXpPerLevel: z.number().optional(),
     sectorMult: z.record(z.string().max(30), z.number().min(0.3).max(3)).optional(), unlock: z.record(z.string().max(30), z.number().int().min(1).max(200)).optional(),
   }).strict();
   const loadEcon = async () => ((await db.query("select config, version, updated_at from econ_config where id=1")).rows[0] as any) ?? { config: {}, version: 0, updated_at: null };
+  /** Admin ekonomi ayarı SUNUCU hesabına da uygulanır (daha önce yalnız istemci uyguluyordu → otoriter hesapla istemci ayrışırdı). Çok örnekli kurulumda 10 sn içinde yayılır. */
+  let econAt = -1e12; const syncEcon = async (force = false) => { if (!force && nowFn().getTime() - econAt < 10_000) return; econAt = nowFn().getTime(); const r = await loadEcon(); applyEconCfg(r.config ?? {}); };
+  app.addHook("onRequest", async (req) => { if (req.url.startsWith("/v1/game") || req.url.startsWith("/v1/weekly") || req.url.startsWith("/v1/cw")) await syncEcon(); });
+  await syncEcon(true);
   app.get("/v1/config/economy", async () => { const r = await loadEcon(); return { ...r.config, _v: r.version }; });
   app.get("/admin/economy", { preHandler: app.authAdmin }, async () => loadEcon());
   app.put("/admin/economy", { preHandler: app.authAdmin }, async (req, rep) => {
@@ -298,12 +304,12 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     const cur = await loadEcon();
     await db.query("insert into econ_config(id, config, version) values (1, $1, 1) on conflict (id) do update set config=$1, version=econ_config.version+1, updated_at=now()", [JSON.stringify(b.data)]);
     await db.query("insert into admin_audit(actor, action, detail) values ('admin','economy_config',$1)", [JSON.stringify({ old: cur.config, new: b.data }).slice(0, 4000)]);
-    return { ok: true, version: cur.version + 1 };
+    await syncEcon(true); return { ok: true, version: cur.version + 1 };
   });
   app.post("/admin/economy/defaults", { preHandler: app.authAdmin }, async () => {
     await db.query("insert into econ_config(id, config, version) values (1, '{}', 1) on conflict (id) do update set config='{}', version=econ_config.version+1, updated_at=now()");
     await db.query("insert into admin_audit(actor, action, detail) values ('admin','economy_defaults','{}')");
-    return { ok: true };
+    await syncEcon(true); return { ok: true };
   });
   // Test hesabı: sıralamadan çıkar. Ekonomi sıfırlama: bir sonraki oyun açılışında istemci ekonomiyi yeni oyuna çevirir (isim/avatar korunur).
   app.put("/admin/users/:id/test", { preHandler: app.authAdmin }, async (req, rep) => {

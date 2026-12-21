@@ -139,3 +139,15 @@ describe("Yönetici 2FA (TOTP)", () => {
     expect((await app.inject({ method: "POST", url: "/admin/login", payload: { username: "iki2fa", password: "uzunparola123", otp: totp(sec, clock.getTime()) } })).statusCode).toBe(200);
   });
 });
+
+describe("Aşama 10 eksiği + ekonomi ayarı sunucuya uygulanır", () => {
+  it("admin ekonomi ayarı sunucu hesabını değiştirir; varsayılana dönünce geri gelir; olay takvimi ve kapatma", async () => {
+    const boot = (await admin({ password: "pw" })).token, { ECON } = await import("../../mobile-app/src/engine/xp"), { eventMult } = await import("../../mobile-app/src/engine/life");
+    const ev = (await app.inject({ method: "GET", url: "/admin/events?day=100", headers: A(boot) })).json(); expect(ev.kinds.length).toBeGreaterThan(3); expect(ev.upcoming.length).toBeGreaterThan(0);
+    expect((await app.inject({ method: "PUT", url: "/admin/economy", headers: A(boot), payload: { opexMult: 1.5, eventScale: 0 } })).statusCode).toBe(200); expect(ECON.opexMult).toBe(1.5);
+    let moved = false; for (let d = 0; d < 400; d += 3) if (eventMult(d, "bakkal", 34) !== 1) moved = true; expect(moved).toBe(false);       // eventScale 0 → olay etkisi yok
+    expect((await app.inject({ method: "PUT", url: "/admin/economy", headers: A(boot), payload: { eventScale: 3 } })).statusCode).toBe(400);
+    await app.inject({ method: "POST", url: "/admin/economy/defaults", headers: A(boot) }); expect(ECON.opexMult).toBe(1); expect(ECON.eventScale).toBe(1);
+    for (let d = 0; d < 400; d += 3) if (eventMult(d, "bakkal", 34) !== 1) moved = true; expect(moved).toBe(true);
+  });
+});

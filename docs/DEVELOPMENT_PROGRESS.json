@@ -12,7 +12,8 @@
     {
       "n": 2,
       "name": "Sunucu otoriteli ekonomi ve hile koruması",
-      "status": "TAMAMLANDI (kısmi kapsam, bkz. API_ASAMA2.md)"
+      "status": "TAMAMLANDI (kısmi kapsam, bkz. API_ASAMA2.md)",
+      "notes": "TAMAMLAMA TURU: gerçek hata düzeltildi — admin ekonomi ayarı daha önce yalnız istemciye uygulanıyordu, sunucu otoriter hesabı varsayılanla yapıyordu; artık sunucu da uygular (10 sn önbellek)."
     },
     {
       "n": 3,
@@ -60,7 +61,7 @@
       "n": 10,
       "name": "Dinamik ekonomi, borsa, gayrimenkul, prestij",
       "status": "DEVAM EDİYOR (kısmi, bkz. ASAMA10_DINAMIK_EKONOMI.md)",
-      "notes": "Deterministik olay motoru (tavanlı), kurgusal sanal borsa (komisyon/makas/likidite/temettü), gayrimenkul (kira sözleşmesi, gider), lüks (aidat/pasif), türetilmiş rozet/prestij; testli. EKSİK: admin olay takvimi, halka arz/oyuncu hissesi, performansa bağlı fiyat, vitrin, prestij katmanı."
+      "notes": "Deterministik olay motoru (tavanlı), kurgusal sanal borsa (komisyon/makas/likidite/temettü), gayrimenkul (kira sözleşmesi, gider), lüks (aidat/pasif), türetilmiş rozet/prestij; testli. TAMAMLAMA TURU: admin olay takvimi (/admin/events), olay ölçeği/kapatma (eventScale, eventOff). EKSİK: halka arz/oyuncu hissesi, performansa bağlı fiyat, vitrin, prestij katmanı."
     },
     {
       "n": 11,

@@ -6,6 +6,7 @@ export const ECON = {
   xpRate: 1, bonusCap: 3, revMult: 1, sectorMult: {} as Record<string, number>, capMult: 1, opexMult: 1, wageMult: 1, upgradeMult: 1,
   dailyXpBase: 120, dailyXpPerLevel: 12, loanLimitMult: 1, offlineCapHours: 8,
   unlock: {} as Record<string, number>,
+  eventScale: 1, eventOff: [] as string[],      // Aşama 10 eksiği: olay etkisi ölçeği (0 = olaylar kapalı) ve tek tek kapatılan olay türleri
 };
 /** Bu seviyeden sonraki seviyeye gereken XP: 100 + 20 × seviye^1,35 (spesifikasyondaki örnek formül). */
 export const xpToNext = (lvl: number) => Math.round(100 + 20 * Math.pow(Math.max(1, lvl), 1.35));
@@ -83,11 +84,14 @@ export function claimQuest(s: GameState, id: string) {
 }
 
 /** Yönetim panelinden gelen denge ayarlarını sınırlayarak uygular (sunucu ayrıca doğrular). Geçersiz değer yok sayılır. Krediler imzalandığı andaki şartları saklar; bu ayar yalnız yeni teklifleri/kazançları etkiler. */
-export const ECON_LIMITS: Record<string, [number, number]> = { revMult: [0.5, 2], bonusCap: [1.5, 5], xpRate: [0.25, 3], opexMult: [0.5, 2], wageMult: [0.5, 2], upgradeMult: [0.5, 2], loanLimitMult: [0.2, 3], offlineCapHours: [1, 12], dailyXpBase: [20, 1000], dailyXpPerLevel: [0, 100] };
+export const ECON_LIMITS: Record<string, [number, number]> = { eventScale: [0, 1], revMult: [0.5, 2], bonusCap: [1.5, 5], xpRate: [0.25, 3], opexMult: [0.5, 2], wageMult: [0.5, 2], upgradeMult: [0.5, 2], loanLimitMult: [0.2, 3], offlineCapHours: [1, 12], dailyXpBase: [20, 1000], dailyXpPerLevel: [0, 100] };
+const ECON_DEFAULTS = { xpRate: 1, bonusCap: 3, revMult: 1, capMult: 1, opexMult: 1, wageMult: 1, upgradeMult: 1, dailyXpBase: 120, dailyXpPerLevel: 12, loanLimitMult: 1, offlineCapHours: 8, eventScale: 1 };
 export function applyEconCfg(o: any): boolean {
   if (!o || typeof o !== "object") return false;
+  Object.assign(ECON, ECON_DEFAULTS);      // eksik anahtar = varsayılan (yoksa eski değer takılı kalırdı)
   for (const [k, [lo, hi]] of Object.entries(ECON_LIMITS)) { const v = o[k]; if (typeof v === "number" && isFinite(v) && v >= lo && v <= hi) (ECON as any)[k] = v; }
   ECON.sectorMult = {}; if (o.sectorMult && typeof o.sectorMult === "object") for (const [k, v] of Object.entries(o.sectorMult)) if (typeof v === "number" && v >= 0.3 && v <= 3) ECON.sectorMult[k] = v;
   ECON.unlock = {}; if (o.unlock && typeof o.unlock === "object") for (const [k, v] of Object.entries(o.unlock)) if (typeof v === "number" && v >= 1 && v <= 200) ECON.unlock[k] = Math.round(v);
+  ECON.eventOff = Array.isArray(o.eventOff) ? o.eventOff.filter((x: any) => typeof x === "string" && x.length <= 20).slice(0, 20) : [];
   return true;
 }
