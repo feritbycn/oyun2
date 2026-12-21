@@ -12,7 +12,7 @@ Tamamlanma = kabul kriterleri karşılanan aşama / 16.
 | 4 | Kompakt mobil arayüz, rehber, performans | DEVAM EDİYOR (5 sekme + rehber hazır; cihaz doğrulaması yok) |
 | 5 | Dünya haritası, ülke/şehir, çoklu dil | DEVAM EDİYOR (liste tabanlı dünya + 9 dil ana akış; sınır haritası yok) |
 | 6 | Geniş sektör kataloğu, personel, ekipman | DEVAM EDİYOR (55 sektör + ekipman; sektöre özel mekanik/uzman personel eksik) |
-| 7 | Üretim, stok, lojistik, sözleşme | BEKLİYOR |
+| 7 | Üretim, stok, lojistik, sözleşme | DEVAM EDİYOR (zincir + lojistik + NPC sözleşme hazır; trade.ts birleşimi eksik) |
 | 8 | Marka, franchise, holding, ortaklık | BEKLİYOR |
 | 9 | Oyuncu pazarı, açık artırma, ihale | BEKLİYOR |
 | 10 | Dinamik ekonomi, borsa, gayrimenkul, prestij | BEKLİYOR |
