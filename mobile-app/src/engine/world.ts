@@ -30,6 +30,7 @@ export const COUNTRIES: Country[] = [
   C("SA", "SA", "Suudi Arabistan", "SAR", { minLevel: 30, customer: 1.1, wage: 0.9, rent: 0.95, tax: 0.5, cities: [["Riyad", 0.9], ["Cidde", 0.75], ["Mekke", 0.6], ["Medine", 0.5], ["Demmam", 0.4]] }),
   C("IT", "IT", "İtalya", "EUR", { minLevel: 25, customer: 1.1, wage: 1.15, rent: 1.1, tax: 1.3, tourism: 0.9, cities: [["Roma", 0.85], ["Milano", 0.85], ["Napoli", 0.55], ["Torino", 0.45], ["Floransa", 0.4]] }),
   C("ES", "ES", "İspanya", "EUR", { minLevel: 25, customer: 1.05, wage: 1.05, rent: 1.0, tax: 1.1, tourism: 0.95, cities: [["Madrid", 0.9], ["Barselona", 0.85], ["Valensiya", 0.5], ["Sevilla", 0.4], ["Malaga", 0.35]] }),
+  C("CA", "CA", "Kanada", "CAD", { minLevel: 30, entryFee: 1e7, customer: 1.25, wage: 1.35, rent: 1.2, tax: 1.0, logistics: 1.1, cities: [["Toronto", 0.9], ["Montreal", 0.7], ["Vancouver", 0.7], ["Calgary", 0.5], ["Ottawa", 0.5], ["Edmonton", 0.4]] }),
   C("AZ", "AZ", "Azerbaycan", "AZN", { minLevel: 20, entryFee: 2e6, customer: 0.95, wage: 0.8, rent: 0.8, tax: 0.8, cities: [["Bakü", 0.9], ["Gence", 0.4], ["Sumqayıt", 0.3], ["Nahçıvan", 0.2]] }),
   C("KR", "KR", "Güney Kore", "KRW", { minLevel: 35, entryFee: 8e6, customer: 1.2, wage: 1.15, rent: 1.2, tax: 1, cities: [["Seul", 1], ["Busan", 0.6], ["Incheon", 0.5], ["Daegu", 0.4]] }),
   C("IN", "IN", "Hindistan", "INR", { minLevel: 35, customer: 1.0, wage: 0.65, rent: 0.7, tax: 0.9, agri: 0.7, cities: [["Mumbai", 1], ["Delhi", 1], ["Bengaluru", 0.7], ["Chennai", 0.55], ["Kalküta", 0.6]] }),
@@ -74,7 +75,7 @@ export function entryCheck(s: GameState, level: number, cid: string): { ok: bool
 /** Sanal sabit gösterim kurları: 1 birim yerel para = kaç oyun TL'si. Gerçek kur DEĞİLDİR; bakiyeyi/sıralamayı etkilemez. */
 export const DISPLAY_RATES: Record<string, { rate: number; sym: string }> = {
   TRY: { rate: 1, sym: "₺" }, USD: { rate: 40, sym: "$" }, EUR: { rate: 44, sym: "€" }, GBP: { rate: 52, sym: "£" }, JPY: { rate: 0.27, sym: "¥" },
-  AED: { rate: 11, sym: "AED " }, CNY: { rate: 5.6, sym: "CN¥" }, SAR: { rate: 10.7, sym: "SAR " }, AZN: { rate: 23.5, sym: "₼" }, KRW: { rate: 0.03, sym: "₩" }, INR: { rate: 0.48, sym: "₹" },
+  AED: { rate: 11, sym: "AED " }, CNY: { rate: 5.6, sym: "CN¥" }, SAR: { rate: 10.7, sym: "SAR " }, AZN: { rate: 23.5, sym: "₼" }, CAD: { rate: 29, sym: "C$" }, KRW: { rate: 0.03, sym: "₩" }, INR: { rate: 0.48, sym: "₹" },
 };
 export function toLocal(tlAmount: number, ccy: string): number { const r = DISPLAY_RATES[ccy]; return r ? tlAmount / r.rate : tlAmount; }
 export function fmtLocal(tlAmount: number, ccy: string): string {

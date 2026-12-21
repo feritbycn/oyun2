@@ -1,12 +1,12 @@
 /** Aşama 4: 5 sekmeli kompakt alt gezinme. Alt sekmeler (segmentler) sayfa içinde seçilir. */
-export type Tab = "tasks" | "home" | "biz" | "map" | "staff" | "rank" | "clan" | "social";
+export type Tab = "tasks" | "home" | "biz" | "map" | "staff" | "rank" | "clan" | "social" | "profile";
 export interface NavGroup { id: string; icon: string; label: string; tabs: Tab[]; names: string[] }
 export const GROUPS: NavGroup[] = [
-  { id: "home", icon: "home", label: "Ana ekran", tabs: ["home"], names: ["Ofis"] },
+  { id: "home", icon: "home", label: "Ana Sayfa", tabs: ["home", "tasks"], names: ["Ofis", "Görevler"] },
   { id: "work", icon: "biz", label: "İşletmeler", tabs: ["biz", "staff"], names: ["Şirketlerim", "Personel"] },
-  { id: "map", icon: "map", label: "Harita", tabs: ["map"], names: ["Harita"] },
-  { id: "tasks", icon: "coin", label: "Görevler", tabs: ["tasks"], names: ["Görevler"] },
-  { id: "community", icon: "chat", label: "Topluluk", tabs: ["rank", "clan", "social"], names: ["Sıralama", "Klan", "Sohbet"] },
+  { id: "map", icon: "map", label: "Harita / Pazar", tabs: ["map"], names: ["Harita"] },
+  { id: "clan", icon: "chat", label: "Klan", tabs: ["clan", "rank", "social"], names: ["Klan", "Sıralama", "Sohbet"] },
+  { id: "profile", icon: "coin", label: "Profil", tabs: ["profile"], names: ["Profil"] },
 ];
 export const groupOf = (t: Tab) => GROUPS.find((g) => g.tabs.includes(t))!;
 export const TUTORIAL_KEY = "patronlar-tutorial-v1";

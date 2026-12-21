@@ -42,11 +42,11 @@ import { BuildingArt, LeagueBadge, SceneArt, Stars } from "./art";
 
 type Sheet = null | { k: "cw" } | { k: "weekly" } | { k: "chat2" } | { k: "life" } | { k: "pazar" } | { k: "brand" } | { k: "chain"; uid: string } | { k: "contracts" } | { k: "trade"; uid: string } | { k: "bank"; amount?: number } | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
 type Fx = { id: number; x: number; y: number; text: string };
-const NAVKEY: Record<string, any> = { home: "home", work: "work", map: "map", tasks: "tasks", community: "community" };
-const SEGKEY: Record<string, any> = { home: "home", biz: "companies", staff: "staff", map: "map", tasks: "tasks", rank: "ranking", clan: "clan", social: "chat" };
+const NAVKEY: Record<string, any> = { home: "home", work: "work", map: "map", clan: "clan", profile: "profile" };
+const SEGKEY: Record<string, any> = { home: "home", biz: "companies", staff: "staff", map: "map", tasks: "tasks", rank: "ranking", clan: "clan", social: "chat", profile: "profile" };
 const TITLES: Record<Tab, [string, string]> = {
   tasks: ["GÖREVLER", "Günlük ödül ve görevler"], home: ["HOLDİNG", "Ofisim"], map: ["TÜRKİYE", "Şehirler ve yatırım"], biz: ["İŞLETMELER", "Şirketlerim"], staff: ["EKİBİM", "Personel"],
-  rank: ["LİDERLİK TABLOSU", "Sıralama"], clan: ["KLAN", "Klan"], social: ["SOSYAL", "Sohbet ve arkadaşlar"],
+  rank: ["LİDERLİK TABLOSU", "Sıralama"], clan: ["KLAN", "Klan"], social: ["SOSYAL", "Sohbet ve arkadaşlar"], profile: ["PROFİL", "Hesabım"],
 };
 
 function beep(on: boolean, f = 880) {
@@ -187,6 +187,7 @@ export default function App() {
           {tab === "staff" && <Staff s={s} act={act} setTab={setTab} hire={(uid) => setSheet({ k: "hire", uid })} />}
           {tab === "rank" && <>{s.hq ? <SponsorBanner city={s.hq} placement="rank" /> : null}<Rank s={s} /></>}
           {tab === "clan" && <ClanTab s={s} say={say} />}
+          {tab === "profile" && <ProfileTab s={s} setSheet={setSheet} />}
           {tab === "social" && <Social s={s} say={say} />}
         </div>
       </div>
@@ -454,6 +455,19 @@ function Offline({ s, r, close, onDouble }: { s: GameState; r: OfflineReport; cl
   );
 }
 
+/** 20 aşama/Aşama 6: Profil sekmesi — hesap özeti, dil ve diğer ekranlara tek tıkla geçiş (banka, mağaza, ayarlar, profil kartı). */
+function ProfileTab({ s, setSheet }: { s: GameState; setSheet: (x: Sheet) => void }) {
+  const worth = E.netWorth(s), lg = E.leagueOf(worth), lvl = E.playerLevel(s.xp);
+  return (<>
+    <div className="card" style={{ display: "flex", gap: 12, alignItems: "center" }}><Portrait seed={s.name} size={64} /><div><b style={{ fontSize: 18 }}>{s.name}</b><div><small>{lg.name} · Sv {lvl} · {s.businesses.length} işletme</small></div><small>Net servet {tl(worth)} · {tr("day")} {Math.floor(s.day) + 1}</small></div></div>
+    <div className="card"><b>{tr("language")}</b><div className="chips">{LOCALES.map((l) => <button key={l.id} className={"btn ghost" + (getLocale() === l.id ? " on" : "")} onClick={() => setLocale(l.id as Loc)}>{l.name}</button>)}</div>
+      <small style={{ color: "var(--mut)" }}>Türkçe ve İngilizce ana diller; diğer dillerin çevirileri yapay zekâ üretimidir ve anadil denetimi bekler.</small></div>
+    <div className="card"><button className="btn full" onClick={() => setSheet({ k: "profile" })}>Profil kartım</button>
+      <button className="btn ghost full" onClick={() => setSheet({ k: "bank" })}>Banka</button>
+      <button className="btn ghost full" onClick={() => setSheet({ k: "shop" })}>Mağaza</button>
+      <button className="btn ghost full" onClick={() => setSheet({ k: "settings" })}>{tr("settings")}</button></div>
+  </>);
+}
 function Settings({ s, setS, close, say }: { s: GameState; setS: (x: GameState) => void; close: () => void; say: (t: string, e?: boolean) => void }) {
   const [conf, setConf] = useState(false);
   const [url, setUrl] = useState(serverUrl());

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { GROUPS, groupOf, TUTORIAL, type Tab } from "../src/ui/nav";
 import * as E from "../src/engine/economy";
 import { CONFIG } from "../src/engine/data";
-const ALL: Tab[] = ["tasks", "home", "biz", "map", "staff", "rank", "clan", "social"];
+const ALL: Tab[] = ["tasks", "home", "biz", "map", "staff", "rank", "clan", "social", "profile"];
 describe("Aşama 4: kompakt gezinme", () => {
   it("tam 5 alt sekme var ve her ekran bir gruba bağlı (kaybolan ekran yok)", () => {
     expect(GROUPS).toHaveLength(5);

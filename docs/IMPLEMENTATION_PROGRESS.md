@@ -8,6 +8,7 @@ Dal: `feature/20-asama-gelistirme`. Durumlar: TAMAMLANDI / DEVAM EDİYOR / BLOKE
 | 3 | Kiralık mekânlar, enflasyon, taşınma | DEVAM EDİYOR (kira motoru + sözleşme/tahsilat/zam/askı/kapatma testli; eski işletme dönüşümü, satın almanın kapatılması, taşınma komutu yok — `ASAMA20_03.md`) |
 | 4 | %25 kesin marj, gelir/gider ekranı | DEVAM EDİYOR (marj sınırı motorda ve testli; detay ekranı, admin sürümlü ayar, ticaret/klan kapsamı eksik — `ASAMA20_04.md`) |
 | 5 | Banka, kredi, kefil, teminat | DEVAM EDİYOR (uygunluk kuralları, proje fonu, kefil akışı testli; araç/ekipman teminatı, çoklu kefil, kefil değiştirme yok — `ASAMA20_05.md`) |
-| 6–20 | … | BEKLİYOR |
+| 6 | Menü, onboarding, ülke/şehir, dil | DEVAM EDİYOR (5 sekme + Profil, Kanada, i18n raporu testli; metinlerin çoğu hâlâ sabit TR, ilerlemeli onboarding yok — `ASAMA20_06.md`) |
+| 7–20 | … | BEKLİYOR |
 
 Genel ilerleme: gerçekten tamamlanan 1/20 (%5).
