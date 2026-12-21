@@ -1,0 +1,88 @@
+{
+  "updated": "2026-12-21",
+  "branch": "feature/16-asama-gelistirme",
+  "completed": 1,
+  "total": 16,
+  "stages": [
+    {
+      "n": 1,
+      "name": "Kod denetimi, sürümleme, altyapı",
+      "status": "TAMAMLANDI (kısmi kapsam, bkz. notlar)"
+    },
+    {
+      "n": 2,
+      "name": "Sunucu otoriteli ekonomi ve hile koruması",
+      "status": "BEKLİYOR"
+    },
+    {
+      "n": 3,
+      "name": "Ekonomi dengesi, gider ve borç",
+      "status": "BEKLİYOR"
+    },
+    {
+      "n": 4,
+      "name": "Kompakt mobil arayüz, rehber, performans",
+      "status": "BEKLİYOR"
+    },
+    {
+      "n": 5,
+      "name": "Dünya haritası, ülke/şehir, çoklu dil",
+      "status": "BEKLİYOR"
+    },
+    {
+      "n": 6,
+      "name": "Geniş sektör kataloğu, personel, ekipman",
+      "status": "BEKLİYOR"
+    },
+    {
+      "n": 7,
+      "name": "Üretim, stok, lojistik, sözleşme",
+      "status": "BEKLİYOR"
+    },
+    {
+      "n": 8,
+      "name": "Marka, franchise, holding, ortaklık",
+      "status": "BEKLİYOR"
+    },
+    {
+      "n": 9,
+      "name": "Oyuncu pazarı, açık artırma, ihale",
+      "status": "BEKLİYOR"
+    },
+    {
+      "n": 10,
+      "name": "Dinamik ekonomi, borsa, gayrimenkul, prestij",
+      "status": "BEKLİYOR"
+    },
+    {
+      "n": 11,
+      "name": "Sosyal, sohbet, çeviri, arkadaşlık",
+      "status": "BEKLİYOR"
+    },
+    {
+      "n": 12,
+      "name": "Haftalık sıralama, podyum, ödüller",
+      "status": "BEKLİYOR"
+    },
+    {
+      "n": 13,
+      "name": "Klan savaşı",
+      "status": "BEKLİYOR"
+    },
+    {
+      "n": 14,
+      "name": "Sponsorluk ve ödüllü reklam",
+      "status": "BEKLİYOR"
+    },
+    {
+      "n": 15,
+      "name": "Bağlılık, operasyon, admin",
+      "status": "BEKLİYOR"
+    },
+    {
+      "n": 16,
+      "name": "Son QA, GitHub, CI",
+      "status": "BEKLİYOR"
+    }
+  ]
+}

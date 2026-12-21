@@ -1,0 +1,27 @@
+# Geliştirme ilerlemesi
+
+Dal: `feature/16-asama-gelistirme` · Şartname: `docs/SARTNAME_16_ASAMA.txt`
+
+Tamamlanma = kabul kriterleri karşılanan aşama / 16.
+
+| # | Aşama | Durum |
+|---|---|---|
+| 1 | Kod denetimi, sürümleme, altyapı | TAMAMLANDI (kısmi kapsam, bkz. notlar) |
+| 2 | Sunucu otoriteli ekonomi ve hile koruması | BEKLİYOR |
+| 3 | Ekonomi dengesi, gider ve borç | BEKLİYOR |
+| 4 | Kompakt mobil arayüz, rehber, performans | BEKLİYOR |
+| 5 | Dünya haritası, ülke/şehir, çoklu dil | BEKLİYOR |
+| 6 | Geniş sektör kataloğu, personel, ekipman | BEKLİYOR |
+| 7 | Üretim, stok, lojistik, sözleşme | BEKLİYOR |
+| 8 | Marka, franchise, holding, ortaklık | BEKLİYOR |
+| 9 | Oyuncu pazarı, açık artırma, ihale | BEKLİYOR |
+| 10 | Dinamik ekonomi, borsa, gayrimenkul, prestij | BEKLİYOR |
+| 11 | Sosyal, sohbet, çeviri, arkadaşlık | BEKLİYOR |
+| 12 | Haftalık sıralama, podyum, ödüller | BEKLİYOR |
+| 13 | Klan savaşı | BEKLİYOR |
+| 14 | Sponsorluk ve ödüllü reklam | BEKLİYOR |
+| 15 | Bağlılık, operasyon, admin | BEKLİYOR |
+| 16 | Son QA, GitHub, CI | BEKLİYOR |
+
+## Aşama 1 notları
+Yapılanlar: `docs/AUDIT_ASAMA1.md`. Kapsam dışı kalanlar: gerçek PostgreSQL testi, lint, yedek/geri yükleme denemesi, staging, admin RBAC (Aşama 15), zod 4 geçişi.

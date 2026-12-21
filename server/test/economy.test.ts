@@ -41,3 +41,11 @@ describe("Ekonomi Denge Merkezi", () => {
     const lb = (await app.inject({ method: "GET", url: "/v1/leaderboard/global", headers: H(g.token) })).json(); expect(JSON.stringify(lb)).not.toContain(id);
   });
 });
+
+describe("altyapı (Aşama 1)", () => {
+  it("her yanıtta x-request-id döner; istemci kimliği temizlenip korunur", async () => {
+    const a = await app.inject({ method: "GET", url: "/health" }); expect(a.headers["x-request-id"]).toBeTruthy();
+    const b = await app.inject({ method: "GET", url: "/health", headers: { "x-request-id": "abc-123<script>" } }); expect(b.headers["x-request-id"]).toBe("abc-123script");
+  });
+  it("/v1/version API sürümünü bildirir", async () => { const r = (await app.inject({ method: "GET", url: "/v1/version" })).json(); expect(r.api).toBe(1); });
+});

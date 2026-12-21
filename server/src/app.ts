@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyReply } from "fastify";
 import jwt from "@fastify/jwt";
 import rateLimit from "@fastify/rate-limit";
@@ -18,7 +19,8 @@ declare module "fastify" {
 export interface AppOptions { db: Db; jwtSecret: string; adminPassword: string; adminDir?: string; logger?: boolean; guestRateMax?: number; now?: () => Date }
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
-  const app = Fastify({ logger: opts.logger ?? false });
+  const app = Fastify({ logger: opts.logger ?? false, genReqId: (req) => String(req.headers["x-request-id"] ?? "").replace(/[^\w-]/g, "").slice(0, 64) || randomUUID() });
+  app.addHook("onSend", async (req, rep) => { rep.header("x-request-id", req.id); });
   const db = opts.db;
   app.decorate("db", db);
   // Uygulama (APK / web önizleme) farklı kökenden çağırır. Kimlik doğrulama çerezle değil Bearer jetonuyla yapıldığından açık köken güvenlidir.
@@ -47,6 +49,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     }
   });
 
+  app.get("/v1/version", async () => ({ api: 1, server: "0.3.0", min_client: 1 }));
   app.get("/health", async () => ({ ok: true }));
 
   // ---------- oyuncu kimlik ----------
