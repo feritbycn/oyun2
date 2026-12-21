@@ -13,6 +13,7 @@ import { pcontractRoutes } from "./pcontract.js";
 import { companyRoutes } from "./company.js";
 import { treasuryRoutes } from "./treasury.js";
 import { opsRoutes, can, checkPw, totpOk, type Role } from "./ops.js";
+import { profileRoutes } from "./profile.js";
 import { communityRoutes, type TranslateProvider } from "./community.js";
 import * as E from "../../mobile-app/src/engine/economy";
 import { applyEconCfg } from "../../mobile-app/src/engine/xp";
@@ -254,6 +255,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   await opsRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await clanwarRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await weeklyRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
+  await profileRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await communityRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1, opts.translate);
   const dayKey = (d: Date) => d.toISOString().slice(0, 10);      // Aşama 15: sunucu UTC günü (istemci yerel saatte gösterir)
   const DAILY = [{ gold: 2, cashDays: 2 }, { gold: 3, cashDays: 3 }, { gold: 3, cashDays: 4 }, { gold: 5, cashDays: 5 }, { gold: 5, cashDays: 7 }, { gold: 8, cashDays: 10 }, { gold: 15, cashDays: 20 }];

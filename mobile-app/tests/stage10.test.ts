@@ -1,3 +1,4 @@
+import type { GameState } from "../src/engine/types";
 import { describe, expect, it } from "vitest";
 import * as E from "../src/engine/economy";
 import * as L from "../src/engine/life";
@@ -52,9 +53,11 @@ describe("sanal borsa", () => {
   });
 });
 
+/** Aşama 13/20: yeni ticari mülk alınamaz; eski kayıtlardaki ticari mülk elle eklenir (geriye uyum testi). */
+function legacyProp(s: GameState, type: string, city: number): GameState { const n = structuredClone(s); n.rseq = (n.rseq ?? 0) + 1; (n.re = n.re ?? []).push({ id: n.rseq, type, city, level: 1, price: L.propBase(type, city), since: n.day }); n.money -= L.propBase(type, city); return n; }
 describe("gayrimenkul", () => {
   it("al, kirala (90 gün sabit), kira ve giderler defterde; sözleşme bitince kira durur", () => {
-    let s = rich(); s = ok(L.propBuy(s, "dukkan", 34)); const id = s.re![0].id; s = ok(L.propLease(s, id)); expect(L.propLease(s, id).ok).toBe(false);
+    let s = rich(); s = legacyProp(s, "dukkan", 34); const id = s.re![0].id; s = ok(L.propLease(s, id)); expect(L.propLease(s, id).ok).toBe(false);
     const rent = s.re![0].lease!.rent; expect(rent).toBeGreaterThan(0);
     const m0 = s.money; E.advance(s, 10); const d10 = s.money - m0; expect(d10).toBeGreaterThan(0);
     E.advance(s, 100); const m2 = s.money, rn = s.reNet!; E.advance(s, 10); expect(s.money - m2).toBeLessThan(0);     // sözleşme bitti, yalnız gider
@@ -63,13 +66,13 @@ describe("gayrimenkul", () => {
   it("alış %3 harç, satış %3 harç → hemen satış zarar; arsa kira getirmez; yükseltme değeri artırır", () => {
     let s = rich(); const m0 = s.money; s = ok(L.propBuy(s, "konut", 6)); s = ok(L.propSell(s, s.re![0].id)); expect(s.money).toBeLessThan(m0);
     s = ok(L.propBuy(s, "arsa", 6)); expect(L.propLease(s, s.re![0].id).ok).toBe(false);
-    s = ok(L.propBuy(s, "ofis", 6)); const p = s.re![1].price; s = ok(L.propUpgrade(s, s.re![1].id)); expect(s.re![1].price).toBeGreaterThan(p);
+    s = legacyProp(s, "ofis", 6); const p = s.re![1].price; s = ok(L.propUpgrade(s, s.re![1].id)); expect(s.re![1].price).toBeGreaterThan(p);
   });
   it("kredi ile alınırsa net servet borcu düşer (anapara ikiye sayılmaz)", () => {
-    const s = rich(); const w0 = E.netWorth(s); const t = ok(L.propBuy(s, "ofis", 34)); expect(w0 - E.netWorth(t)).toBeLessThan(0.10 * L.propBase("ofis", 34) + 1000);
+    const s = rich(); const w0 = E.netWorth(s); const t = legacyProp(s, "ofis", 34); expect(w0 - E.netWorth(t)).toBeLessThan(0.10 * L.propBase("ofis", 34) + 1000);
   });
   it("yetersiz nakitte gider borç yaratmaz", () => {
-    let s = rich(); s = ok(L.propBuy(s, "depo", 6)); s.money = 0; E.advance(s, 20); expect(s.money).toBeGreaterThanOrEqual(0);
+    let s = rich(); s = legacyProp(s, "depo", 6); s.money = 0; E.advance(s, 20); expect(s.money).toBeGreaterThanOrEqual(0);
   });
 });
 

@@ -31,6 +31,7 @@ import { Portrait, workerName } from "./avatar";
 const BankSheet = lazy(() => import("./bankui").then((m) => ({ default: m.BankSheet })));
 const ChainSheet = lazy(() => import("./chain").then((m) => ({ default: m.ChainSheet })));
 const ContractsSheet = lazy(() => import("./chain").then((m) => ({ default: m.ContractsSheet })));
+import { PrivacyCard } from "./player_profile";
 const BrandSheet = lazy(() => import("./brandui").then((m) => ({ default: m.BrandSheet })));
 const LifeSheet = lazy(() => import("./lifeui").then((m) => ({ default: m.LifeSheet })));
 const Chat2Sheet = lazy(() => import("./chat2").then((m) => ({ default: m.Chat2Sheet })));
@@ -462,6 +463,7 @@ function ProfileTab({ s, setSheet }: { s: GameState; setSheet: (x: Sheet) => voi
     <div className="card" style={{ display: "flex", gap: 12, alignItems: "center" }}><Portrait seed={s.name} size={64} /><div><b style={{ fontSize: 18 }}>{s.name}</b><div><small>{lg.name} · Sv {lvl} · {s.businesses.length} işletme</small></div><small>Net servet {tl(worth)} · {tr("day")} {Math.floor(s.day) + 1}</small></div></div>
     <div className="card"><b>{tr("language")}</b><div className="chips">{LOCALES.map((l) => <button key={l.id} className={"btn ghost" + (getLocale() === l.id ? " on" : "")} onClick={() => setLocale(l.id as Loc)}>{l.name}</button>)}</div>
       <small style={{ color: "var(--mut)" }}>Türkçe ve İngilizce ana diller; diğer dillerin çevirileri yapay zekâ üretimidir ve anadil denetimi bekler.</small></div>
+    <PrivacyCard />
     <div className="card"><button className="btn full" onClick={() => setSheet({ k: "profile" })}>Profil kartım</button>
       <button className="btn ghost full" onClick={() => setSheet({ k: "bank" })}>Banka</button>
       <button className="btn ghost full" onClick={() => setSheet({ k: "shop" })}>Mağaza</button>

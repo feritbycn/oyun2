@@ -1,3 +1,4 @@
+import { PlayerProfile } from "./player_profile";
 import { remote } from "../engine/remote";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LEAGUES } from "../engine/data";
@@ -101,7 +102,7 @@ type Period = "daily" | "monthly" | "all";
 const PERIODS: [Period, string][] = [["daily", "Günlük"], ["monthly", "Aylık"], ["all", "Genel"]];
 export function Rank({ s }: { s: GameState }) {
   const w = E.netWorth(s), mine = E.leagueOf(w);
-  const [scope, setScope] = useState<"solo" | "clan">("solo");
+  const [scope, setScope] = useState<"solo" | "clan">("solo"), [view, setView] = useState<string | null>(null);
   const [period, setPeriod] = useState<Period>("daily");
   const [league, setLeague] = useState(mine.id);
   const lg = LEAGUES[league - 1];
@@ -109,6 +110,7 @@ export function Rank({ s }: { s: GameState }) {
   const clan = useLoad(() => api<any>(`/v1/clans/ranking?scope=${period}`), [period, scope]);
   const unit = period === "all" ? "Net servet" : period === "daily" ? "Bugünkü kazanç" : "Bu ayki kazanç";
   return (<div className="rankx">
+    {view && <PlayerProfile id={view} close={() => setView(null)} />}
     <div className="seg">{([["solo", "Bireysel"], ["clan", "Klan"]] as const).map(([k, l]) => <button key={k} className={scope === k ? "on" : ""} onClick={() => setScope(k)}>{l}</button>)}</div>
     <div className="seg small">{PERIODS.map(([k, l]) => <button key={k} className={period === k ? "on" : ""} onClick={() => setPeriod(k)}>{l}</button>)}</div>
     {scope === "solo" && <div className="leaguebar">
@@ -122,7 +124,7 @@ export function Rank({ s }: { s: GameState }) {
       solo.err ? <div className="warn">⚠ {solo.err}</div> : !solo.d ? <div className="note">Yükleniyor…</div> : (<>
         {solo.d.me && <div className="mybox"><small>Senin sıran</small><b>#{solo.d.me.rank}</b><small>{unit}: {tl(solo.d.me.value)}</small></div>}
         {solo.d.top.length === 0 && <div className="note">Bu ligde bu dönem sıralanan oyuncu yok.</div>}
-        {solo.d.top.map((x: any) => <div key={x.rank + x.name} className={`lrow ${x.me ? "me" : ""}`}>
+        {solo.d.top.map((x: any) => <div key={x.rank + x.name} className={`lrow ${x.me ? "me" : ""}`} onClick={() => x.id && setView(x.id)} style={{ cursor: "pointer" }}>
           <span className={`pos-n p${x.rank}`}>{x.rank}</span><span className="sp"><b>{x.name}</b>{x.tag && <span className="tag">[{x.tag}]</span>}</span><b>{tl(x.value)}</b></div>)}
         <small style={{ color: "var(--mut)" }}>Sıralamada yalnızca sunucunun doğruladığı servet kullanılır; şüpheli işaretli hesaplar listelenmez. Günlük/aylık: İstanbul saatiyle dönem başına göre kazanılan servet.</small>
       </>)) : (
@@ -206,6 +208,7 @@ function ClanFind({ say, joined }: { say: Say; joined: () => void }) {
   </>);
 }
 function ClanView({ id, say, refresh }: { id: number; say: Say; refresh: () => void }) {
+  const [view, setView] = useState<string | null>(null);
   const c = useLoad(() => api<any>(`/v1/clans/${id}`), [id]);
   const staff = c.d && (c.d.my_role === "leader" || c.d.my_role === "deputy");
   const apps = useLoad(async () => (staff ? api<any[]>("/v1/clans/mine/applications") : []), [staff]);
@@ -215,6 +218,7 @@ function ClanView({ id, say, refresh }: { id: number; say: Say; refresh: () => v
   if (!c.d) return <div className="note">Yükleniyor…</div>;
   const d = c.d;
   return (<div className="cols">
+    {view && <PlayerProfile id={view} close={() => setView(null)} />}
     <div>
       <div className="clancover big" style={{ background: COVERS[d.cover] }}><Emblem id={d.emblem} color={d.banner_color} size={72} /></div>
       <div className="card"><div className="row"><h3 style={{ margin: 0 }}>{d.name}</h3><span className="tag">[{d.tag}]</span><div className="sp" /><small>{ROLE[d.my_role]}</small></div>
@@ -232,7 +236,7 @@ function ClanView({ id, say, refresh }: { id: number; say: Say; refresh: () => v
     </div>
     <div>
       <h2 style={{ marginTop: 0 }}>Üyeler</h2>
-      {d.members.map((m: any) => <div key={m.id} className={`lrow ${m.me ? "me" : ""}`}>
+      {d.members.map((m: any) => <div key={m.id} className={`lrow ${m.me ? "me" : ""}`} onClick={() => setView(m.id)} style={{ cursor: "pointer" }}>
         <span className="sp"><b>{m.name}</b> <small className="rolechip">{ROLE[m.role]}</small><br /><small style={{ color: "var(--mut)" }}>{m.net_worth !== null ? `Servet ${tl(m.net_worth)} · ` : ""}son görülme {m.last_seen ? new Date(m.last_seen).toLocaleDateString("tr-TR") : "—"}</small></span>
         {d.my_role === "leader" && !m.me && <button className="btn ghost" onClick={() => call("/v1/clans/promote", { user_id: m.id, role: m.role === "deputy" ? "member" : "deputy" }, "Rütbe değişti")}>{m.role === "deputy" ? "Üye yap" : "Yardımcı yap"}</button>}
         {staff && !m.me && m.role !== "leader" && (d.my_role === "leader" || m.role === "member" || m.role === "officer") && <button className="btn red" onClick={() => confirm(`${m.name} klandan atılsın mı?`) && call("/v1/clans/kick", { user_id: m.id }, "Üye atıldı")}>At</button>}

@@ -133,8 +133,10 @@ export const occupancy = (day: number, city: number, type: string) => Math.max(0
 export const propRentRate = (p: Prop, day: number) => PROP_MAP[p.type].rent * occupancy(day, p.city, p.type);
 export const propCostPerDay = (p: Prop, day: number) => propValue(p, day) * (PROP_MAP[p.type].maint + PROP_TAX + PROP_INS);
 export const propsValue = (s: GameState) => (s.re ?? []).reduce((a, p) => a + propValue(p, s.day), 0);
+/** Aşama 13/20: ticari işyeri (ofis/depo/dükkân) satın alınamaz — ticari mekânlar yalnız kiralanır. Eski kayıtlardaki ticari mülkler silinmez (satılabilir). */
+export const COMMERCIAL_PROPS = ["ofis", "depo", "dukkan"];
 export function propBuy(s: GameState, type: string, city: number): R {
-  if (!PROP_MAP[type]) return fail("Tür bulunamadı"); if (!CITY_MAP[city] || city >= 1000) return fail("Şehir seçilemez (yalnız Türkiye illeri)");
+  if (!PROP_MAP[type]) return fail("Tür bulunamadı"); if (COMMERCIAL_PROPS.includes(type)) return fail("Ticari işyeri satın alınamaz; ticari mekânlar yalnız kiralanır"); if (!CITY_MAP[city] || city >= 1000) return fail("Şehir seçilemez (yalnız Türkiye illeri)");
   if ((s.re?.length ?? 0) >= MAX_PROPS) return fail(`En çok ${MAX_PROPS} mülk`);
   const price = propBase(type, city), cost = Math.round(price * (1 + BUY_TAX)); if (cost > s.money) return fail(`Yetersiz nakit: ${fmt(cost)} gerekir (%3 tapu harcı dahil)`);
   const n = structuredClone(s); n.money = r2(n.money - cost); n.rseq = (n.rseq ?? 0) + 1; (n.re = n.re ?? []).push({ id: n.rseq, type, city, level: 1, price, since: s.day });
@@ -153,7 +155,7 @@ export function propUpgrade(s: GameState, id: number): R {
 }
 /** Kira sözleşmesi: 90 gün sabit kira; süre bitince boşalır (yeniden imzalanmalı). */
 export function propLease(s: GameState, id: number): R {
-  const p = s.re?.find((x) => x.id === id); if (!p) return fail("Mülk bulunamadı"); if (PROP_MAP[p.type].rent === 0) return fail("Arsa kiralanamaz");
+  const p = s.re?.find((x) => x.id === id); if (!p) return fail("Mülk bulunamadı"); if (PROP_MAP[p.type].rent === 0) return fail("Arsa kiralanamaz"); if (!COMMERCIAL_PROPS.includes(p.type)) return fail("Kişisel konut ilk sürümde kiraya verilmez (yalnız prestij ve masraf)");
   if (p.lease && p.lease.until > s.day) return fail("Sözleşme sürüyor");
   const n = structuredClone(s), q = n.re!.find((x) => x.id === id)!; q.lease = { rent: r2(propValue(q, s.day) * propRentRate(q, s.day)), until: s.day + LEASE_DAYS };
   return { ok: true, s: n, msg: `${LEASE_DAYS} günlük sözleşme: günlük ${fmt(q.lease.rent)}` };

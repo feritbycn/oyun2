@@ -200,7 +200,7 @@ export async function socialPlugin(app: FastifyInstance) {
         where u.flagged=false and (u.banned_until is null or u.banned_until < now())
           and e.validated_net_worth >= $1 and e.validated_net_worth < $2)
       select id, name, net_worth, value, tag, rank() over (order by value desc, net_worth desc) as rank from r order by rank, id limit 100`;
-    const top = (await db.query(sql, params)).rows.map((x: any) => ({ rank: Number(x.rank), name: x.name, tag: x.tag, net_worth: Number(x.net_worth), value: Number(x.value), me: x.id === uid }));
+    const top = (await db.query(sql, params)).rows.map((x: any) => ({ rank: Number(x.rank), name: x.name, tag: x.tag, net_worth: Number(x.net_worth), value: Number(x.value), me: x.id === uid, id: x.id }));
     const meSql = sql.replace("limit 100", "").replace("select id, name", "select id, name");
     const all = (await db.query(`select * from (${meSql}) z where id=$${params.length + 1}`, [...params, uid])).rows[0] as any;
     return { scope, league, top, me: all ? { rank: Number(all.rank), value: Number(all.value), net_worth: Number(all.net_worth) } : null };
