@@ -25,3 +25,8 @@ Durum: **DEVAM EDİYOR (kısmi)**. Yapılanlar testli; eksikler aşağıda açı
 - Görev/başarı sayısı: 10 türetilmiş rozet + mevcut görevler var; yeni görev/başarı **eklenmedi**. Seri kurtarma yalnız ücretsiz "1 gün af".
 - Hesap silmede sohbet mesajları vb. CASCADE ile gider; defter append-only tetikleyicisi silmeyi engellerse hesap anonimleştirilir (hangi yolun işlediği testte ayrıştırılmadı).
 - İstemci bakım/güncelleme ekranı cihazda denenmedi (yalnız tsc + build).
+
+## Tamamlama turu
+- **2FA (TOTP, RFC 6238)** rollü yönetici hesapları için eklendi (migration 016, test vektörüyle doğrulandı). Önyükleme parolası 2FA'sızdır; üretimde yalnız ilk kurulumda kullan. Kurtarma kodu yok: telefonu kaybeden için başka bir super 2FA'yı sıfırlamalı (henüz sıfırlama ucu yok — manuel SQL).
+- **İstemci telemetrisi** (tutorial_done, first_business) bağlandı; cihazda denenmedi.
+- Aşama 3: admin 'Sektör marjları' ekranı.

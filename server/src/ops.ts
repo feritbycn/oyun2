@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import crypto from "node:crypto";
 import * as E from "../../mobile-app/src/engine/economy";
+import { SECTORS } from "../../mobile-app/src/engine/data";
 import type { GameState } from "../../mobile-app/src/engine/types";
 import type { Db } from "./db.js";
 import { creditGameState } from "./game.js";
@@ -34,6 +35,12 @@ const semver = (v: string) => v.split(".").map((x) => parseInt(x, 10) || 0);
 export const cmpVer = (a: string, b: string) => { const x = semver(a), y = semver(b); for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0); return 0; };
 export const GIFT_LIMITS = { money: 100_000, gold: 100, superOverMoney: 20_000, superOverGold: 30 };
 
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+export const b32 = (buf: Buffer) => { let bits = 0, v = 0, o = ""; for (const x of buf) { v = (v << 8) | x; bits += 8; while (bits >= 5) { o += B32[(v >>> (bits - 5)) & 31]; bits -= 5; } } if (bits > 0) o += B32[(v << (5 - bits)) & 31]; return o; };
+const unb32 = (s: string) => { let bits = 0, v = 0; const out: number[] = []; for (const c of s) { const i = B32.indexOf(c); if (i < 0) continue; v = (v << 5) | i; bits += 5; if (bits >= 8) { out.push((v >>> (bits - 8)) & 255); bits -= 8; } } return Buffer.from(out); };
+export const totp = (secret: string, tMs: number) => { const c = Buffer.alloc(8); c.writeBigUInt64BE(BigInt(Math.floor(tMs / 30000))); const h = crypto.createHmac("sha1", unb32(secret)).update(c).digest(); const o = h[19] & 15; return String((((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3]) % 1_000_000).padStart(6, "0"); };
+export const totpOk = (secret: string, code: string, tMs: number) => /^\d{6}$/.test(code) && [-1, 0, 1].some((d) => totp(secret, tMs + d * 30000) === code);
+
 class HttpErr extends Error { constructor(public code: number, msg: string, public extra?: object) { super(msg); } }
 export const FAQ = [
   { q: "Para nasıl kazanılır?", a: "İşletmeler net kâr üretir; kâr kasana otomatik akar. Maaş, kira ve giderleri düşünmeyi unutma." },
@@ -56,6 +63,11 @@ export async function opsRoutes(app: FastifyInstance, now: () => number, rateSca
     try { await db.query("insert into admin_users(username, role, pass_hash) values ($1,$2,$3)", [b.data.username, b.data.role, hashPw(b.data.password)]); } catch { throw new HttpErr(409, "Bu kullanıcı adı var"); } return { ok: true }; }));
   app.put("/admin/admins/:id", adm, guard(async (req) => { const b = z.object({ active: z.boolean().optional(), role: z.enum(["super", "economy", "adsponsor", "moderator", "support", "readonly"]).optional() }).safeParse(req.body); if (!b.success) throw new HttpErr(400, "Geçersiz");
     await db.query("update admin_users set active=coalesce($2, active), role=coalesce($3, role) where id=$1", [Number((req.params as any).id), b.data.active ?? null, b.data.role ?? null]); return { ok: true }; }));
+  // 2FA: yalnız rollü yönetici hesapları için (önyükleme parolası 2FA'sızdır; üretimde yalnız ilk kurulumda kullan).
+  app.post("/admin/2fa/setup", adm, guard(async (req) => { const n = (req.user as any).name; if (!n) throw new HttpErr(400, "2FA yalnız rollü yönetici hesabı için"); const sec = b32(crypto.randomBytes(20));
+    await db.query("update admin_users set totp_secret=$2, totp_enabled=false where username=$1", [n, sec]); return { secret: sec, otpauth: `otpauth://totp/PatronlarSavasi:${encodeURIComponent(n)}?secret=${sec}&issuer=PatronlarSavasi` }; }));
+  app.post("/admin/2fa/enable", adm, guard(async (req) => { const n = (req.user as any).name, b = z.object({ otp: z.string() }).safeParse(req.body); if (!n || !b.success) throw new HttpErr(400, "Geçersiz");
+    const r = (await db.query<any>("select totp_secret from admin_users where username=$1", [n])).rows[0]; if (!r?.totp_secret || !totpOk(r.totp_secret, b.data.otp, now())) throw new HttpErr(400, "Kod yanlış"); await db.query("update admin_users set totp_enabled=true where username=$1", [n]); return { ok: true }; }));
   app.get("/admin/whoami", adm, async (req) => ({ role: roleOf(req), name: (req.user as any).name ?? "bootstrap" }));
 
   // ---- hediye kodları ----
@@ -114,6 +126,18 @@ export async function opsRoutes(app: FastifyInstance, now: () => number, rateSca
   app.put("/admin/app-config", adm, guard(async (req) => { const b = z.object({ maintenance: z.boolean(), message: z.string().max(300), min_version: z.string().regex(/^\d+\.\d+\.\d+$/), latest_version: z.string().regex(/^\d+\.\d+\.\d+$/), update_reason: z.string().max(300) }).safeParse(req.body); if (!b.success) throw new HttpErr(400, "Geçersiz");
     if (b.data.maintenance && !b.data.message.trim()) throw new HttpErr(400, "Bakım için kullanıcıya gösterilecek açıklama zorunlu"); if (cmpVer(b.data.min_version, b.data.latest_version) > 0) throw new HttpErr(400, "Asgari sürüm en son sürümden büyük olamaz");
     await db.query("update app_config set maintenance=$1, message=$2, min_version=$3, latest_version=$4, update_reason=$5, updated_at=now() where id=1", [b.data.maintenance, b.data.message, b.data.min_version, b.data.latest_version, b.data.update_reason]); cfgCache = null; return { ok: true }; }));
+
+  // ---- Aşama 3 eksiği: sektör marj / gider dağılımı raporu (sunucudaki güncel ayarlarla değil, motor varsayılanlarıyla; 96 gün ortalaması) ----
+  app.get("/admin/economy/margins", adm, async () => {
+    const rows = SECTORS.map((sec) => {
+      let s = E.newGame("R", 1_700_000_000_000); s.xp = 1e6; s.money = 1e9; const r: any = E.buyBusiness(s, sec.id, 1); if (!r.ok) return { sector: sec.id, error: r.error };
+      s = r.s; const b = s.businesses[0]; s.money = 1e9; for (let i = 0; i < 80; i++) { const u: any = E.hire(s, b.uid); if (!u.ok) break; s = u.s; }
+      const bb = s.businesses[0]; let g = 0, n = 0; const by: Record<string, number> = {};
+      for (let d = 0; d < 96; d++) { const x = E.expenseBreakdown(bb, d + 48000, 0, 1); g += x.gross; n += x.net; for (const it of x.items) by[it.key] = (by[it.key] ?? 0) + it.amount; }
+      return { sector: sec.id, name: sec.name, level: bb.level, gross_day: Math.round(g / 96), net_day: Math.round(n / 96), margin_pct: g > 0 ? Math.round(n / g * 1000) / 10 : 0, expense_share_pct: Object.fromEntries(Object.entries(by).map(([k, v]) => [k, g > 0 ? Math.round(v / g * 1000) / 10 : 0])) };
+    });
+    return { note: "Motor varsayılanlarıyla, tam kadro/ekipmansız örnek işletme; güncel admin çarpanlarını (revMult/opexMult) yansıtmaz.", rows };
+  });
 
   // ---- operasyon sağlığı ----
   app.get("/admin/health", adm, async () => {

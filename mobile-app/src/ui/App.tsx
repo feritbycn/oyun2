@@ -28,6 +28,7 @@ import { LifeSheet } from "./lifeui";
 import { Chat2Sheet } from "./chat2";
 import { WeeklySheet } from "./weeklyui";
 import { SponsorBanner } from "./sponsorui";
+import { sendEvent } from "./opsui";
 import { AssistantCard, SupportPanel, GateOverlay, useAppGate } from "./opsui";
 import { ClanWarSheet } from "./cwui";
 import { MarketSheet } from "./marketui";
@@ -105,6 +106,7 @@ export default function App() {
   useSync(s, setS as any, say);
   useAuthority(s !== null, useCallback(() => ref.current, []), setS as any, say);
   const daily = useDaily(); const gate = useAppGate();
+  const hasBiz = (s?.businesses.length ?? 0) > 0; useEffect(() => { if (hasBiz) sendEvent("first_business"); }, [hasBiz]);
   const [splash, setSplash] = useState(0);
   useEffect(() => {
     const t0 = Date.now(), id = setInterval(() => {
@@ -551,7 +553,7 @@ function Detail({ s, b, close, act, setSheet }: { s: GameState; b: Business; clo
 
 function Tutorial({ i, setI, setTab }: { i: number; setI: (n: number) => void; setTab: (t: Tab) => void }) {
   const st = TUTORIAL[i]; const last = i >= TUTORIAL.length - 1;
-  const end = () => { try { localStorage.setItem(TUTORIAL_KEY, "1"); } catch { /* yok say */ } setI(-1); };
+  const end = () => { sendEvent("tutorial_done"); try { localStorage.setItem(TUTORIAL_KEY, "1"); } catch { /* yok say */ } setI(-1); };
   return (
     <div className="sheet-bg" style={{ zIndex: 60 }}>
       <div className="sheet" style={{ maxHeight: "60vh" }}>

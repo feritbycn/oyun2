@@ -6,7 +6,7 @@ import { weeklyRoutes } from "./weekly.js";
 import { clanwarRoutes } from "./clanwar.js";
 import { adsRoutes, type AdsOptions } from "./ads.js";
 import { sponsorRoutes } from "./sponsors.js";
-import { opsRoutes, can, checkPw, type Role } from "./ops.js";
+import { opsRoutes, can, checkPw, totpOk, type Role } from "./ops.js";
 import { communityRoutes, type TranslateProvider } from "./community.js";
 import * as E from "../../mobile-app/src/engine/economy";
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyReply } from "fastify";
@@ -184,11 +184,12 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
   // ---------- yönetim ----------
   app.post("/admin/login", { config: { rateLimit: { max: 5 * (opts.rateScale ?? 1), timeWindow: "1 minute" } } }, async (req, rep) => {
-    const b = z.object({ username: z.string().max(40).optional(), password: z.string().min(1) }).safeParse(req.body);
+    const b = z.object({ username: z.string().max(40).optional(), password: z.string().min(1), otp: z.string().max(10).optional() }).safeParse(req.body);
     if (!b.success) return rep.code(401).send({ error: "unauthorized" });
     if (b.data.username) {           // rol tabanlı yönetici hesabı
-      const a = (await db.query<{ username: string; role: string; pass_hash: string; active: boolean }>("select username, role, pass_hash, active from admin_users where username=$1", [b.data.username])).rows[0];
+      const a = (await db.query<{ username: string; role: string; pass_hash: string; active: boolean; totp_secret: string | null; totp_enabled: boolean }>("select username, role, pass_hash, active, totp_secret, totp_enabled from admin_users where username=$1", [b.data.username])).rows[0];
       if (!a || !a.active || !checkPw(b.data.password, a.pass_hash)) return rep.code(401).send({ error: "unauthorized" });
+      if (a.totp_enabled && !(a.totp_secret && b.data.otp && totpOk(a.totp_secret, b.data.otp, nowFn().getTime()))) return rep.code(401).send({ error: "otp_required" });
       await db.query("insert into admin_audit(actor, action) values ($1,'login')", [`${a.username}:${a.role}`]);
       return { token: app.jwt.sign({ role: "admin", arole: a.role, name: a.username }, { expiresIn: "8h" }), role: a.role };
     }

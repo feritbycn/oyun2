@@ -3,6 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { buildApp } from "../src/app.js";
 import { migrate, type Db } from "../src/db.js";
 import type { FastifyInstance } from "fastify";
+import { totp } from "../src/ops.js";
 import * as E from "../../mobile-app/src/engine/economy";
 
 function pgliteDb(): Db {
@@ -114,5 +115,27 @@ describe("Aşama 15: analitik ve sağlık", () => {
     expect(j.users.sample).toBe("yetersiz örneklem"); expect(j.retention.every((r: any) => r.pct === null && r.sample === "yetersiz örneklem")).toBe(true);
     expect(j.funnel.tutorial_done).toBe(1); expect(j.not_measured).toContain("crash"); expect(j.net_worth.n).toBeGreaterThan(0);
     const h = (await app.inject({ method: "GET", url: "/admin/health", headers: A(boot) })).json(); expect(h.db_ms).toBeGreaterThanOrEqual(0); expect(Array.isArray(h.jobs.weekly_unclosed)).toBe(true); expect(h.not_measured).toContain("yedekleme/geri yükleme testi");
+  });
+});
+
+describe("Aşama 3 eksiği: marj raporu", () => {
+  it("her sektör için pozitif marj ve gider payları döner", async () => {
+    const boot = (await admin({ password: "pw" })).token; const r = (await app.inject({ method: "GET", url: "/admin/economy/margins", headers: A(boot) })).json();
+    expect(r.rows.length).toBeGreaterThan(40); for (const x of r.rows) { expect(x.error).toBeUndefined(); expect(x.margin_pct).toBeGreaterThan(10); expect(x.margin_pct).toBeLessThan(75); expect(Object.keys(x.expense_share_pct).length).toBeGreaterThan(3); }
+  });
+});
+
+describe("Yönetici 2FA (TOTP)", () => {
+  it("kurulum → etkinleştirme → OTP'siz giriş reddedilir, doğru kodla girilir; RFC 6238 test vektörü", async () => {
+    expect(totp("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", 59_000)).toBe("287082");       // RFC 6238 SHA1, T=59 → 94287082 (son 6 hane)
+    const boot = (await admin({ password: "pw" })).token;
+    await app.inject({ method: "POST", url: "/admin/admins", headers: A(boot), payload: { username: "iki2fa", password: "uzunparola123", role: "super" } });
+    const tok = (await admin({ username: "iki2fa", password: "uzunparola123" })).token;
+    const sec = (await app.inject({ method: "POST", url: "/admin/2fa/setup", headers: A(tok) })).json().secret;
+    expect((await app.inject({ method: "POST", url: "/admin/2fa/enable", headers: A(tok), payload: { otp: "000000" } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "POST", url: "/admin/2fa/enable", headers: A(tok), payload: { otp: totp(sec, clock.getTime()) } })).statusCode).toBe(200);
+    const no = await app.inject({ method: "POST", url: "/admin/login", payload: { username: "iki2fa", password: "uzunparola123" } }); expect(no.statusCode).toBe(401); expect(no.json().error).toBe("otp_required");
+    expect((await app.inject({ method: "POST", url: "/admin/login", payload: { username: "iki2fa", password: "uzunparola123", otp: "123456" } })).statusCode).toBe(401);
+    expect((await app.inject({ method: "POST", url: "/admin/login", payload: { username: "iki2fa", password: "uzunparola123", otp: totp(sec, clock.getTime()) } })).statusCode).toBe(200);
   });
 });

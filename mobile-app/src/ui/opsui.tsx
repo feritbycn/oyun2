@@ -5,6 +5,12 @@ import type { GameState } from "../engine/types";
 
 export const APP_VERSION = "1.0.0";
 
+/** Telemetri: yalnız iki anonim olay, cihaz başına bir kez gönderilir; sunucu yoksa sessizce atlanır. */
+export function sendEvent(event: "tutorial_done" | "first_business") {
+  if (!online()) return; const k = "pv-ev-" + event; try { if (localStorage.getItem(k)) return; } catch { return; }
+  api("/v1/telemetry", "POST", { event }).then(() => { try { localStorage.setItem(k, "1"); } catch { /* */ } }).catch(() => {});
+}
+
 /** Bakım / zorunlu güncelleme ekranı. Sunucu yoksa ya da yanıt vermezse OYUNU ENGELLEMEZ (sahte bakım ekranı yok). */
 export function useAppGate() {
   const [g, setG] = useState<{ maintenance: { on: boolean; message: string }; update: { required: boolean; available: boolean; reason: string | null; latest_version: string } } | null>(null);

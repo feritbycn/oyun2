@@ -36,11 +36,13 @@
     <h2 style="margin-top:0">Giriş</h2>
     <label for="un">Kullanıcı adı (boşsa önyükleme parolası)</label>
     <input id="un" autocomplete="username">
+    <label for="otp">2FA kodu (açıksa)</label>
+    <input id="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
     <label for="pw">Parola</label>
     <input id="pw" type="password" autocomplete="current-password">
     <p><button id="go">Giriş yap</button></p>
     <div id="lmsg" class="flag"></div>
-    <p style="color:var(--mut);font-size:13px">Roller: super, economy, adsponsor, moderator, support, readonly. İki aşamalı doğrulama (2FA) YOKTUR; bu bilinen bir eksiktir (docs/ASAMA15_OPERASYON.md).</p>
+    <p style="color:var(--mut);font-size:13px">Roller: super, economy, adsponsor, moderator, support, readonly. Rollü hesaplarda TOTP 2FA açılabilir (Yöneticiler sekmesi). Önyükleme parolası 2FA'sızdır: yalnız ilk kurulumda kullan.</p>
   </div>
   <div id="app" hidden>
     <nav id="tabs"></nav>
@@ -64,11 +66,11 @@ async function api(path, method = "GET", body) {
 function logout() { token = ""; sessionStorage.removeItem("adm"); $("#login").hidden = false; $("#app").hidden = true; $("#logout").hidden = true; }
 $("#logout").onclick = logout;
 $("#go").onclick = async () => {
-  try { const j = await api("/admin/login", "POST", { password: $("#pw").value, ...($("#un").value ? { username: $("#un").value } : {}) }); window.myRole = j.role; token = j.token; sessionStorage.setItem("adm", token); start(); }
+  try { const j = await api("/admin/login", "POST", { password: $("#pw").value, ...($("#un").value ? { username: $("#un").value } : {}), ...($("#otp").value ? { otp: $("#otp").value } : {}) }); window.myRole = j.role; token = j.token; sessionStorage.setItem("adm", token); start(); }
   catch (e) { $("#lmsg").textContent = "Giriş başarısız."; }
 };
 $("#pw").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#go").click(); });
-const tabs = { "İstatistikler": stats, "Analitik": analytics, "Sağlık": healthTab, "Hediye kodları": gifts, "Geri bildirim": feedbackTab, "Bakım/Sürüm": appCfg, "Yöneticiler": adminsTab, "Sponsorlar": sponsors, "Haftalık sıralama": weeklyAdmin, "Oyuncular": players, "Şüpheli hesaplar": suspicious, "Klanlar": clans, "Klan günlüğü": clanLog, "Hesap olayları": accEvents, "Bankacılık": bankCfg, "Ekonomi Denge Merkezi": econCenter, "Ekonomi / Denge": balance, "İşlem kayıtları": audit };
+const tabs = { "İstatistikler": stats, "Analitik": analytics, "Sağlık": healthTab, "Hediye kodları": gifts, "Geri bildirim": feedbackTab, "Bakım/Sürüm": appCfg, "Yöneticiler": adminsTab, "Sektör marjları": marginsTab, "Sponsorlar": sponsors, "Haftalık sıralama": weeklyAdmin, "Oyuncular": players, "Şüpheli hesaplar": suspicious, "Klanlar": clans, "Klan günlüğü": clanLog, "Hesap olayları": accEvents, "Bankacılık": bankCfg, "Ekonomi Denge Merkezi": econCenter, "Ekonomi / Denge": balance, "İşlem kayıtları": audit };
 function start() {
   $("#login").hidden = true; $("#app").hidden = false; $("#logout").hidden = false;
   const nav = $("#tabs"); nav.innerHTML = "";
@@ -250,9 +252,19 @@ async function appCfg() {
 async function adminsTab() {
   const a = await api("/admin/admins");
   $("#view").innerHTML = `<div class="card"><h3>Yöneticiler (yalnız super)</h3><table><tr><th>Ad</th><th>Rol</th><th>Durum</th><th></th></tr>${a.rows.map((r) => `<tr><td>${esc(r.username)}</td><td>${esc(r.role)}</td><td>${r.active ? "aktif" : "kapalı"}</td><td><button class="sec" data-t="${r.id}" data-v="${r.active ? 0 : 1}">${r.active ? "Devre dışı" : "Etkinleştir"}</button></td></tr>`).join("")}</table></div>
+  <div class="card"><h3>Kendi hesabın</h3><p><button id="t2">2FA kur / yenile</button></p></div>
   <div class="card"><h3>Yönetici ekle</h3><label>Kullanıcı adı</label><input id="nu"><label>Parola (≥10)</label><input id="np" type="password"><label>Rol</label><select id="nr">${a.roles.map((r) => `<option>${r}</option>`).join("")}</select><p><button id="na">Ekle</button></p></div>`;
+  jbtn("#t2", twofa);
   jbtn("#na", async () => { await api("/admin/admins", "POST", { username: $("#nu").value, password: $("#np").value, role: $("#nr").value }); await adminsTab(); });
   document.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => run(async () => { await api("/admin/admins/" + b.dataset.t, "PUT", { active: b.dataset.v === "1" }); await adminsTab(); }));
+}
+async function marginsTab() {
+  const m = await api("/admin/economy/margins"); const keys = [...new Set(m.rows.flatMap((r) => Object.keys(r.expense_share_pct || {})))];
+  $("#view").innerHTML = `<div class="card"><h3>Sektör marj ve gider dağılımı</h3><p style="color:var(--mut)">${esc(m.note)}</p><table><tr><th>Sektör</th><th>Ciro/gün</th><th>Net/gün</th><th>Marj %</th>${keys.map((k) => `<th>${esc(k)} %</th>`).join("")}</tr>${m.rows.map((r) => `<tr><td>${esc(r.name || r.sector)}</td><td>${r.gross_day}</td><td>${r.net_day}</td><td>${r.margin_pct}</td>${keys.map((k) => `<td>${r.expense_share_pct?.[k] ?? ""}</td>`).join("")}</tr>`).join("")}</table></div>`;
+}
+async function twofa() {
+  const r = await api("/admin/2fa/setup", "POST"); $("#view").innerHTML = `<div class="card"><h3>2FA kurulumu</h3><p>Doğrulayıcı uygulamaya bu anahtarı gir: <code>${esc(r.secret)}</code></p><p style="word-break:break-all">${esc(r.otpauth)}</p><label>Uygulamadaki 6 haneli kod</label><input id="o2"><p><button id="o2b">Etkinleştir</button></p></div>`;
+  jbtn("#o2b", async () => { await api("/admin/2fa/enable", "POST", { otp: $("#o2").value }); $("#msg").textContent = "2FA açıldı; sonraki girişte kod gerekir."; });
 }
 async function audit() {
   const rows = await api("/admin/audit");
