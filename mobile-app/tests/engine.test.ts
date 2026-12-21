@@ -87,12 +87,12 @@ describe("reklam ödülleri", () => {
     expect(E.adReward(s, now).ok).toBe(false);                  // günlük hak bitti
     expect(E.adReward(s, now + 24 * 3600_000).ok).toBe(true);   // ertesi gün yenilenir
   });
-  it("gelir ×2 süresince kazanç iki katı olur ve süre dolunca biter", () => {
+  it("gelir ×2 süresince kazanç artar ama %25 marj sınırı korunur (ciro büyür, marj büyümez) ve süre dolunca biter", () => {
     const base = withBiz("bakkal", 1);
     const b = E.adBoost(base, T0); expect(b.ok).toBe(true); if (!b.ok) return;
     const a = E.tick(structuredClone(base), CONFIG.dayRealSec), c = E.tick(b.s, CONFIG.dayRealSec);
-    expect(c.money - base.money).toBeGreaterThan((a.money - base.money) * 1.9);
-    expect(c.money - base.money).toBeLessThan((a.money - base.money) * 2.6);
+    expect(c.money - base.money).toBeGreaterThan((a.money - base.money) * 1.15);       // Aşama 4: marj tavanı yüzünden iki katı DEĞİL
+    expect(c.money - base.money).toBeLessThan((a.money - base.money) * 2.1);
     let s = b.s; for (let i = 0; i < 12; i++) s = E.tick(s, CONFIG.dayRealSec);
     expect(E.adStatus(s, T0 + 1).boostLeftSec).toBe(0);
   });
@@ -268,9 +268,9 @@ describe("mağaza ve profil", () => {
     const base = withBiz("bakkal", 1);
     const b = E.buyShop(base, "boost30"); expect(b.ok).toBe(true); if (!b.ok) return; expect(b.s.diamonds).toBe(base.diamonds - 10);
     const a1 = E.tick(structuredClone(base), CONFIG.dayRealSec), b1 = E.tick(b.s, CONFIG.dayRealSec);
-    expect(b1.money - base.money).toBeGreaterThan((a1.money - base.money) * 1.9);
+    expect(b1.money - base.money).toBeGreaterThan((a1.money - base.money) * 1.15);
     const c = E.buyShop(base, "supply30"); expect(c.ok).toBe(true); if (!c.ok) return;
-    expect(E.tick(c.s, CONFIG.dayRealSec).money).toBeGreaterThan(a1.money);
+    expect(E.tick(c.s, CONFIG.dayRealSec).money).toBeGreaterThan(a1.money - 0.5);       // Aşama 4: gider düşüşü marjı %25 üstüne çıkaramaz (fark dengeleme katkısına gider)
     const m = E.buyShop(base, "cash"); expect(m.ok && m.s.money).toBeGreaterThanOrEqual(base.money + 5000);
     const poor = structuredClone(base); poor.diamonds = 1; expect(E.buyShop(poor, "boost30").ok).toBe(false);
     expect(E.buyShop(E.newGame("T", T0), "boost30").ok).toBe(false);

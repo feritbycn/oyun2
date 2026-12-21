@@ -3,6 +3,7 @@ import { CITY_MAP, cityFx, competitionMult } from "./cities";
 import { countryOfCity, entryCheck } from "./world";
 import { chainStep } from "./production";
 import { brandBonus, ceoBonus, frCommission, coCommission } from "./brand";
+import { marginSplit } from "./margin";
 import { eventMult, dividendStep, propStep, luxStep, lifeWorth } from "./life";
 import { bankStep, debtOf, depositsTotal } from "./bank";
 import { syncBank } from "./bankops";
@@ -183,14 +184,14 @@ export function problems(s: GameState, b: Business): string[] {
 }
 
 // ---------- zaman ilerletme ----------
-function logDay(s: GameState, day: number, patch: Partial<{ income: number; salary: number; opex: number; collected: number }>) {
+function logDay(s: GameState, day: number, patch: Partial<{ income: number; salary: number; opex: number; collected: number; bal: number }>) {
   let e = s.ledger[s.ledger.length - 1];
   if (!e || e.day !== day) {
     e = { day, income: 0, salary: 0, opex: 0, collected: 0 };
     s.ledger.push(e);
     if (s.ledger.length > 120) s.ledger.shift();
   }
-  e.income += patch.income ?? 0; e.salary += patch.salary ?? 0; e.opex += patch.opex ?? 0; e.collected += patch.collected ?? 0;
+  e.income += patch.income ?? 0; e.salary += patch.salary ?? 0; e.opex += patch.opex ?? 0; e.collected += patch.collected ?? 0; if (patch.bal) e.bal = (e.bal ?? 0) + patch.bal;
 }
 
 /** days oyun günü ilerletir. Net gelir her zaman doğrudan kasaya akar (Topla gerekmez). */
@@ -202,7 +203,7 @@ export function hqFeePerDay(s: GameState): number {
 }
 
 /** Gider dökümü (ciro − net = toplam gider). Maaş gerçek tahakkuktur; kalan gider sektör sınıfına göre dağıtılır. Hepsi sanal oyun parasıdır. */
-export const EXPENSE_LABELS: Record<string, string> = { cogs: "Hammadde / satılan mal", wage: "Maaş", rent: "Kira", tax: "Vergi ve harçlar", energy: "Enerji ve bakım", logistics: "Lojistik" };
+export const EXPENSE_LABELS: Record<string, string> = { cogs: "Hammadde / satılan mal", wage: "Maaş", rent: "Kira", tax: "Vergi ve harçlar", energy: "Enerji ve bakım", logistics: "Lojistik", lease: "Kira (kiralık mekân)", bal: "İşletme dengeleme katkısı (oyun içi sink)" };
 /** Toplam giderin payları (örnek: 1.000 TL ciro, %25 marj → 750 gider: 300 mal, 200 maaş, 100 kira, 75 vergi, 50 enerji, 25 lojistik). */
 /** Eski gider karışımındaki kira payı (işletme dışı kalemler arasında); kiralık işletmede bu pay ayrı fatura olduğu için düşülür. */
 export const leaseRentShare = (type: string) => { const m = EXPENSE_MIX[MIX_OF[type] ?? "default"], n = Object.entries(m).filter(([k]) => k !== "wage").reduce((a, [, w]) => a + w, 0); return (m.rent ?? 0) / n; };
@@ -221,8 +222,11 @@ export function expenseBreakdown(b: Business, day: number, unpaid = 0, comp = 1)
   const mix = { ...(EXPENSE_MIX[MIX_OF[b.type] ?? "default"]) }; delete (mix as any).wage;
   const wsum = Object.values(mix).reduce((a, x) => a + x, 0);
   const items = [{ key: "wage", amount: wage }, ...Object.entries(mix).map(([key, w]) => ({ key, amount: (opex * w) / wsum }))];
+  if (b.lease?.rent) items.push({ key: "lease", amount: b.lease.rent / CONFIG.payCycleDays });
+  const mg = marginSplit(gross, items.reduce((a, x) => a + x.amount, 0));
+  if (mg.Edenge > 0) items.push({ key: "bal", amount: mg.Edenge });
   const expense = items.reduce((a, x) => a + x.amount, 0);
-  return { gross, items: items.map((x) => ({ ...x, label: EXPENSE_LABELS[x.key] })), expense, net: gross - expense, margin: gross > 0 ? (gross - expense) / gross : 0 };
+  return { gross, items: items.map((x) => ({ ...x, label: EXPENSE_LABELS[x.key] })), expense, net: gross - expense, margin: gross > 0 ? (gross - expense) / gross : 0, balance: mg.Edenge };
 }
 /** Merhametli kurtarma: işletmesi ve yeterli nakdi olmayan oyuncu kilitlenmez. En çok 3 kez, aralarında 1 gerçek gün. */
 export const RESCUE = { amount: 10000, max: 3, gapDays: 288 };
@@ -250,13 +254,18 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
       const bonus = (boost > 1 ? Math.max(0, base - ox) * (boost - 1) : 0) + (ctl > 0 ? Math.max(0, base - ox) * ctl : 0);
       const bm = (b.brand ? brandBonus(s) : 0) + ceoBonus(s, b);      // marka/CEO bonusu: küçük ve sınırlı (Aşama 8)
       const gross = base * (1 + bm) + bonus;
-      const net0 = gross - ox;
+      // Aşama 4 (20 aşama): %25 kesin net marj. E = tahakkuk eden işletme gideri + günlük maaş tahakkuku (+ kiralıksa kira tahakkuku); fazlası dengeleme katkısı (sink).
+      const Eacc = ox + salaryPerDay(b) * dt + (b.lease?.rent ? (b.lease.rent / CONFIG.payCycleDays) * dt : 0);
+      const mg = marginSplit(gross, Eacc), edenge = Math.min(mg.Edenge, Math.max(0, gross - ox));
+      if (edenge > 0) { s.bal = (s.bal ?? 0) + edenge; logDay(s, dayIdx, { bal: edenge }); }
+      const net0 = gross - ox - edenge;
       const fc0 = frCommission(s, b, net0), cc = coCommission(s, b, net0 - fc0), fc = fc0 + cc, net = net0 - fc;            // franchise komisyonu ve ortak şirket payı yalnız net kârdan
       tot.revenue += gross; tot.opex += ox + fc;
       logDay(s, dayIdx, { income: gross, opex: ox + fc, collected: net });
       if (b.hold && s.holding) s.holding.cash += net; else s.money += net;      // iştirak: net kasası holdinge akar
       b.totalEarned += net; b.pending = 0;
-      s.core = (s.core ?? 0) + (net - bonus); { const k = String(b.city ?? 0), c = (s.coreC = s.coreC ?? {}); c[k] = (c[k] ?? 0) + (net - bonus); }          // Aşama 12: sıralama için yalnız BAZ net kâr (reklam/boost ek kısmı hariç)
+      const grossNB = base * (1 + bm), edNB = Math.min(marginSplit(grossNB, Eacc).Edenge, Math.max(0, grossNB - ox)), coreNet = grossNB - ox - edNB - fc;      // baz net (bonussuz, %25 sınırlı)
+      s.core = (s.core ?? 0) + coreNet; { const k = String(b.city ?? 0), c = (s.coreC = s.coreC ?? {}); c[k] = (c[k] ?? 0) + coreNet; }          // Aşama 12: sıralama için yalnız BAZ net kâr (reklam/boost ek kısmı hariç)
       const tr = tradeStep(s, b, dt); if (tr) { s.core = (s.core ?? 0) + tr; s.money += tr; tot.revenue += tr; logDay(s, dayIdx, { income: tr, collected: tr }); }
       if (net > 0) bump(s, "earn", net);
     }

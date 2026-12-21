@@ -6,7 +6,7 @@ Dal: `feature/20-asama-gelistirme`. Durumlar: TAMAMLANDI / DEVAM EDİYOR / BLOKE
 | 1 | Denetim, migrasyon planı, baseline | TAMAMLANDI (belge + ölçüm; 7/30/90 yenilemesi Aşama 20'de) |
 | 2 | Sunucu otoritesi, çift taraflı ledger, zaman profili | DEVAM EDİYOR (para/takvim/ledger/lease altyapısı testli; akışlar henüz taşınmadı — `ASAMA20_02.md`) |
 | 3 | Kiralık mekânlar, enflasyon, taşınma | DEVAM EDİYOR (kira motoru + sözleşme/tahsilat/zam/askı/kapatma testli; eski işletme dönüşümü, satın almanın kapatılması, taşınma komutu yok — `ASAMA20_03.md`) |
-| 4 | %25 kesin marj, gelir/gider ekranı | BEKLİYOR |
+| 4 | %25 kesin marj, gelir/gider ekranı | DEVAM EDİYOR (marj sınırı motorda ve testli; detay ekranı, admin sürümlü ayar, ticaret/klan kapsamı eksik — `ASAMA20_04.md`) |
 | 5 | Banka, kredi, kefil, teminat | BEKLİYOR |
 | 6–20 | … | BEKLİYOR |
 

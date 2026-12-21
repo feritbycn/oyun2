@@ -54,6 +54,9 @@ async function sweepOne(t: Db, id: number, nowMs: number) {
   // 2) zam bildirimi: bir sonraki yıl dönümüne ≤ notice_days kala önceden görünür
   const nextYear = Math.floor(days / 360) + 1; if (ls.rents.length <= nextYear && days >= nextYear * 360 - cfg.notice_days) { await ensureYear(t, ls, nextYear, cfg, nowMs); dirty = true; }
   if (dirty) await t.query("update leases set rents=$2, notice=$3 where id=$1", [id, JSON.stringify(ls.rents), ls.notice ? JSON.stringify(ls.notice) : null]);
+  // 2b) güncel kira, motorun marj hesabına (gider tahakkuku) yansısın
+  { const cur = toTL(rentFor(ls.rents, due)); const stt = (await t.query<any>("select state from game_state where user_id=$1", [uid])).rows[0]?.state as GameState | undefined; const bb = stt?.businesses.find((b) => b.uid === ls.biz_uid);
+    if (bb?.lease && bb.lease.rent !== cur) await withStates(t, [uid], nowMs, { cmd: "lease_rent_sync", idem: `lease-sync-${id}-${due}-${nowMs}` }, (st) => { const b = st[uid].businesses.find((x) => x.uid === ls.biz_uid); if (b?.lease) b.lease.rent = cur; }); }
   // 3) otomatik tahsilat (en eski önce); nakit yetmezse açık kalır
   const inv = (await t.query<any>("select * from lease_invoices where lease_id=$1 and status='open' order by month", [id])).rows;
   for (const i of inv) {
@@ -104,7 +107,7 @@ export async function leaseRoutes(app: FastifyInstance, now: () => number, rateS
         const entry = Math.round(1e9 - r.s.money - E.setupCost(d.sector, d.city)), total = q.total + entry;
         if (total * 100 !== d.accept_total) throw new HttpErr(409, "Teklif değişti, yeniden onayla");
         if (s.money < total) throw new HttpErr(422, "Yetersiz nakit");
-        const nb = r.s.businesses[r.s.businesses.length - 1] as Business; nb.invested = q.fit + entry; nb.lease = { id: "", tier: d.tier, zone: d.zone };
+        const nb = r.s.businesses[r.s.businesses.length - 1] as Business; nb.invested = q.fit + entry; nb.lease = { id: "", tier: d.tier, zone: d.zone, rent: q.rent };
         const rentM = toMinor(q.rent), depM = toMinor(q.deposit);
         const ins = await t.query<any>("insert into leases(user_id, biz_uid, sector, city, tier, zone, deposit_minor, rents, start_ms) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id", [uid, nb.uid, d.sector, d.city, d.tier, d.zone, depM, JSON.stringify([rentM]), nowMs]);
         nb.lease.id = String(ins.rows[0].id); const m0 = s.money; Object.assign(s, r.s); s.money = Math.round((m0 - total) * 100) / 100;

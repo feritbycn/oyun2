@@ -30,7 +30,7 @@ describe("Aşama 3: ciro / gider / net kâr", () => {
   it("gelir artırıcı yalnız baz net kârı ikiye katlar (ciro ×2 / gider sabit → kâr ×5 hilesi yok)", () => {
     const base = withB(); const a = E.tick(structuredClone(base), CONFIG.dayRealSec).money - base.money;
     const bs = (E.adBoost(base, T0) as any).s; const c = E.tick(bs, CONFIG.dayRealSec).money - base.money;
-    expect(c / a).toBeGreaterThan(1.9); expect(c / a).toBeLessThan(2.1);
+    expect(c / a).toBeGreaterThan(1.15); expect(c / a).toBeLessThan(2.05);
   });
   it("genel merkez aidatı: ilk 7 gerçek gün muaf, sonra işletme değerine bağlı, nakitle sınırlı (borç yaratmaz)", () => {
     const s = withB(); expect(E.hqFeePerDay(s)).toBe(0);
