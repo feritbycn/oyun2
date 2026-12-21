@@ -58,3 +58,7 @@ Not: Önceki Godot (karakterli) oyun bu konsept değişikliğinde kaldırıldı;
 
 ## 6. Güvenlik notu
 Şu an tüm ekonomi cihazda hesaplanır; bu yüzden hile korumalı **değildir**. Sunucu doğrulaması Aşama 4'tür. Gerçek anahtar/şifreleri koda yazmayın; Secrets kullanın.
+
+
+## Güncel durum
+Son durum, doğrulananlar ve eksikler: `docs/FINAL_RAPOR.md`. İlerleme: `docs/DEVELOPMENT_PROGRESS.md`. API: `docs/API_REFERENCE.md`. Operasyon: `docs/OPERASYON.md`.

@@ -21,7 +21,7 @@ Tamamlanma = kabul kriterleri karşılanan aşama / 16.
 | 13 | Klan savaşı: şehir hâkimiyeti, ortak projeler | DEVAM EDİYOR (kayıt/kadro/puan/ödül/hâkimiyet hazır; kasa harcama, ortak işletme, ülke/final, harita yok) |
 | 14 | Sponsorluk, bölgesel tabela, ödüllü video | DEVAM EDİYOR (sponsor modülü + sunucu doğrulamalı reklam akışı hazır; gerçek AdMob ve Play Billing BLOKE) |
 | 15 | Bağlılık, operasyon, admin | DEVAM EDİYOR (RBAC, hediye kodu, asistan, destek, veri hakları, bakım/sürüm, analitik hazır; 2FA, yedek testi, gerçek veri YOK) |
-| 16 | Son QA, GitHub, CI | BEKLİYOR |
+| 16 | Son QA, push, CI, teslim | DEVAM EDİYOR (testler/CI/audit tamam; cihaz testi, uçtan uca, yeni simülasyon, APK, PR YOK — docs/FINAL_RAPOR.md) |
 
 ## Aşama 1 notları
 Yapılanlar: `docs/AUDIT_ASAMA1.md`. Kapsam dışı kalanlar: gerçek PostgreSQL testi, lint, yedek/geri yükleme denemesi, staging, admin RBAC (Aşama 15), zod 4 geçişi.

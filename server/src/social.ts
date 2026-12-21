@@ -63,7 +63,7 @@ export async function socialPlugin(app: FastifyInstance) {
     return { token: app.jwt.sign({ sub: out.id, role: "player" }, { expiresIn: "7d" }), name: out.name, has_cloud_save: out.has_cloud_save };
   });
   app.put("/v1/cloud-save", { ...pre, bodyLimit: 300_000 }, async (req, rep) => {
-    const b = z.object({ data: z.record(z.any()) }).safeParse(req.body);
+    const b = z.object({ data: z.record(z.string(), z.any()) }).safeParse(req.body);
     if (!b.success || JSON.stringify(b.data.data).length > 250_000) return err(rep, 400, "Kayıt geçersiz veya çok büyük");
     await db.query("insert into cloud_saves(user_id, data) values ($1,$2) on conflict (user_id) do update set data=$2, updated_at=now()", [uidOf(req), JSON.stringify(b.data.data)]);
     return { ok: true };

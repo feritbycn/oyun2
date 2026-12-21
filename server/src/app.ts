@@ -103,7 +103,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const progressBody = z.object({
     net_worth: z.number().int().min(0).max(1e15),
     money: z.number().int().min(0).max(1e15),
-    stats: z.record(z.any()).default({}),
+    stats: z.record(z.string(), z.any()).default({}),
     ledger: z.array(ledgerEntry).max(200).default([]),
   });
 

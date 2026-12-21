@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-21T12:52:23Z",
   "branch": "feature/16-asama-gelistirme",
-  "completed": 9.0,
+  "completed": 9.5,
   "total": 16,
   "stages": [
     {
@@ -94,8 +94,9 @@
     },
     {
       "n": 16,
-      "name": "Son QA, GitHub, CI",
-      "status": "BEKLİYOR"
+      "name": "Son QA, push, CI, teslim",
+      "status": "DEVAM EDİYOR (kısmi; cihaz testi, uçtan uca, yeni ekonomi simülasyonu, APK/AAB, PR yapılmadı — bkz. FINAL_RAPOR.md)",
+      "notes": "Tüm testler geçti, CI success, npm audit 0, zod yükseltildi, API/CHANGELOG/FINAL_RAPOR yazıldı."
     }
   ]
 }
