@@ -1,4 +1,5 @@
 import { NEW_SECTORS } from "./sectors2.gen";
+import { NEW_SECTORS3 } from "./sectors3.gen";
 // Oyun verisi. Değerler sunucu/yönetim panelinden ileride ezilebilir (Config).
 export type Risk = "Düşük" | "Orta" | "Yüksek";
 
@@ -47,12 +48,12 @@ export const SECTORS: SectorDef[] = [
   { id: "araba", name: "Otomobil Firması", cost: 6000000, reqLevel: 100, revPerDay: 57670, opexPerDay: 56121, minStaff: 40, equipment: "Montaj hattı, Ar-Ge, bayi ağı", risk: "Yüksek", growth: 1.19, volatility: 0.25, season: 0.08, capDays: 6, tint: ["#3b3f55", "#cfd5ee"], blurb: "Kendi markanı üret, bayilere sat. Model fiyat listesi ayrıntı ekranında." },
 ];
 
-SECTORS.push(...NEW_SECTORS);
+SECTORS.push(...NEW_SECTORS, ...NEW_SECTORS3);
 export const SECTOR_MAP: Record<string, SectorDef> = Object.fromEntries(SECTORS.map((s) => [s.id, s]));
 
 // Aşama 6 sonrası HÂLÂ eklenmemiş sektörler (aktif değil, oynanamaz): sonraki aşamalarda/tur planında.
 export const PLANNED_SECTORS: string[] = [
-  "Gayrimenkul yatırımları", "Kereste fabrikası", "Mobilya fabrikası", "Beton/çimento fabrikası", "Elektronik fabrikası", "Bankacılık/finans (sanal)", "Madencilik",
+  "Gayrimenkul yatırımları", "Kereste fabrikası", "Beton/çimento fabrikası", "Bankacılık/finans (sanal)", "Madencilik",
   "Havayolu şirketi", "Liman işletmeciliği", "Deniz taşımacılığı", "Tren taşımacılığı", "Telekomünikasyon", "Medya", "Spor kulübü", "Uzay teknolojileri", "Uluslararası ticaret", "Depo", "Rüzgâr enerjisi",
 ];
 

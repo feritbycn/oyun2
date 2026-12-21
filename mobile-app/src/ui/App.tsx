@@ -547,7 +547,7 @@ function Detail({ s, b, close, act, setSheet }: { s: GameState; b: Business; clo
       <div className="scene" style={{ height: 130, marginBottom: 8 }}><SceneArt type={b.type} stars={b.stars} level={b.level} name={b.name} uid={b.uid} phase={s.day % 1} /></div>
       <div className="row" style={{ marginBottom: 8 }}><button className="btn sp" onClick={() => setSheet({ k: "hire", uid: b.uid })}>Personel ({b.staff}/{E.staffCap(b)})</button>
         <button className="btn gold sp" disabled={b.level >= MAX_LEVEL} onClick={(e) => act(E.upgrade(s, b.uid), e)}>Seviye · {tl(E.upgradeCost(b))}</button></div>
-      {PRD.chainSector(b.type) && <button className="btn gold full" style={{ marginBottom: 8 }} onClick={() => setSheet({ k: "chain", uid: b.uid })}>Üretim · depo · sevkiyat ({PRD.invCount(b)}/{PRD.warehouseCap(b)})</button>}
+      <button className="btn gold full" style={{ marginBottom: 8 }} onClick={() => setSheet({ k: "chain", uid: b.uid })}>{PRD.chainSector(b.type) ? "Üretim · depo · sevkiyat" : "Tedarik · ekipman · depo"} ({PRD.invCount(b)}/{PRD.warehouseCap(b)})</button>
       {TR.hasTrade(b.type) && <button className="btn gold full" style={{ marginBottom: 8 }} onClick={() => setSheet({ k: "trade", uid: b.uid })}>Ticaret · stok ({TR.stockCount(b)}/{TR.stockCap(b)})</button>}
       {E.levelBlockers(s, b).map((x, i) => <div key={i} className="warn">🔒 {x}</div>)}
       <button className="btn full" disabled={E.equipBlockers(s, b).length > 0} title={E.equipBlockers(s, b).join(" · ")} onClick={(e) => act(E.upgradeEquip(s, b.uid), e)}>{E.equipCost(b) ? `Ekipman ${E.equipOf(b)}/${E.EQUIP_MAX} → ${E.equipOf(b) + 1} · ${tl(E.equipCost(b)!)}` : "Ekipman tam"}</button>

@@ -5,7 +5,7 @@ export interface CatDef {
   risk: "Düşük" | "Orta" | "Yüksek"; role: string; equip: string; blurb: string; aff: Aff; ticket: number; vol: number; season: number; growth: number; capDays: number;
   trade?: [number, number]; license?: boolean;
 }
-const D = (id: string, name: string, group: CatDef["group"], cost: number, lvl: number, staff: number, pb: number, risk: CatDef["risk"], role: string, equip: string, aff: Aff, ticket: number, vol: number, season: number, blurb: string, extra: Partial<CatDef> = {}): CatDef =>
+export const D = (id: string, name: string, group: CatDef["group"], cost: number, lvl: number, staff: number, pb: number, risk: CatDef["risk"], role: string, equip: string, aff: Aff, ticket: number, vol: number, season: number, blurb: string, extra: Partial<CatDef> = {}): CatDef =>
   ({ id, name, group, cost, lvl, staff, pb, risk, role, equip, blurb, aff, ticket, vol, season, growth: 1.15 + (risk === "Yüksek" ? 0.04 : risk === "Orta" ? 0.02 : 0), capDays: 2, ...extra });
 export const CATALOG: CatDef[] = [
   D("firin", "Fırın & Pastane", "Perakende", 12000, 5, 2, 14, "Düşük", "Fırıncı", "Fırın, hamur makinesi, vitrin", { agri: 0.3, trade: 0.25 }, 25, 0.08, 0.1, "Un ve enerji gideri; günlük taze üretim, kışın talep artar."),

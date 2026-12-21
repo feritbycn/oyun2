@@ -271,7 +271,7 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
     }
     if (s.brand) s.brand.ad *= Math.pow(0.97, dt);
     if (s.holding?.ceo) { const w = Math.min(s.holding.cash, s.businesses.filter((b) => b.hold).reduce((a, b) => a + businessValue(b), 0) * 0.00005 * dt); s.holding.cash -= w; tot.opex += w; }
-    const sv = chainStep(s, dt, (b) => opexPerDay(b)); if (sv > 0) logDay(s, dayIdx, { collected: sv });
+    const chOut = { eq: 0 }; const sv = chainStep(s, dt, (b) => opexPerDay(b), chOut); if (sv > 0) logDay(s, dayIdx, { collected: sv }); if (chOut.eq > 0) { tot.opex += chOut.eq; logDay(s, dayIdx, { opex: chOut.eq }); }
     dividendStep(s, dt); propStep(s, dt); luxStep(s, dt);               // Aşama 10: temettü, kira/gider, lüks bakım (nakitle sınırlı)
     const hq = Math.min(hqFeePerDay(s) * dt, Math.max(0, s.money));          // genel merkez aidatı: nakitle sınırlı, borç yaratmaz
     if (hq > 0) { s.money -= hq; tot.opex += hq; logDay(s, dayIdx, { opex: hq }); }

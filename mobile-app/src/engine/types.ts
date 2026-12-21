@@ -23,9 +23,15 @@ export interface Business {
   brand?: boolean;      // Aşama 8: oyuncunun markasına bağlı şube
   hold?: boolean;       // Aşama 8: holding iştiraki (net kazancı holding kasasına akar)
   fr?: { id: string; code: string; owner: string; pct: number; until: number };   // franchise lisansı (sunucu sözleşmesi)
-  inv?: Record<string, { n: number; cost: number; day: number }[]>;   // Aşama 7: ürün partileri (FIFO, parti maliyeti)
-  jobs?: { id: number; rid: string; batches: number; end: number; cost: number }[];   // üretim işleri (girdiler rezerve edildi)
+  inv?: Record<string, { n: number; cost: number; day: number; q?: "A" | "B" | "C" }[]>;   // Aşama 7: ürün partileri (FIFO, parti maliyeti)
+  jobs?: { id: number; rid: string; batches: number; end: number; cost: number; yq?: number }[];   // üretim işleri (girdiler rezerve edildi)
   sold?: Record<string, { d: number; n: number }>;   // günlük NPC satış sayacı
+  // 20 aşama / Aşama 7 (supply.ts)
+  eq?: { id: number; model: string; bought: number; cond: number; down: number; spent: number }[];   // ekipman birimleri (capex tek sefer; bakım/enerji günlük gider)
+  orders?: { id: number; pid: string; qty: number; unit: number; sup: string; arrive: number; q: "A" | "B" | "C" }[];   // yoldaki tedarik siparişleri (nakit sipariş anında ödenir)
+  reorder?: Record<string, { min: number; qty: number; sup: string }>;   // otomatik sipariş eşiği
+  reFail?: Record<string, string>;   // otomatik sipariş yapılamadı uyarısı
+  waste?: { n: number; value: number };   // bozulan/fire stok (COGS'tan ayrı)
 }
 export interface LedgerDay { day: number; income: number; salary: number; opex: number; collected: number; bal?: number }
 export interface TaskState { id: string; done: boolean; claimed: boolean }

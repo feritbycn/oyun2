@@ -5,6 +5,7 @@ import * as PR from "../engine/production";
 import { SECTOR_MAP } from "../engine/data";
 import { tl } from "../engine/format";
 import { SheetHead } from "./hire";
+import { SupplyPanel } from "./supply_ui";
 
 type Act = (r: any, e?: React.MouseEvent, fx?: string) => boolean;
 const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
@@ -36,6 +37,7 @@ export function ChainSheet({ s, uid, close, act }: { s: GameState; uid: string; 
         <select className="txt" value={to} onChange={(e) => setTo(e.target.value)}><option value="">Hedef seç</option>{others.map((x) => <option key={x.uid} value={x.uid}>{x.name}</option>)}</select>
         {to && <div className="chips" style={{ marginTop: 6 }}>{inv.filter(([pid]) => pid !== "energy").map(([pid]) => { const t = s.businesses.find((x) => x.uid === to)!, qt = PR.shipQuote(s, b, t, pid, Math.max(1, q)); return <button key={pid} className="pillbtn" onClick={(e) => act(C.shipGoods(s, uid, to, pid, q), e)}>{PR.PRODUCTS[pid].name} · {qt.label} · {qt.days} gün · {tl(qt.cost)}</button>; })}</div>}</>}
       {(s.ships ?? []).filter((x) => x.from === uid || x.to === uid).map((x) => <div key={x.id} className="lrow"><span className="sp">🚚 {PR.PRODUCTS[x.pid].name} {x.lots.reduce((a, l) => a + l.n, 0)}<br /><small style={{ color: "var(--mut)" }}>varış ~{Math.max(0, x.arrive - s.day).toFixed(2)} gün</small></span></div>)}
+      <SupplyPanel s={s} uid={uid} act={act} />
       <small style={{ color: "var(--mut)" }}>{SECTOR_MAP[b.type].name}: fiyatlar oyun dengesi içindir. Alıcı/tedarikçi NPC'dir; gerçek oyuncu pazarı Aşama 9'dadır.</small>
       <div style={{ height: 10 }} /><button className="btn ghost full" onClick={close}>Kapat</button>
     </div></div>

@@ -4,6 +4,7 @@ import { z } from "zod";
 import * as E from "../../mobile-app/src/engine/economy";
 import * as K from "../../mobile-app/src/engine/bankops";
 import * as PR from "../../mobile-app/src/engine/production";
+import * as SU from "../../mobile-app/src/engine/supply";
 import * as BR from "../../mobile-app/src/engine/brand";
 import * as T from "../../mobile-app/src/engine/trade";
 import * as L from "../../mobile-app/src/engine/life";
@@ -54,6 +55,11 @@ export const COMMANDS: Record<string, [z.ZodTypeAny, (s: GameState, a: any, now:
   shipGoods: [z.object({ fromUid: str, toUid: str, pid: str, qty: z.number().int().positive().max(1000000) }), (s, a) => PR.shipGoods(s, a.fromUid, a.toUid, a.pid, a.qty) as R],
   acceptContract: [z.object({ id: str }), (s, a) => PR.acceptContract(s, a.id) as R],
   deliver: [z.object({ id: str, uid: str, qty: z.number().int().positive().max(1000000) }), (s, a) => PR.deliver(s, a.id, a.uid, a.qty) as R],
+  orderGoods: [z.object({ uid: str, pid: str, qty: z.number().int().positive().max(1000000), supId: str }), (s, a) => SU.orderGoods(s, a.uid, a.pid, a.qty, a.supId) as R],
+  setReorder: [z.object({ uid: str, pid: str, min: z.number().int().min(0).max(1e7), qty: z.number().int().min(0).max(1e7), supId: str }), (s, a) => SU.setReorder(s, a.uid, a.pid, a.min, a.qty, a.supId) as R],
+  buyEquip: [z.object({ uid: str, model: str }), (s, a) => SU.buyEquip(s, a.uid, a.model) as R],
+  sellEquip: [z.object({ uid: str, id: z.number().int() }), (s, a) => SU.sellEquip(s, a.uid, a.id) as R],
+  overhaulEquip: [z.object({ uid: str, id: z.number().int() }), (s, a) => SU.overhaulEquip(s, a.uid, a.id) as R],
   cancelContract: [z.object({ id: str }), (s, a) => PR.cancelContract(s, a.id) as R],
   createBrand: [z.object({ name: z.string().max(40), color: z.string().max(12), logo: z.string().max(8) }), (s, a) => BR.createBrand(s, a.name, a.color, a.logo) as R],
   linkBranch: [z.object({ uid: str, on: z.boolean() }), (s, a) => BR.linkBranch(s, a.uid, a.on) as R],

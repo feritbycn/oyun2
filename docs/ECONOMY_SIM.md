@@ -61,6 +61,21 @@ Bu rapor `mobile-app/tests/econ_sim.test.ts` tarafından GERÇEK motor kodu çal
 | Yazılım Şirketi | 39 | 330 |
 | Eğitim Merkezi | 29 | 128 |
 | Güneş Enerjisi Santrali | 58 | 137 |
+| Çiğ Köfte & Dürüm | 3 | 46 |
+| Balıkçı | 6 | 62 |
+| Dondurmacı | 5 | 56 |
+| Lokanta | 9 | 79 |
+| Butik | 12 | 90 |
+| Beyaz Eşya Mağazası | 22 | 134 |
+| Pansiyon | 20 | 59 |
+| Mobilya Fabrikası | 46 | 272 |
+| Otomotiv Parça Fabrikası | 62 | 432 |
+| Ambalaj Fabrikası | 44 | 152 |
+| Elektronik Üretim Tesisi | 70 | 592 |
+| Depo İşletmesi | 36 | 126 |
+| Kargo Şirketi | 45 | 271 |
+| Ofis & B2B Hizmetleri | 30 | 122 |
+| Holding | 90 | 349 |
 
 ## 1. Günde 10 dk (1 giriş)
 

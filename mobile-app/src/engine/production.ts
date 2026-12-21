@@ -7,6 +7,7 @@ import { CITY_MAP } from "./cities";
 import { countryOfCity } from "./world";
 import { SECTOR_MAP } from "./data";
 import type { Business, GameState, Contract } from "./types";
+import { eqSlots, eqSpeed, supplyStep, GRADE_YIELD } from "./supply";
 
 export type Kind = "ham" | "yari" | "mamul";
 export interface Product { id: string; name: string; kind: Kind; unit: string; price: number; shelf: number; weight: number }
@@ -14,8 +15,9 @@ const P = (id: string, name: string, kind: Kind, unit: string, price: number, sh
 export const PRODUCTS: Record<string, Product> = Object.fromEntries([
   P("energy", "Enerji", "ham", "kWh", 5, 0, 0), P("wheat", "Buğday", "ham", "kg", 10), P("seed", "Tohum", "ham", "kg", 20), P("milk", "Çiğ süt", "ham", "lt", 10, 3), P("feed", "Yem", "ham", "kg", 6),
   P("cotton", "Pamuk", "ham", "kg", 25), P("iron", "Demir cevheri", "ham", "kg", 8),
+  P("timber", "Kereste", "ham", "m³", 120), P("paper", "Kâğıt hamuru", "ham", "kg", 9), P("chips", "Elektronik komponent", "ham", "adet", 55),
   P("flour", "Un", "yari", "kg", 15), P("fabric", "Kumaş", "yari", "m", 36), P("steel", "Çelik", "yari", "kg", 20),
-  P("bread", "Ekmek", "mamul", "adet", 4.2, 3, 0.3), P("dairy", "Süt ürünleri", "mamul", "kg", 14, 7), P("garment", "Hazır giyim", "mamul", "adet", 90, 0, 0.4), P("carparts", "Araç parçası", "mamul", "adet", 52, 0, 2),
+  P("furniture", "Mobilya", "mamul", "adet", 1100, 0, 20), P("packaging", "Ambalaj", "mamul", "adet", 4.5, 0, 0.5), P("electronics", "Elektronik cihaz", "mamul", "adet", 140, 0, 1.5), P("bread", "Ekmek", "mamul", "adet", 4.2, 3, 0.3), P("dairy", "Süt ürünleri", "mamul", "kg", 14, 7), P("garment", "Hazır giyim", "mamul", "adet", 90, 0, 0.4), P("carparts", "Araç parçası", "mamul", "adet", 52, 0, 2),
 ].map((x) => [x.id, x]));
 export interface Recipe { id: string; sector: string; name: string; inputs: [string, number][]; out: [string, number]; days: number; yieldVar?: number }
 export const RECIPES: Recipe[] = [
@@ -27,13 +29,17 @@ export const RECIPES: Recipe[] = [
   { id: "r_fabric", sector: "tekstil", name: "Kumaş dokuma", inputs: [["cotton", 100], ["energy", 30]], out: ["fabric", 80], days: 1 },
   { id: "r_garment", sector: "tekstil", name: "Hazır giyim dikimi", inputs: [["fabric", 50], ["energy", 10]], out: ["garment", 25], days: 1 },
   { id: "r_steel", sector: "demircelik", name: "Çelik üretimi", inputs: [["iron", 200], ["energy", 200]], out: ["steel", 150], days: 1 },
+  { id: "r_furn", sector: "mobfab", name: "Mobilya üretimi", inputs: [["timber", 100], ["energy", 40]], out: ["furniture", 12], days: 1 },
+  { id: "r_pack", sector: "ambalaj", name: "Ambalaj üretimi", inputs: [["paper", 120], ["energy", 30]], out: ["packaging", 300], days: 0.5 },
+  { id: "r_elec", sector: "elekfab", name: "Elektronik montaj", inputs: [["chips", 40], ["energy", 80]], out: ["electronics", 20], days: 1 },
+  { id: "r_oparca", sector: "otoparca", name: "Otomotiv parça üretimi", inputs: [["steel", 120], ["energy", 60]], out: ["carparts", 60], days: 1 },
   { id: "r_parts", sector: "demircelik", name: "Araç parçası dökümü", inputs: [["steel", 100], ["energy", 50]], out: ["carparts", 50], days: 1 },
 ];
 export const RECIPE_MAP: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 /** Aşağı akış tüketimi: sektör → [ürün, gün başına 1. seviye ihtiyaç]. Stok varsa tüketilir ve satın alma gideri düşer (üst sınır: opex'in %30'u). */
 export const CONSUMES: Record<string, [string, number][]> = {
   market: [["bread", 60], ["dairy", 20]], restoran: [["flour", 12], ["dairy", 8]], kafe: [["dairy", 6], ["bread", 20]], fastfood: [["bread", 50]],
-  giyim: [["garment", 3]], galeri: [["carparts", 2]], tamir: [["carparts", 6]], yedekparca: [["carparts", 10]], luxgaleri: [["carparts", 1]],
+  giyim: [["garment", 3]], butik: [["garment", 1]], mobilya: [["furniture", 1]], lokanta: [["flour", 10], ["dairy", 6]], kofte: [["flour", 6]], galeri: [["carparts", 2]], tamir: [["carparts", 6]], yedekparca: [["carparts", 10]], luxgaleri: [["carparts", 1]],
 };
 export const producesSector = (type: string) => RECIPES.some((r) => r.sector === type);
 export const chainSector = (type: string) => producesSector(type) || !!CONSUMES[type];
@@ -45,7 +51,7 @@ export const BUY_PREMIUM = 1.05, NPC_DISCOUNT = 0.92;
 export const warehouseCap = (b: Business) => 500 + 100 * b.level;
 export const invCount = (b: Business, pid?: string) => Object.entries(b.inv ?? {}).reduce((a, [k, l]) => a + (pid && k !== pid ? 0 : l.reduce((x, y) => x + y.n, 0)), 0);
 const transitTo = (s: GameState, uid: string) => (s.ships ?? []).filter((x) => x.to === uid).reduce((a, x) => a + x.lots.reduce((y, z) => y + z.n, 0), 0);
-export const slots = (b: Business) => 1 + Math.floor(b.level / 6);
+export const slots = (b: Business, s?: GameState) => 1 + Math.floor(b.level / 6) + (s ? eqSlots(s, b) : 0);
 export const jobBatches = (b: Business) => (b.jobs ?? []).reduce((a, j) => a + j.batches, 0);
 
 type R = { ok: true; s: GameState; msg?: string } | { ok: false; error: string };
@@ -54,10 +60,10 @@ const money = (n: number) => Math.round(n * 100) / 100;
 const biz = (n: GameState, uid: string) => n.businesses.find((b) => b.uid === uid);
 export function addLot(b: Business, pid: string, n: number, unitCost: number, day: number) { b.inv = b.inv ?? {}; (b.inv[pid] = b.inv[pid] ?? []).push({ n, cost: unitCost, day }); }
 /** FIFO ile adet çeker; toplam maliyeti döner (yetersizse null). */
-export function take(b: Business, pid: string, qty: number): { cost: number; lots: { n: number; cost: number; day: number }[] } | null {
+export function take(b: Business, pid: string, qty: number): { cost: number; lots: { n: number; cost: number; day: number; q?: "A" | "B" | "C" }[] } | null {
   const have = invCount(b, pid); if (have + 1e-9 < qty) return null;
-  const lots = (b.inv?.[pid] ?? []).sort((a, c) => a.day - c.day); let need = qty, cost = 0; const out: { n: number; cost: number; day: number }[] = [];
-  while (need > 1e-9 && lots.length) { const l = lots[0], u = Math.min(l.n, need); out.push({ n: u, cost: l.cost, day: l.day }); cost += u * l.cost; need -= u; l.n -= u; if (l.n <= 1e-9) lots.shift(); }
+  const lots = (b.inv?.[pid] ?? []).sort((a, c) => a.day - c.day); let need = qty, cost = 0; const out: { n: number; cost: number; day: number; q?: "A" | "B" | "C" }[] = [];
+  while (need > 1e-9 && lots.length) { const l = lots[0], u = Math.min(l.n, need); out.push({ n: u, cost: l.cost, day: l.day, q: l.q } as any); cost += u * l.cost; need -= u; l.n -= u; if (l.n <= 1e-9) lots.shift(); }
   if (b.inv && !lots.length) delete b.inv[pid]; return { cost, lots: out };
 }
 
@@ -75,11 +81,13 @@ export function startJob(s: GameState, uid: string, rid: string, batches: number
   if (b.type !== r.sector) return fail("Bu tarif bu işletmede yapılamaz"); if (b.paused) return fail("Faaliyet durdurulmuş");
   const k = Math.floor(batches); if (!(k >= 1)) return fail("Parti sayısı gir");
   if (b.staff < SECTOR_MAP[b.type].minStaff) return fail("Önce minimum kadroyu tamamla");
-  if (jobBatches(b) + k > slots(b)) return fail(`Üretim kapasitesi ${slots(b)} parti (şu an ${jobBatches(b)})`);
+  if (jobBatches(b) + k > slots(b, n)) return fail(`Üretim kapasitesi ${slots(b, n)} parti (şu an ${jobBatches(b)})`);
   const outN = r.out[1] * k; if (invCount(b) + transitTo(n, uid) + outN > warehouseCap(b) + r.inputs.reduce((a, [pid, q]) => a + (pid === "energy" ? 0 : q * k), 0)) return fail("Depo kapasitesi yetmez: ürün sığmayacak");
   let cost = 0; for (const [pid, q] of r.inputs) { if (invCount(b, pid) < q * k) return fail(`${PRODUCTS[pid].name} yetersiz (${q * k} ${PRODUCTS[pid].unit} gerekli)`); }
-  for (const [pid, q] of r.inputs) cost += take(b, pid, q * k)!.cost;      // atomik rezerve: ya hepsi ya hiçbiri (önce kontrol edildi)
-  n.chainSeq = (n.chainSeq ?? 0) + 1; (b.jobs = b.jobs ?? []).push({ id: n.chainSeq, rid, batches: k, end: n.day + r.days, cost: money(cost) });
+  let qn = 0, qs = 0;
+  for (const [pid, q] of r.inputs) { const tk = take(b, pid, q * k)!; cost += tk.cost; if (pid !== "energy") for (const l of tk.lots) { qn += l.n; qs += l.n * GRADE_YIELD[l.q ?? "B"]; } }      // atomik rezerve: ya hepsi ya hiçbiri (önce kontrol edildi); girdi kalite derecesi verimi etkiler
+  const yq = qn > 0 ? qs / qn : 1;
+  n.chainSeq = (n.chainSeq ?? 0) + 1; (b.jobs = b.jobs ?? []).push({ id: n.chainSeq, rid, batches: k, end: n.day + r.days / eqSpeed(n, b), cost: money(cost), yq });
   return { ok: true, s: n, msg: `${r.name} başladı (${k} parti)` };
 }
 /** İptal: girdilerin %90'ı (parti maliyetiyle) depoya döner; %10 fire. Enerji iade edilmez. */
@@ -165,15 +173,15 @@ export function cancelContract(s: GameState, id: string): R {
 }
 
 /** Zaman adımı: işleri bitir, sevkiyatları ulaştır, bozulmayı uygula, vadesi geçen sözleşmeleri işaretle, aşağı akış tüketimi (opex tasarrufu). Tasarrufu (TL) döner. */
-export function chainStep(s: GameState, dt: number, opexOf: (b: Business) => number): number {
-  let saved = 0;
+export function chainStep(s: GameState, dt: number, opexOf: (b: Business) => number, out?: { eq: number }): number {
+  let saved = 0; const eqx = supplyStep(s, dt); if (out) out.eq = eqx;
   for (const b of s.businesses) {
     for (const j of [...(b.jobs ?? [])]) if (s.day + dt >= j.end) {
       const r = RECIPE_MAP[j.rid], yv = r.yieldVar ? 1 + r.yieldVar * Math.sin(hash(b.uid) + Math.floor(j.end) * 1.3) : 1;
-      const qty = Math.max(1, Math.floor(r.out[1] * j.batches * yv)); addLot(b, r.out[0], qty, money(j.cost / qty), s.day + dt);
+      const qty = Math.max(1, Math.floor(r.out[1] * j.batches * yv * (j.yq ?? 1))); addLot(b, r.out[0], qty, money(j.cost / qty), s.day + dt);
       b.jobs = b.jobs!.filter((x) => x.id !== j.id); b.totalEarned += 0;
     }
-    for (const [pid, lots] of Object.entries(b.inv ?? {})) { const sh = PRODUCTS[pid].shelf; if (sh > 0) { b.inv![pid] = lots.filter((l) => s.day + dt - l.day <= sh); if (!b.inv![pid].length) delete b.inv![pid]; } }
+    for (const [pid, lots] of Object.entries(b.inv ?? {})) { const sh = PRODUCTS[pid].shelf; if (sh > 0) { const keep = lots.filter((l) => s.day + dt - l.day <= sh); for (const l of lots) if (!keep.includes(l)) { const w = (b.waste = b.waste ?? { n: 0, value: 0 }); w.n += l.n; w.value = money(w.value + l.n * l.cost); } b.inv![pid] = keep; if (!keep.length) delete b.inv![pid]; } }      // bozulan lot COGS değil, ayrı fire kaydı
     const need = CONSUMES[b.type];
     if (need && !b.paused) for (const [pid, per] of need) {
       const want = per * (1 + 0.1 * (b.level - 1)) * dt, have = invCount(b, pid), use = Math.min(want, have); if (use <= 0) continue;

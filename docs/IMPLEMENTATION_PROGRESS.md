@@ -9,6 +9,7 @@ Dal: `feature/20-asama-gelistirme`. Durumlar: TAMAMLANDI / DEVAM EDİYOR / BLOKE
 | 4 | %25 kesin marj, gelir/gider ekranı | DEVAM EDİYOR (marj sınırı motorda ve testli; detay ekranı, admin sürümlü ayar, ticaret/klan kapsamı eksik — `ASAMA20_04.md`) |
 | 5 | Banka, kredi, kefil, teminat | DEVAM EDİYOR (uygunluk kuralları, proje fonu, kefil akışı testli; araç/ekipman teminatı, çoklu kefil, kefil değiştirme yok — `ASAMA20_05.md`) |
 | 6 | Menü, onboarding, ülke/şehir, dil | DEVAM EDİYOR (5 sekme + Profil, Kanada, i18n raporu testli; metinlerin çoğu hâlâ sabit TR, ilerlemeli onboarding yok — `ASAMA20_06.md`) |
-| 7–20 | … | BEKLİYOR |
+| 7 | Sektörler, stok, hammadde, ekipman | DEVAM EDİYOR (70 sektör, tedarikçi/kalite/otomatik sipariş/ekipman testli; perakendede stoksuz satış yasağı yok — `ASAMA20_07.md`) |
+| 8–20 | … | BEKLİYOR |
 
 Genel ilerleme: gerçekten tamamlanan 1/20 (%5).

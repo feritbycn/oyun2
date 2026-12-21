@@ -1,6 +1,7 @@
 import * as BR from "./brand";
 // UI bu modülü kullanır: motorun tüm işlevleri + (sunucu otoriteli modda) emir gönderen sarmalayıcılar.
 import * as PR from "./production";
+import * as SU from "./supply";
 import * as E from "./economy";
 import * as L from "./life";
 import { claimQuest as cq } from "./xp";
@@ -49,3 +50,8 @@ export const propUpgrade = wrap("propUpgrade", L.propUpgrade, (id: number) => ({
 export const propLease = wrap("propLease", L.propLease, (id: number) => ({ id }));
 export const luxBuy = wrap("luxBuy", L.luxBuy, (id: string) => ({ id }));
 export const luxSell = wrap("luxSell", L.luxSell, (id: string) => ({ id }));
+export const orderGoods = wrap("orderGoods", SU.orderGoods as any, (uid: string, pid: string, qty: number, supId: string) => ({ uid, pid, qty, supId }));
+export const setReorder = wrap("setReorder", SU.setReorder as any, (uid: string, pid: string, min: number, qty: number, supId: string) => ({ uid, pid, min, qty, supId }));
+export const buyEquip = wrap("buyEquip", SU.buyEquip as any, (uid: string, model: string) => ({ uid, model }));
+export const sellEquip = wrap("sellEquip", SU.sellEquip as any, (uid: string, id: number) => ({ uid, id }));
+export const overhaulEquip = wrap("overhaulEquip", SU.overhaulEquip as any, (uid: string, id: number) => ({ uid, id }));
