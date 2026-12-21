@@ -80,7 +80,12 @@ export function advanceTo(s: GameState, nowMs: number): GameState {
   const elapsed = (nowMs - s.lastReal) / 1000;
   if (!(elapsed > 0)) return s;
   const cap = Math.min(s.offlineCapHours, ECON.offlineCapHours) * 3600;
-  const n = E.tick(s, Math.min(elapsed, cap)); n.lastReal = nowMs; return n;
+  const n = E.tick(s, Math.min(elapsed, cap)); n.lastReal = nowMs;
+  const d = (n.core ?? 0) - (s.core ?? 0);                       // Aşama 12: baz net kâr, İŞLEM ZAMANININ UTC gününe yazılır (haftalık sıralama kaynağı)
+  const day = new Date(nowMs).toISOString().slice(0, 10), cd: Record<string, number> = { ...(s.coreD ?? {}) };
+  if (d !== 0) cd[day] = Math.round(((cd[day] ?? 0) + d) * 100) / 100;
+  for (const k of Object.keys(cd).sort().slice(0, -21)) delete cd[k];
+  n.coreD = cd; return n;
 }
 const view = (s: GameState, version: number) => ({ state: s, version, money: dec(s.money), gold: s.diamonds });
 
@@ -100,6 +105,13 @@ export async function creditGameState(t: Db, uid: string, nowMs: number, kind: s
   return true;
 }
 
+/** Haftalık puan olayları: yeni talep edilen görevler ve tamamlanan üretim sözleşmeleri (aynı gün+kimlik tek kez). */
+async function weeklyEvents(t: Db, uid: string, a: GameState, b: GameState, nowMs: number) {
+  const day = new Date(nowMs).toISOString().slice(0, 10), had = new Set(a.tasks.filter((x) => x.claimed).map((x) => x.id));
+  for (const x of b.tasks) if (x.claimed && !had.has(x.id)) await t.query("insert into weekly_events(user_id, ref, kind, day) values ($1,$2,'task',$3) on conflict do nothing", [uid, `task:${x.id}:${day}`, day]);
+  const done = new Set((a.contracts ?? []).filter((c) => c.status === "tamam").map((c) => c.id));
+  for (const c of b.contracts ?? []) if (c.status === "tamam" && !done.has(c.id)) await t.query("insert into weekly_events(user_id, ref, kind, day) values ($1,$2,'goal',$3) on conflict do nothing", [uid, `contract:${c.id}`, day]);
+}
 export async function gameRoutes(app: FastifyInstance, now: () => number, rateScale = 1) {
   const db = app.db;
   const uidOf = (req: any) => (req.user as { sub: string }).sub;
@@ -128,6 +140,7 @@ export async function gameRoutes(app: FastifyInstance, now: () => number, rateSc
     let s: GameState;
     try { s = E.migrate(raw as GameState); } catch { return rep.code(400).send({ error: "invalid_save" }); }
     if (!ok(s)) return rep.code(400).send({ error: "invalid_numbers" });
+    delete s.core; delete s.coreD;                                // sıralama puanı istemciden içe aktarılamaz
     s.lastReal = now();                                           // içe aktarma anından itibaren sunucu saati; geçmiş süre için ek kazanç yok
     return db.tx(async (t) => {
       const ex = (await t.query("select 1 from game_state where user_id=$1 for update", [uid])).rows[0];
@@ -162,7 +175,9 @@ export async function gameRoutes(app: FastifyInstance, now: () => number, rateSc
         const ins = await t.query("insert into brands(code, user_id, name, color, logo) values ($1,$2,$3,$4,$5) on conflict do nothing returning code", [r.s.brand.code, uid, r.s.brand.name, r.s.brand.color, r.s.brand.logo]);
         if (!ins.rows.length) return rep.code(409).send({ error: "Bu marka adı/kodu alınmış; başka bir ad seç" });
       }
+      r.s.coreD = base.coreD; r.s.core = base.core;                  // komut yürütücüsü sıralama sayaçlarını değiştiremez
       const v = Number(row.version) + 1;
+      await weeklyEvents(t, uid, base, r.s, now());
       await t.query("update game_state set state=$2, version=$3, updated_at=now() where user_id=$1", [uid, JSON.stringify(r.s), v]);
       await ledger(t, uid, "cmd", b.data.type, b.data.key, base, r.s, v, { args: args.data });
       const resp = { ...view(r.s, v), msg: r.msg ?? null };

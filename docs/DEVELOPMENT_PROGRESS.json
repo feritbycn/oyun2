@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-21",
   "branch": "feature/16-asama-gelistirme",
-  "completed": 7.0,
+  "completed": 7.5,
   "total": 16,
   "stages": [
     {
@@ -71,7 +71,8 @@
     {
       "n": 12,
       "name": "Haftalık sıralama, podyum, ödüller",
-      "status": "BEKLİYOR"
+      "status": "DEVAM EDİYOR (kısmi, bkz. ASAMA12_HAFTALIK.md)",
+      "notes": "UTC haftalık dönem, sunucu puanı (baz net kâr+görev+hedef, tavanlı), eşitlik kuralı, tek sefer kapanış + ilk 10 atomik ödül, arşiv/podyum, geçen haftanın ilk 3 efekti, admin API. EKSİK: 24 sa itiraz bekleme, lig bandı hedefi, admin HTML, klan listesi efekti."
     },
     {
       "n": 13,

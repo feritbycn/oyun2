@@ -17,7 +17,7 @@ Tamamlanma = kabul kriterleri karşılanan aşama / 16.
 | 9 | Oyuncu pazarı, açık artırma, ihale | DEVAM EDİYOR (ürün pazarı/açık artırma/ihale hazır; işletme satışı yok) |
 | 10 | Dinamik ekonomi, sanal borsa, gayrimenkul, prestij | DEVAM EDİYOR (olay/borsa/emlak/lüks/rozet hazır; halka arz, oyuncu hissesi, admin takvimi yok) |
 | 11 | Sosyal, sohbet, çeviri, arkadaşlık, push | DEVAM EDİYOR (kanallar/moderasyon/arkadaşlık/çeviri katmanı hazır; gerçek çeviri ve FCM bağlı değil) |
-| 12 | Haftalık sıralama, podyum, ödüller | BEKLİYOR |
+| 12 | Haftalık bireysel sıralama, podyum, ödüller | DEVAM EDİYOR (puan/kapanış/ödül/arşiv/efekt hazır; 24 sa itiraz bekleme, admin ekranı yok) |
 | 13 | Klan savaşı | BEKLİYOR |
 | 14 | Sponsorluk ve ödüllü reklam | BEKLİYOR |
 | 15 | Bağlılık, operasyon, admin | BEKLİYOR |

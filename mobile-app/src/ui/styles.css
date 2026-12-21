@@ -236,3 +236,10 @@ summary{cursor:pointer}
 .splash small{color:#ffe9a8}.splash b{color:#ffe08a}
 .cashbox .nw{margin-top:1px}.cashbox .nw small{color:var(--mut)}.cashbox .nw b{font-size:13px!important;color:var(--tx)}
 .splash .slg{text-align:center;color:#ffe08a;font-weight:800;font-size:11.5px;letter-spacing:.8px;margin-bottom:12px}
+/* Aşama 12: geçen haftanın ilk 3'ü — renk tek başına değil: simge + metin; azaltılmış hareket desteklenir */
+.crown{display:inline-block;margin-left:4px;padding:0 6px;border-radius:9px;font-size:11px;font-weight:700;vertical-align:middle}
+.crown.c1{background:linear-gradient(90deg,#f6d365,#fda085);color:#3a2600;box-shadow:0 0 6px #f6d365;animation:crownGlow 3s ease-in-out infinite}
+.crown.c2{background:linear-gradient(90deg,#e6e9f0,#b8c0cc);color:#1d2530;box-shadow:0 0 5px #cfd6e0;animation:crownGlow 3.6s ease-in-out infinite}
+.crown.c3{background:linear-gradient(90deg,#e0a370,#b87333);color:#2a1300;box-shadow:0 0 4px #c98a52}
+@keyframes crownGlow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.25)}}
+@media (prefers-reduced-motion:reduce){.crown{animation:none!important}}

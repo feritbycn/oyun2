@@ -6,3 +6,6 @@ const db = pgDb(config.databaseUrl);
 await migrate(db);
 const app = await buildApp({ db, jwtSecret: config.jwtSecret, adminPassword: config.adminPassword, logger: true });
 await app.listen({ port: config.port, host: "0.0.0.0" });
+// Haftalık sıralama: saatlik kapanış denetimi (çoklu örnekte güvenli: hafta tek sefer kapanır, ödeme kimlik anahtarlıdır).
+import { closeDueWeeks } from "./weekly.js";
+setInterval(() => { closeDueWeeks(db, Date.now()).catch((e) => app.log.error(e)); }, 3600_000).unref();

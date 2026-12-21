@@ -282,7 +282,8 @@ export async function marketRoutes(app: FastifyInstance, now: () => number, rate
       const due = Math.floor(((now() - new Date(c.starts_at).getTime()) / 86400_000) / (c.delivery_days / 3) + 1e-9); if (c.paid >= 3 || due <= c.paid) throw new HttpErr(422, "Henüz ödeme dilimi gelmedi");
       const part = r2(Number(c.price) / 3), last = c.paid + 1 >= 3;
       await withStates(t, [uid], now(), { cmd: "tender_claim", idem: `tc-${k.data}` }, (st) => { const s = st[uid], b = bizOf(s, c.biz_uid); if (b.staff < c.min_staff) throw new HttpErr(422, "Performans şartı: işletme kadrosu eksik"); s.money += part + (last ? Number(c.deposit) : 0); b.totalEarned += part - Number(c.exec_cost) / 3; });
-      await t.query("update tender_contracts set paid=paid+1, status=$2 where id=$1", [c.id, last ? "tamam" : "aktif"]); return { paid: part, last };
+      await t.query("update tender_contracts set paid=paid+1, status=$2 where id=$1", [c.id, last ? "tamam" : "aktif"]);
+      if (last) await t.query("insert into weekly_events(user_id, ref, kind, day) values ($1,$2,'goal',$3) on conflict do nothing", [uid, `tender:${c.id}`, new Date(now()).toISOString().slice(0, 10)]); return { paid: part, last };
     }); });
   }));
 

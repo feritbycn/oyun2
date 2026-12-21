@@ -7,6 +7,7 @@ import { z } from "zod";
 import crypto from "node:crypto";
 import type { Db } from "./db.js";
 import { COUNTRY_CODES, LANGS, detectLang, moderate } from "./moderation.js";
+import { prevWeek, weekId } from "./weekly.js";
 
 /** Çeviri sağlayıcı sözleşmesi. Yapılandırma yoksa SAĞLAYICI YOKTUR: sahte çeviri üretilmez. `mock` yalnız testte elle enjekte edilir. */
 export interface TranslateProvider { name: string; real: boolean; translate(text: string, from: string, to: string, timeoutMs: number): Promise<string> }
@@ -67,7 +68,8 @@ export async function communityRoutes(app: FastifyInstance, now: () => number, r
     const q = z.object({ before: z.coerce.number().int().optional(), limit: z.coerce.number().int().min(1).max(50).default(30) }).parse(req.query);
     const rows = (await db.query<any>(`select m.id, m.user_id, m.name, m.clan_tag, m.text, m.lang, m.created_at from cm_msgs m where m.channel=$1 and not m.hidden and ($2::bigint is null or m.id < $2)
        and not exists (select 1 from cm_blocks b where b.user_id=$3 and b.blocked_id=m.user_id) order by m.id desc limit $4`, [ch, q.before ?? null, uid, q.limit])).rows;
-    return { channel: raw, rows: rows.reverse().map((r) => ({ id: Number(r.id), uid: r.user_id, name: r.name, clan: r.clan_tag, text: r.text, lang: r.lang, ts: new Date(r.created_at).getTime(), mine: r.user_id === uid })) };
+    const crown = new Map((await db.query<{ user_id: string; rank: number }>("select user_id, rank from weekly_podium where week=$1 and rank <= 3", [prevWeek(weekId(now()))])).rows.map((r) => [r.user_id, r.rank]));   // geçen haftanın ilk 3'ü
+    return { channel: raw, rows: rows.reverse().map((r) => ({ crown: crown.get(r.user_id) ?? null, id: Number(r.id), uid: r.user_id, name: r.name, clan: r.clan_tag, text: r.text, lang: r.lang, ts: new Date(r.created_at).getTime(), mine: r.user_id === uid })) };
   }));
   app.post("/v1/chat/:channel", { ...pre, ...lim(30) }, guard(async (req) => {
     const uid = uidOf(req), raw = decodeURIComponent((req.params as any).channel), b = z.object({ text: z.string().max(2000) }).safeParse(req.body); if (!b.success) throw new HttpErr(400, "Geçersiz");

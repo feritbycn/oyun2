@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { api, online } from "../net";
 import { getLocale } from "./i18n";
 import { SheetHead } from "./hire";
+import { Crown } from "./weeklyui";
 
-type Msg = { id: number; uid: string; name: string; clan: string | null; text: string; lang: string | null; ts: number; mine: boolean };
+type Msg = { crown?: number | null; id: number; uid: string; name: string; clan: string | null; text: string; lang: string | null; ts: number; mine: boolean };
 type Fr = { id: string; name: string; clan: string | null; online?: boolean; last_seen?: number; country: string | null };
 const COUNTRIES = ["TR", "DE", "GB", "US", "AE", "CN", "JP", "FR", "NL", "SA", "IT", "ES", "AZ", "KR", "IN"];
 const hhmm = (ts: number) => new Date(ts).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
@@ -37,7 +38,7 @@ export function Chat2Sheet({ close, say }: { close: () => void; say: (t: string,
       {(tab !== "friends" || dm) && <>
         <div ref={box} style={{ maxHeight: "42vh", overflowY: "auto" }}>
           {rows.length === 0 && !err && <small style={{ color: "var(--mut)" }}>Henüz mesaj yok.</small>}
-          {rows.map((m) => { const x = tr[m.id]; return <div key={m.id} className="lrow"><span className="sp"><b>{m.clan ? `[${m.clan}] ` : ""}{m.name}</b> <small>{hhmm(m.ts)}</small><br />{x?.show && x.t ? x.t : m.text}{x?.show && x.t && <small style={{ color: "var(--mut)" }}> · çevrilmiş</small>}</span>
+          {rows.map((m) => { const x = tr[m.id]; return <div key={m.id} className="lrow"><span className="sp"><b>{m.clan ? `[${m.clan}] ` : ""}{m.name}</b><Crown rank={m.crown ?? null} /> <small>{hhmm(m.ts)}</small><br />{x?.show && x.t ? x.t : m.text}{x?.show && x.t && <small style={{ color: "var(--mut)" }}> · çevrilmiş</small>}</span>
             {!m.mine && <><button className="btn ghost" title="Çevir / orijinal" onClick={() => translate(m)}>🌐</button><button className="btn ghost" title="Raporla" onClick={() => { const r = prompt("Rapor nedeni"); if (r) act(() => api("/v1/chat/report", "POST", { msg_id: m.id, reason: r }), "Raporlandı"); }}>⚑</button><button className="btn ghost" title="Engelle" onClick={() => confirm(`${m.name} engellensin mi?`) && act(() => api("/v1/chat/block", "POST", { user_id: m.uid }), "Engellendi")}>🚫</button></>}</div>; })}
         </div>
         <div className="row"><input className="txt" maxLength={250} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} placeholder="Mesaj (en çok 250)" /><button className="btn gold" onClick={send}>Gönder</button></div>

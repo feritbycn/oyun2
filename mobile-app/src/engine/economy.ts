@@ -250,7 +250,8 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
       logDay(s, dayIdx, { income: gross, opex: ox + fc, collected: net });
       if (b.hold && s.holding) s.holding.cash += net; else s.money += net;      // iştirak: net kasası holdinge akar
       b.totalEarned += net; b.pending = 0;
-      const tr = tradeStep(s, b, dt); if (tr) { s.money += tr; tot.revenue += tr; logDay(s, dayIdx, { income: tr, collected: tr }); }
+      s.core = (s.core ?? 0) + (net - bonus);          // Aşama 12: sıralama için yalnız BAZ net kâr (reklam/boost ek kısmı hariç)
+      const tr = tradeStep(s, b, dt); if (tr) { s.core = (s.core ?? 0) + tr; s.money += tr; tot.revenue += tr; logDay(s, dayIdx, { income: tr, collected: tr }); }
       if (net > 0) bump(s, "earn", net);
     }
     if (s.brand) s.brand.ad *= Math.pow(0.97, dt);
