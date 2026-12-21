@@ -1,0 +1,13 @@
+# Uygulama ilerlemesi — 20 aşamalı şartname (`docs/SARTNAME_20_ASAMA.txt`)
+Dal: `feature/20-asama-gelistirme`. Durumlar: TAMAMLANDI / DEVAM EDİYOR / BLOKE / BEKLİYOR. Gerçekten tamamlanan sayı yalnız kabul ölçütleri sağlananlardır. Hiçbir aşama telefonda denenmedi.
+
+| # | Aşama | Durum |
+|---|---|---|
+| 1 | Denetim, migrasyon planı, baseline | TAMAMLANDI (belge + ölçüm; 7/30/90 yenilemesi Aşama 20'de) |
+| 2 | Sunucu otoritesi, çift taraflı ledger, zaman profili | BEKLİYOR |
+| 3 | Kiralık mekânlar, enflasyon, taşınma | BEKLİYOR |
+| 4 | %25 kesin marj, gelir/gider ekranı | BEKLİYOR |
+| 5 | Banka, kredi, kefil, teminat | BEKLİYOR |
+| 6–20 | … | BEKLİYOR |
+
+Genel ilerleme: gerçekten tamamlanan 1/20 (%5).

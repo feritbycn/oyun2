@@ -1,0 +1,80 @@
+﻿id,kategori,marka,ad,seviye,ornek_fiyat_tl,not,dosya,genislik_px,yukseklik_px,alpha
+CAR_BNC_01,ARAC,BNC,BNC_Sedan_L1_BASIC,1,100000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/BNC/BNC_Sedan_L1_BASIC.png,398,234,True
+CAR_BNC_02,ARAC,BNC,BNC_Sedan_L2_PLUS,2,150000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/BNC/BNC_Sedan_L2_PLUS.png,401,240,True
+CAR_BNC_03,ARAC,BNC,BNC_Sedan_L3_PRO,3,240000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/BNC/BNC_Sedan_L3_PRO.png,409,237,True
+CAR_BNC_04,ARAC,BNC,BNC_Sedan_L4_FLAGSHIP,4,400000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/BNC/BNC_Sedan_L4_FLAGSHIP.png,407,246,True
+CAR_VERNOL_01,ARAC,VERNOL,VERNOL_SUV_L1_BASIC,1,250000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/VERNOL/VERNOL_SUV_L1_BASIC.png,396,251,True
+CAR_VERNOL_02,ARAC,VERNOL,VERNOL_SUV_L2_PLUS,2,375000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/VERNOL/VERNOL_SUV_L2_PLUS.png,404,260,True
+CAR_VERNOL_03,ARAC,VERNOL,VERNOL_SUV_L3_PRO,3,600000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/VERNOL/VERNOL_SUV_L3_PRO.png,407,277,True
+CAR_VERNOL_04,ARAC,VERNOL,VERNOL_SUV_L4_FLAGSHIP,4,1000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/VERNOL/VERNOL_SUV_L4_FLAGSHIP.png,408,282,True
+CAR_ARVENA_01,ARAC,ARVENA,ARVENA_Sport_Coupe_L1_BASIC,1,500000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/ARVENA/ARVENA_Sport_Coupe_L1_BASIC.png,383,246,True
+CAR_ARVENA_02,ARAC,ARVENA,ARVENA_Sport_Coupe_L2_PLUS,2,750000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/ARVENA/ARVENA_Sport_Coupe_L2_PLUS.png,394,234,True
+CAR_ARVENA_03,ARAC,ARVENA,ARVENA_Sport_Coupe_L3_PRO,3,1200000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/ARVENA/ARVENA_Sport_Coupe_L3_PRO.png,395,236,True
+CAR_ARVENA_04,ARAC,ARVENA,ARVENA_Sport_Coupe_L4_FLAGSHIP,4,2000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/ARVENA/ARVENA_Sport_Coupe_L4_FLAGSHIP.png,400,220,True
+CAR_KORVAX_01,ARAC,KORVAX,KORVAX_4x4_L1_BASIC,1,1000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/KORVAX/KORVAX_4x4_L1_BASIC.png,394,302,True
+CAR_KORVAX_02,ARAC,KORVAX,KORVAX_4x4_L2_PLUS,2,1500000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/KORVAX/KORVAX_4x4_L2_PLUS.png,398,331,True
+CAR_KORVAX_03,ARAC,KORVAX,KORVAX_4x4_L3_PRO,3,2400000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/KORVAX/KORVAX_4x4_L3_PRO.png,407,329,True
+CAR_KORVAX_04,ARAC,KORVAX,KORVAX_4x4_L4_FLAGSHIP,4,4000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/KORVAX/KORVAX_4x4_L4_FLAGSHIP.png,405,342,True
+CAR_NOVELIQ_01,ARAC,NOVELIQ,NOVELIQ_Elektrikli_L1_BASIC,1,2500000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/NOVELIQ/NOVELIQ_Elektrikli_L1_BASIC.png,392,242,True
+CAR_NOVELIQ_02,ARAC,NOVELIQ,NOVELIQ_Elektrikli_L2_PLUS,2,3750000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/NOVELIQ/NOVELIQ_Elektrikli_L2_PLUS.png,401,232,True
+CAR_NOVELIQ_03,ARAC,NOVELIQ,NOVELIQ_Elektrikli_L3_PRO,3,6000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/NOVELIQ/NOVELIQ_Elektrikli_L3_PRO.png,402,231,True
+CAR_NOVELIQ_04,ARAC,NOVELIQ,NOVELIQ_Elektrikli_L4_FLAGSHIP,4,10000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/NOVELIQ/NOVELIQ_Elektrikli_L4_FLAGSHIP.png,403,236,True
+CAR_AURELIS_01,ARAC,AURELIS,AURELIS_Limuzin_L1_BASIC,1,5000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/AURELIS/AURELIS_Limuzin_L1_BASIC.png,398,223,True
+CAR_AURELIS_02,ARAC,AURELIS,AURELIS_Limuzin_L2_PLUS,2,7500000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/AURELIS/AURELIS_Limuzin_L2_PLUS.png,400,224,True
+CAR_AURELIS_03,ARAC,AURELIS,AURELIS_Limuzin_L3_PRO,3,12000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/AURELIS/AURELIS_Limuzin_L3_PRO.png,405,217,True
+CAR_AURELIS_04,ARAC,AURELIS,AURELIS_Limuzin_L4_FLAGSHIP,4,20000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/AURELIS/AURELIS_Limuzin_L4_FLAGSHIP.png,404,228,True
+CAR_DRAKONI_01,ARAC,DRAKONI,DRAKONI_Roadster_L1_BASIC,1,10000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/DRAKONI/DRAKONI_Roadster_L1_BASIC.png,390,230,True
+CAR_DRAKONI_02,ARAC,DRAKONI,DRAKONI_Roadster_L2_PLUS,2,15000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/DRAKONI/DRAKONI_Roadster_L2_PLUS.png,396,229,True
+CAR_DRAKONI_03,ARAC,DRAKONI,DRAKONI_Roadster_L3_PRO,3,24000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/DRAKONI/DRAKONI_Roadster_L3_PRO.png,399,232,True
+CAR_DRAKONI_04,ARAC,DRAKONI,DRAKONI_Roadster_L4_FLAGSHIP,4,40000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/DRAKONI/DRAKONI_Roadster_L4_FLAGSHIP.png,401,237,True
+CAR_MARVEX_01,ARAC,MARVEX,MARVEX_Muscle_GT_L1_BASIC,1,25000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/MARVEX/MARVEX_Muscle_GT_L1_BASIC.png,398,245,True
+CAR_MARVEX_02,ARAC,MARVEX,MARVEX_Muscle_GT_L2_PLUS,2,37500000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/MARVEX/MARVEX_Muscle_GT_L2_PLUS.png,402,241,True
+CAR_MARVEX_03,ARAC,MARVEX,MARVEX_Muscle_GT_L3_PRO,3,60000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/MARVEX/MARVEX_Muscle_GT_L3_PRO.png,404,250,True
+CAR_MARVEX_04,ARAC,MARVEX,MARVEX_Muscle_GT_L4_FLAGSHIP,4,100000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/MARVEX/MARVEX_Muscle_GT_L4_FLAGSHIP.png,406,248,True
+CAR_SOLVANTI_01,ARAC,SOLVANTI,SOLVANTI_Classic_GT_L1_BASIC,1,75000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/SOLVANTI/SOLVANTI_Classic_GT_L1_BASIC.png,393,240,True
+CAR_SOLVANTI_02,ARAC,SOLVANTI,SOLVANTI_Classic_GT_L2_PLUS,2,112500000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/SOLVANTI/SOLVANTI_Classic_GT_L2_PLUS.png,394,240,True
+CAR_SOLVANTI_03,ARAC,SOLVANTI,SOLVANTI_Classic_GT_L3_PRO,3,180000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/SOLVANTI/SOLVANTI_Classic_GT_L3_PRO.png,397,244,True
+CAR_SOLVANTI_04,ARAC,SOLVANTI,SOLVANTI_Classic_GT_L4_FLAGSHIP,4,300000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/SOLVANTI/SOLVANTI_Classic_GT_L4_FLAGSHIP.png,400,245,True
+CAR_ZENOVAR_01,ARAC,ZENOVAR,ZENOVAR_Hypercar_L1_BASIC,1,250000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/ZENOVAR/ZENOVAR_Hypercar_L1_BASIC.png,395,223,True
+CAR_ZENOVAR_02,ARAC,ZENOVAR,ZENOVAR_Hypercar_L2_PLUS,2,375000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/ZENOVAR/ZENOVAR_Hypercar_L2_PLUS.png,398,223,True
+CAR_ZENOVAR_03,ARAC,ZENOVAR,ZENOVAR_Hypercar_L3_PRO,3,600000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/ZENOVAR/ZENOVAR_Hypercar_L3_PRO.png,407,232,True
+CAR_ZENOVAR_04,ARAC,ZENOVAR,ZENOVAR_Hypercar_L4_FLAGSHIP,4,1000000000,"Kişisel veya klan ortak koleksiyonu, yalnız oyun içi varlık.",02_GORSELLER/01_ARACLAR/ZENOVAR/ZENOVAR_Hypercar_L4_FLAGSHIP.png,405,246,True
+HOME_01,EV,,Studyo_Apartman,1,250000,Kişisel/klan prestij evi; H07/H09/H10 sahil; H08/H09/H10 havuz.,02_GORSELLER/02_EVLER_VILLALAR/H01_Studyo_Apartman.png,294,346,True
+HOME_02,EV,,Iki_arti_Bir_Apartman,2,500000,Kişisel/klan prestij evi; H07/H09/H10 sahil; H08/H09/H10 havuz.,02_GORSELLER/02_EVLER_VILLALAR/H02_Iki_arti_Bir_Apartman.png,305,356,True
+HOME_03,EV,,Luks_Rezidans,3,1000000,Kişisel/klan prestij evi; H07/H09/H10 sahil; H08/H09/H10 havuz.,02_GORSELLER/02_EVLER_VILLALAR/H03_Luks_Rezidans.png,326,388,True
+HOME_04,EV,,Bahceli_Mustakil,4,2500000,Kişisel/klan prestij evi; H07/H09/H10 sahil; H08/H09/H10 havuz.,02_GORSELLER/02_EVLER_VILLALAR/H04_Bahceli_Mustakil.png,330,315,True
+HOME_05,EV,,Modern_Dubleks,5,5000000,Kişisel/klan prestij evi; H07/H09/H10 sahil; H08/H09/H10 havuz.,02_GORSELLER/02_EVLER_VILLALAR/H05_Modern_Dubleks.png,351,335,True
+HOME_06,EV,,Luks_Penthouse,6,10000000,Kişisel/klan prestij evi; H07/H09/H10 sahil; H08/H09/H10 havuz.,02_GORSELLER/02_EVLER_VILLALAR/H06_Luks_Penthouse.png,338,334,True
+HOME_07,EV,,Sahil_Yazligi,7,20000000,Kişisel/klan prestij evi; H07/H09/H10 sahil; H08/H09/H10 havuz.,02_GORSELLER/02_EVLER_VILLALAR/H07_Sahil_Yazligi.png,313,311,True
+HOME_08,EV,,Havuzlu_Villa,8,40000000,Kişisel/klan prestij evi; H07/H09/H10 sahil; H08/H09/H10 havuz.,02_GORSELLER/02_EVLER_VILLALAR/H08_Havuzlu_Villa.png,338,337,True
+HOME_09,EV,,Denize_Sifir_Malikane,9,100000000,Kişisel/klan prestij evi; H07/H09/H10 sahil; H08/H09/H10 havuz.,02_GORSELLER/02_EVLER_VILLALAR/H09_Denize_Sifir_Malikane.png,337,333,True
+HOME_10,EV,,Ultra_Luks_Sahil_Malikane,10,500000000,Kişisel/klan prestij evi; H07/H09/H10 sahil; H08/H09/H10 havuz.,02_GORSELLER/02_EVLER_VILLALAR/H10_Ultra_Luks_Sahil_Malikane.png,370,353,True
+PREMISE_01,KIRALIK_MEKAN,,Kucuk_Dukkan,1,,"Kiralık; sözleşmeye göre alan/kira/depozito, satın alma yok.",02_GORSELLER/03_KIRALIK_IS_YERLERI/P01_Kucuk_Dukkan.png,368,284,True
+PREMISE_02,KIRALIK_MEKAN,,Genis_Modern_Dukkan,2,,"Kiralık; sözleşmeye göre alan/kira/depozito, satın alma yok.",02_GORSELLER/03_KIRALIK_IS_YERLERI/P02_Genis_Modern_Dukkan.png,410,291,True
+PREMISE_03,KIRALIK_MEKAN,,Iki_Katli_Ticari_Bina,3,,"Kiralık; sözleşmeye göre alan/kira/depozito, satın alma yok.",02_GORSELLER/03_KIRALIK_IS_YERLERI/P03_Iki_Katli_Ticari_Bina.png,400,341,True
+PREMISE_04,KIRALIK_MEKAN,,Is_Merkezi,4,,"Kiralık; sözleşmeye göre alan/kira/depozito, satın alma yok.",02_GORSELLER/03_KIRALIK_IS_YERLERI/P04_Is_Merkezi.png,399,406,True
+PREMISE_05,KIRALIK_MEKAN,,Premium_Ticaret_Merkezi,5,,"Kiralık; sözleşmeye göre alan/kira/depozito, satın alma yok.",02_GORSELLER/03_KIRALIK_IS_YERLERI/P05_Premium_Ticaret_Merkezi.png,405,411,True
+PREMISE_06,KIRALIK_MEKAN,,Luks_Plaza,6,,"Kiralık; sözleşmeye göre alan/kira/depozito, satın alma yok.",02_GORSELLER/03_KIRALIK_IS_YERLERI/P06_Luks_Plaza.png,403,441,True
+PREMISE_07,KIRALIK_MEKAN,,Ikiz_Prestij_Kule,7,,"Kiralık; sözleşmeye göre alan/kira/depozito, satın alma yok.",02_GORSELLER/03_KIRALIK_IS_YERLERI/P07_Ikiz_Prestij_Kule.png,406,441,True
+PREMISE_08,KIRALIK_MEKAN,,Holding_Merkezi,8,,"Kiralık; sözleşmeye göre alan/kira/depozito, satın alma yok.",02_GORSELLER/03_KIRALIK_IS_YERLERI/P08_Holding_Merkezi.png,405,473,True
+COURIER_01,KURYE,,Ekonomik_Scooter,1,30000,"Baz teslim 60 oyun dakikası, rota/hazırlık/kurye etkiler.",02_GORSELLER/04_KURYE_MOTORLARI/M01_Ekonomik_Scooter.png,391,435,True
+COURIER_02,KURYE,,Sehir_Scooter,2,60000,"Baz teslim 50 oyun dakikası, rota/hazırlık/kurye etkiler.",02_GORSELLER/04_KURYE_MOTORLARI/M02_Sehir_Scooter.png,413,448,True
+COURIER_03,KURYE,,Profesyonel_Motor,3,100000,"Baz teslim 40 oyun dakikası, rota/hazırlık/kurye etkiler.",02_GORSELLER/04_KURYE_MOTORLARI/M03_Profesyonel_Motor.png,449,441,True
+COURIER_04,KURYE,,Premium_Elektrikli,4,200000,"Baz teslim 30 oyun dakikası, rota/hazırlık/kurye etkiler.",02_GORSELLER/04_KURYE_MOTORLARI/M04_Premium_Elektrikli.png,432,451,True
+COURIER_05,KURYE,,Elite_Filo_Motoru,5,350000,"Baz teslim 20 oyun dakikası, rota/hazırlık/kurye etkiler.",02_GORSELLER/04_KURYE_MOTORLARI/M05_Elite_Filo_Motoru.png,479,457,True
+PROD_01,URETIM_LOJISTIK,,Atolye,1,,İlk 6 kiralık; son 2 lojistik filosu.,02_GORSELLER/05_URETIM_DEPO_LOJISTIK/F01_Atolye.png,403,293,True
+PROD_02,URETIM_LOJISTIK,,Orta_Fabrika,2,,İlk 6 kiralık; son 2 lojistik filosu.,02_GORSELLER/05_URETIM_DEPO_LOJISTIK/F02_Orta_Fabrika.png,409,303,True
+PROD_03,URETIM_LOJISTIK,,Buyuk_Fabrika,3,,İlk 6 kiralık; son 2 lojistik filosu.,02_GORSELLER/05_URETIM_DEPO_LOJISTIK/F03_Buyuk_Fabrika.png,409,330,True
+PROD_04,URETIM_LOJISTIK,,Mega_Fabrika,4,,İlk 6 kiralık; son 2 lojistik filosu.,02_GORSELLER/05_URETIM_DEPO_LOJISTIK/F04_Mega_Fabrika.png,408,341,True
+PROD_05,URETIM_LOJISTIK,,Kompakt_Depo,,,İlk 6 kiralık; son 2 lojistik filosu.,02_GORSELLER/05_URETIM_DEPO_LOJISTIK/F05_Kompakt_Depo.png,404,292,True
+PROD_06,URETIM_LOJISTIK,,Lojistik_Merkezi,,,İlk 6 kiralık; son 2 lojistik filosu.,02_GORSELLER/05_URETIM_DEPO_LOJISTIK/F06_Lojistik_Merkezi.png,409,287,True
+PROD_07,URETIM_LOJISTIK,,Sogutuculu_Van,,,İlk 6 kiralık; son 2 lojistik filosu.,02_GORSELLER/05_URETIM_DEPO_LOJISTIK/F07_Sogutuculu_Van.png,379,273,True
+PROD_08,URETIM_LOJISTIK,,Lojistik_Kamyonu,,,İlk 6 kiralık; son 2 lojistik filosu.,02_GORSELLER/05_URETIM_DEPO_LOJISTIK/F08_Lojistik_Kamyonu.png,400,262,True
+EQUIP_01,EKIPMAN,,Endustriyel_Firin,,,İşletme ekipmanı/hammadde; maliyet ve kapasite sektör bazlı.,02_GORSELLER/06_EKIPMAN_MALZEME/E01_Endustriyel_Firin.png,361,444,True
+EQUIP_02,EKIPMAN,,Endustriyel_Buzdolabi,,,İşletme ekipmanı/hammadde; maliyet ve kapasite sektör bazlı.,02_GORSELLER/06_EKIPMAN_MALZEME/E02_Endustriyel_Buzdolabi.png,339,471,True
+EQUIP_03,EKIPMAN,,Ocak_Davlumbaz,,,İşletme ekipmanı/hammadde; maliyet ve kapasite sektör bazlı.,02_GORSELLER/06_EKIPMAN_MALZEME/E03_Ocak_Davlumbaz.png,369,516,True
+EQUIP_04,EKIPMAN,,Endustriyel_Bulasik,,,İşletme ekipmanı/hammadde; maliyet ve kapasite sektör bazlı.,02_GORSELLER/06_EKIPMAN_MALZEME/E04_Endustriyel_Bulasik.png,295,490,True
+EQUIP_05,EKIPMAN,,Gida_Mikseri,,,İşletme ekipmanı/hammadde; maliyet ve kapasite sektör bazlı.,02_GORSELLER/06_EKIPMAN_MALZEME/E05_Gida_Mikseri.png,346,464,True
+EQUIP_06,EKIPMAN,,POS_Terminal,,,İşletme ekipmanı/hammadde; maliyet ve kapasite sektör bazlı.,02_GORSELLER/06_EKIPMAN_MALZEME/E06_POS_Terminal.png,367,392,True
+EQUIP_07,EKIPMAN,,Paketleme_Makinesi,,,İşletme ekipmanı/hammadde; maliyet ve kapasite sektör bazlı.,02_GORSELLER/06_EKIPMAN_MALZEME/E07_Paketleme_Makinesi.png,386,439,True
+EQUIP_08,EKIPMAN,,Hammadde_Paleti,,,İşletme ekipmanı/hammadde; maliyet ve kapasite sektör bazlı.,02_GORSELLER/06_EKIPMAN_MALZEME/E08_Hammadde_Paleti.png,398,406,True
