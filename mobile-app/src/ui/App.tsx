@@ -25,13 +25,14 @@ import { WorldTab } from "./world";
 import { ChainSheet, ContractsSheet } from "./chain";
 import { BrandSheet } from "./brandui";
 import { LifeSheet } from "./lifeui";
+import { Chat2Sheet } from "./chat2";
 import { MarketSheet } from "./marketui";
 import * as PRD from "../engine/production";
 import { GROUPS, groupOf, TUTORIAL, TUTORIAL_KEY, type Tab } from "./nav";
 import { Portrait, workerName } from "./avatar";
 import { BuildingArt, LeagueBadge, SceneArt, Stars } from "./art";
 
-type Sheet = null | { k: "life" } | { k: "pazar" } | { k: "brand" } | { k: "chain"; uid: string } | { k: "contracts" } | { k: "trade"; uid: string } | { k: "bank"; amount?: number } | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
+type Sheet = null | { k: "chat2" } | { k: "life" } | { k: "pazar" } | { k: "brand" } | { k: "chain"; uid: string } | { k: "contracts" } | { k: "trade"; uid: string } | { k: "bank"; amount?: number } | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
 type Fx = { id: number; x: number; y: number; text: string };
 const NAVKEY: Record<string, any> = { home: "home", work: "work", map: "map", tasks: "tasks", community: "community" };
 const SEGKEY: Record<string, any> = { home: "home", biz: "companies", staff: "staff", map: "map", tasks: "tasks", rank: "ranking", clan: "clan", social: "chat" };
@@ -183,6 +184,7 @@ export default function App() {
 
       {tut >= 0 && <Tutorial i={tut} setI={setTut} setTab={setTab} />}
       {daily.open && daily.d && s && <DailySheet s={s} d={daily.d} setD={daily.setD} close={() => daily.setOpen(false)} setS={setS as any} say={say} />}
+      {sheet?.k === "chat2" && <Chat2Sheet close={() => setSheet(null)} say={say} />}
       {sheet?.k === "life" && <LifeSheet s={s} close={() => setSheet(null)} act={act} />}
       {sheet?.k === "pazar" && <MarketSheet s={s} close={() => setSheet(null)} say={say} />}
       {sheet?.k === "brand" && <BrandSheet s={s} close={() => setSheet(null)} act={act} say={say} />}
@@ -357,6 +359,7 @@ function Biz({ s, act, setSheet }: { s: GameState; act: Act; setSheet: (x: any) 
   return (<>
     <CityPickBanner s={s} act={act} />
     <button className="btn ghost full" onClick={() => setSheet({ k: "pazar" })}>🏪 Pazar · Açık artırma · İhale</button>
+    <button className="btn ghost full" onClick={() => setSheet({ k: "chat2" })}>💬 Sohbet · Arkadaşlar · Çeviri</button>
     <button className="btn ghost full" onClick={() => setSheet({ k: "life" })}>📈 Borsa · Emlak · Lüks · Olaylar · Rozet</button>
     <button className="btn ghost full" onClick={() => setSheet({ k: "brand" })}>🏷 Marka · Holding · Franchise{s.brand ? ` · ${s.brand.logo} ${s.brand.name}` : ""}</button>
     <button className="btn ghost full" onClick={() => setSheet({ k: "contracts" })}>📑 Sözleşmeler (NPC toptan alıcılar){(s.contracts ?? []).filter((c) => c.status !== "tamam" && c.status !== "iptal").length ? ` · ${(s.contracts ?? []).filter((c) => c.status === "acik" || c.status === "gecikti").length} açık` : ""}</button>

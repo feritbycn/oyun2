@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-21",
   "branch": "feature/16-asama-gelistirme",
-  "completed": 6.5,
+  "completed": 7.0,
   "total": 16,
   "stages": [
     {
@@ -65,7 +65,8 @@
     {
       "n": 11,
       "name": "Sosyal, sohbet, çeviri, arkadaşlık",
-      "status": "BEKLİYOR"
+      "status": "DEVAM EDİYOR (kısmi, bkz. ASAMA11_SOSYAL.md)",
+      "notes": "Kalıcı kanallar (global/ülke/ticaret/klan/DM), moderasyon+rapor/engel/itiraz/admin log, çeviri sağlayıcı katmanı (sağlayıcı yoksa 503), arkadaşlık, push kuyruğu (FCM yok→no_provider). EKSİK: gerçek çeviri/FCM, WebSocket, hediye, davet linkleri, admin HTML."
     },
     {
       "n": 12,

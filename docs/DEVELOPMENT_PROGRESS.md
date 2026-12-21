@@ -16,7 +16,7 @@ Tamamlanma = kabul kriterleri karşılanan aşama / 16.
 | 8 | Marka, franchise, holding, ortaklık | DEVAM EDİYOR (marka/holding/franchise hazır; ortak şirket YOK) |
 | 9 | Oyuncu pazarı, açık artırma, ihale | DEVAM EDİYOR (ürün pazarı/açık artırma/ihale hazır; işletme satışı yok) |
 | 10 | Dinamik ekonomi, sanal borsa, gayrimenkul, prestij | DEVAM EDİYOR (olay/borsa/emlak/lüks/rozet hazır; halka arz, oyuncu hissesi, admin takvimi yok) |
-| 11 | Sosyal, sohbet, çeviri, arkadaşlık | BEKLİYOR |
+| 11 | Sosyal, sohbet, çeviri, arkadaşlık, push | DEVAM EDİYOR (kanallar/moderasyon/arkadaşlık/çeviri katmanı hazır; gerçek çeviri ve FCM bağlı değil) |
 | 12 | Haftalık sıralama, podyum, ödüller | BEKLİYOR |
 | 13 | Klan savaşı | BEKLİYOR |
 | 14 | Sponsorluk ve ödüllü reklam | BEKLİYOR |
