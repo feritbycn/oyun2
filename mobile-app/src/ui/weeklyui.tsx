@@ -37,7 +37,7 @@ export function WeeklySheet({ close }: { close: () => void }) {
       </>}
       {tab === "wealth" && data?.top && <>{data.top.map((r: any) => <div key={r.rank} className="lrow"><span className="sp"><b>{r.rank}. {r.name}</b> {r.tag ? `[${r.tag}]` : ""}</span><b>{Math.round(r.value).toLocaleString("tr-TR")}</b></div>)}</>}
       {tab === "arch" && !pod && arch.map((a) => <div key={a.week} className="lrow"><span className="sp">{fmtD(a.start)} – {fmtD(a.end - 1)}</span><button className="btn ghost" onClick={() => api(`/v1/weekly/podium/${a.week}`).then(setPod).catch((e) => setErr(e.message))}>Podyum</button></div>)}
-      {tab === "arch" && pod && <><button className="btn ghost" onClick={() => setPod(null)}>← Arşiv</button>{pod.top10.map((r: any) => <div key={r.rank} className="lrow"><span className="sp"><b>{MEDAL[r.rank] || r.rank + "."} {r.name}</b> <small>{r.country ?? ""}</small></span><span>{r.points} p · {r.money} TL{r.gold ? ` · ${r.gold} altın` : ""}</span></div>)}</>}
+      {tab === "arch" && pod && <><button className="btn ghost" onClick={() => setPod(null)}>← Arşiv</button><button className="btn ghost" onClick={() => { const text = window.prompt("İtirazını yaz (ödemeler kapanıştan 24 saat sonra yapılır):"); if (text) api("/v1/weekly/appeal", "POST", { week: pod.week ?? arch[0]?.week, text }).then(() => alert("İtirazın alındı; ödemen incelenene kadar bekletilir.")).catch((e) => alert(e.message)); }}>İtiraz et</button>{pod.top10.map((r: any) => <div key={r.rank} className="lrow"><span className="sp"><b>{MEDAL[r.rank] || r.rank + "."} {r.name}</b> <small>{r.country ?? ""}</small></span><span>{r.points} p · {r.money} TL{r.gold ? ` · ${r.gold} altın` : ""}</span></div>)}</>}
     </div></div>
   );
 }

@@ -4,7 +4,7 @@ import { buildApp } from "../src/app.js";
 import { migrate, type Db } from "../src/db.js";
 import type { FastifyInstance } from "fastify";
 import * as E from "../../mobile-app/src/engine/economy";
-import { scoreWeek, weekId, weekStart, weekRange, prevWeek, weekDays, targetFor, closeWeek, closeDueWeeks, CAP } from "../src/weekly.js";
+import { payDueWeeks, APPEAL_MS, scoreWeek, weekId, weekStart, weekRange, prevWeek, weekDays, targetFor, closeWeek, closeDueWeeks, CAP } from "../src/weekly.js";
 
 function pgliteDb(): Db { const p = new PGlite(); const mk = (c: any): Db => ({ query: async (t, params) => ({ rows: (await c.query(t, params as any[])).rows as any[] }), exec: async (s) => { await c.exec(s); }, tx: async (fn) => c.transaction(async (t: any) => fn(mk(t))), close: async () => { await p.close(); } } as Db); return mk(p); }
 let app: FastifyInstance, db: Db, clock = Date.UTC(2026, 11, 21, 12, 0, 0);        // 21 Aralık 2026 = pazartesi
@@ -57,13 +57,26 @@ describe("sunucu: sıralama, kapanış, ödül, efekt", () => {
     expect(await closeWeek(db, W, clock)).toBe("not_due");
     clock = Date.UTC(2026, 11, 28, 0, 0, 1);
     expect(await closeWeek(db, W, clock)).toBe("closed"); expect(await closeWeek(db, W, clock)).toBe("already"); expect(await closeDueWeeks(db, clock)).toEqual([]);
+    expect(Number((await db.query<any>("select count(*) c from game_ledger where cmd='weekly_reward'")).rows[0].c)).toBe(0);       // itiraz penceresi: ödeme henüz yok
+    expect((await db.query<any>("select status from weekly_results where week=$1", [W])).rows[0].status).toBe("pending");
+    expect((await app.inject({ method: "POST", url: "/v1/weekly/appeal", headers: H(ps[5].token), payload: { week: W, text: "Puanım eksik hesaplandı" } })).statusCode).toBe(200);
+    expect((await app.inject({ method: "POST", url: "/v1/weekly/appeal", headers: H(ps[5].token), payload: { week: W, text: "Tekrar deniyorum" } })).statusCode).toBe(409);
+    clock += APPEAL_MS - 5000; expect(await payDueWeeks(db, clock)).toEqual([]);       // pencere dolmadan ödeme yok
+    clock += 10_000; expect(await payDueWeeks(db, clock)).toEqual([W]); expect(await payDueWeeks(db, clock)).toEqual([]);       // tek sefer
+    expect((await db.query<any>("select pay_status from weekly_podium where week=$1 and user_id=$2", [W, ps[5].id])).rows[0].pay_status).toBe("withheld");       // açık itiraz → bekletildi
+    const apId = (await app.inject({ method: "GET", url: "/admin/weekly/appeals", headers: H((await app.inject({ method: "POST", url: "/admin/login", payload: { password: "pw" } })).json().token) })).json().rows[0].id; expect(apId).toBeGreaterThan(0);
     const pod = await get(ps[0].token, `/v1/weekly/podium/${W}`); expect(pod.top10.length).toBe(10); expect(pod.podium.map((r: any) => r.name)).toEqual(["P11", "P10", "P9"]);
     expect(pod.top10.map((r: any) => r.money)).toEqual([1000, 750, 500, 200, 200, 200, 100, 100, 100, 100]);
     const after = await Promise.all(ps.map(async (p) => Number((await db.query<any>("select state->>'money' m from game_state where user_id=$1", [p.id])).rows[0].m)));
     expect(after[11] - before[11]).toBeGreaterThanOrEqual(1000); expect(after[10] - before[10]).toBeGreaterThanOrEqual(750); expect(after[1] - before[1]).toBeLessThan(100); expect(after[0] - before[0]).toBeLessThan(100);      // 11. ve 12. ödül almaz
     const gold = Number((await db.query<any>("select state->>'diamonds' g from game_state where user_id=$1", [ps[11].id])).rows[0].g); expect(gold).toBeGreaterThanOrEqual(15);
-    const led = (await db.query<any>("select count(*) c from game_ledger where cmd='weekly_reward'")).rows[0].c; expect(Number(led)).toBe(10);
-    expect(Number((await db.query<any>("select count(*) c from notifications where kind='weekly_reward'")).rows[0].c)).toBe(10);
+    const led = (await db.query<any>("select count(*) c from game_ledger where cmd='weekly_reward'")).rows[0].c; expect(Number(led)).toBe(9);       // 9 ödendi, itirazlı 1 satır bekletmede
+    expect(Number((await db.query<any>("select count(*) c from notifications where kind='weekly_reward'")).rows[0].c)).toBe(9);
+    const adm = { authorization: `Bearer ${(await app.inject({ method: "POST", url: "/admin/login", payload: { password: "pw" } })).json().token}` };
+    expect((await app.inject({ method: "POST", url: "/admin/weekly/release", headers: adm, payload: { week: W, user_id: ps[5].id } })).statusCode).toBe(409);       // itiraz hâlâ açık
+    expect((await app.inject({ method: "POST", url: `/admin/weekly/appeals/${apId}`, headers: adm, payload: { status: "rejected", admin_note: "Puan doğru hesaplanmış" } })).statusCode).toBe(200);
+    expect((await app.inject({ method: "POST", url: "/admin/weekly/release", headers: adm, payload: { week: W, user_id: ps[5].id } })).statusCode).toBe(200);
+    expect(Number((await db.query<any>("select count(*) c from game_ledger where cmd='weekly_reward'")).rows[0].c)).toBe(10);
     // arşiv ve efekt: yeni haftada geçen haftanın ilk 3'ü işaretli; hafta sonunda biter
     expect((await get(ps[0].token, "/v1/weekly/archive")).rows[0].week).toBe(W);
     const last = await get(ps[0].token, "/v1/weekly/standings?scope=last"); expect(last.week).toBe(W); expect(last.rows.length).toBe(12);      // snapshot yerine canlı değil: puanlar sabit

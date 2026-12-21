@@ -18,3 +18,6 @@ Testler: `server/test/weekly.test.ts` (7).
 - Hesaplama O(oyuncu) tarama + 30 sn önbellek (küçük/orta ölçek); büyük ölçek için artımlı hesap gerekir. Çevrimdışı birikim işlem anındaki güne yazıldığından gün sınırında kayma olabilir.
 - 24 saatlik itiraz bekleme süresi YOK: ödeme kapanışta yapılır; düzeltme arşive kaydedilir ama ödeme geri alınmaz. Lig bandıyla ödül sınırlaması yok. Ek ülke/lig etkinliği çakışma kontrolü yok.
 - İsim efekti: klan üye listesi ve profil kartında henüz yok (sıralama + sohbette var); parıltı basit CSS. Admin HTML ekranı yok (API var). Ödül raporu API düzeyinde. Gerçek PostgreSQL/cron çoklu örnek testi yok (PGlite).
+
+## Tamamlama turu: 24 saat itiraz penceresi
+Kapanışta podyum yazılır, sonuç `pending` olur; ödül **hafta sonu + 24 saat** sonra `payDueWeeks` ile ödenir (idempotent ledger anahtarı). Pencerede oyuncu `POST /v1/weekly/appeal` ile itiraz edebilir (hafta başına 1); açık itirazı, bekletmesi, bayrağı veya yasağı olan satır `withheld` olur. Admin: itirazları listeler/karara bağlar (`/admin/weekly/appeals`), `/admin/weekly/release` ile engel kalkınca öder. Testli (`server/test/weekly.test.ts`). Eksik: itiraz kabul edilince puanı otomatik yeniden hesaplama yok (admin `adjust` + `release` elle); itiraz arayüzü `prompt` ile basit, cihazda denenmedi; admin HTML'de itiraz sekmesi yok (yalnız API).

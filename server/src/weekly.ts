@@ -67,28 +67,49 @@ const RANKED = `select s.user_id, s.points, s.variety, s.core, s.net_worth, s.re
   where s.week=$1 and s.points > 0 and not u.is_test and not u.flagged and (u.banned_until is null or u.banned_until < now()) and not exists (select 1 from weekly_holds h where h.user_id=u.id)`;
 
 /** Haftayı kapat: tek sefer (weekly_results birincil anahtarı + işlem), ilk 10'a atomik ödeme (kimlik anahtarı wk:hafta:kullanıcı), podyum anlık görüntüsü değişmez. */
+export const APPEAL_MS = 24 * 3600_000;
 export async function closeWeek(db: Db, week: string, nowMs: number): Promise<"closed" | "already" | "not_due"> {
   if (nowMs < weekRange(week).end) return "not_due";
   await refreshWeek(db, week, nowMs, true);
   return db.tx(async (t) => {
-    const ins = await t.query("insert into weekly_results(week, status) values ($1,'paid') on conflict do nothing returning week", [week]); if (!ins.rows.length) return "already" as const;
+    const ins = await t.query("insert into weekly_results(week, status) values ($1,'pending') on conflict do nothing returning week", [week]); if (!ins.rows.length) return "already" as const;
     const rewards = await rewardsFor(t, week); await t.query("update weekly_results set config=$2 where week=$1", [week, JSON.stringify(rewards)]);
     const top = (await t.query<any>(`select * from (${RANKED}) r where rank <= 10 and points >= $2 order by rank`, [week, CAP.minPoints])).rows;
     for (const r of top) {
       const rw = rewards[Number(r.rank) - 1]; if (!rw) continue;
-      await t.query("insert into weekly_podium(week, rank, user_id, name, country, points, money, gold) values ($1,$2,$3,$4,$5,$6,$7,$8)", [week, Number(r.rank), r.user_id, r.name, r.country, r.points, rw.money, rw.gold]);
-      await creditGameState(t, r.user_id, nowMs, "weekly", "weekly_reward", `wk:${week}:${r.user_id}`, (s) => { const n = structuredClone(s); n.money = Math.round((n.money + rw.money) * 100) / 100; n.diamonds += rw.gold; return n; });
-      await t.query("insert into notifications(user_id, kind, payload) values ($1,'weekly_reward',$2)", [r.user_id, JSON.stringify({ week, rank: Number(r.rank), money: rw.money, gold: rw.gold, text: "Haftalık sıralama ödülün" })]);
+      await t.query("insert into weekly_podium(week, rank, user_id, name, country, points, money, gold, pay_status) values ($1,$2,$3,$4,$5,$6,$7,$8,'pending')", [week, Number(r.rank), r.user_id, r.name, r.country, r.points, rw.money, rw.gold]);
     }
-    await t.query("insert into weekly_audit(actor, action, week, detail) values ('system','close',$1,$2)", [week, JSON.stringify({ paid: top.length })]);
+    await t.query("insert into weekly_audit(actor, action, week, detail) values ('system','close',$1,$2)", [week, JSON.stringify({ podium: top.length, payout_after: new Date(weekRange(week).end + APPEAL_MS).toISOString() })]);
     return "closed" as const;
   });
+}
+/** Tek bir podyum satırını öder (idempotent: ledger anahtarı wk:hafta:kullanıcı). Bekletilen/şüpheli hesap ödenmez, 'withheld' olur. */
+async function payRow(t: Db, week: string, r: any, nowMs: number): Promise<"paid" | "withheld"> {
+  const bad = (await t.query<any>("select (u.is_test or u.flagged or (u.banned_until is not null and u.banned_until > now()) or exists (select 1 from weekly_holds h where h.user_id=u.id) or exists (select 1 from weekly_appeals a where a.week=$2 and a.user_id=u.id and a.status='open')) as bad from users u where u.id=$1", [r.user_id, week])).rows[0];
+  if (!bad || bad.bad) { await t.query("update weekly_podium set pay_status='withheld' where week=$1 and user_id=$2", [week, r.user_id]); return "withheld"; }
+  await creditGameState(t, r.user_id, nowMs, "weekly", "weekly_reward", `wk:${week}:${r.user_id}`, (s) => { const n = structuredClone(s); n.money = Math.round((n.money + Number(r.money)) * 100) / 100; n.diamonds += r.gold; return n; });
+  await t.query("update weekly_podium set pay_status='paid', paid_at=$3 where week=$1 and user_id=$2", [week, r.user_id, new Date(nowMs).toISOString()]);
+  await t.query("insert into notifications(user_id, kind, payload) values ($1,'weekly_reward',$2)", [r.user_id, JSON.stringify({ week, rank: Number(r.rank), money: Number(r.money), gold: r.gold, text: "Haftalık sıralama ödülün" })]);
+  return "paid";
+}
+/** İtiraz penceresi (24 sa) dolan haftaların bekleyen ödüllerini öder. */
+export async function payDueWeeks(db: Db, nowMs: number): Promise<string[]> {
+  const out: string[] = [];
+  for (const w of (await db.query<{ week: string }>("select week from weekly_results where status='pending' order by week")).rows.map((r) => r.week)) {
+    if (nowMs < weekRange(w).end + APPEAL_MS) continue;
+    await db.tx(async (t) => { const lock = (await t.query("select 1 from weekly_results where week=$1 and status='pending' for update", [w])).rows; if (!lock.length) return;
+      const rows = (await t.query<any>("select * from weekly_podium where week=$1 and pay_status='pending' order by rank", [w])).rows; let paid = 0, held = 0;
+      for (const r of rows) (await payRow(t, w, r, nowMs)) === "paid" ? paid++ : held++;
+      await t.query("update weekly_results set status='paid' where week=$1", [w]); await t.query("insert into weekly_audit(actor, action, week, detail) values ('system','payout',$1,$2)", [w, JSON.stringify({ paid, withheld: held })]); out.push(w); });
+  }
+  return out;
 }
 /** Kapanmamış geçmiş haftaları sırayla kapatır (çökme sonrası yeniden oynatma güvenli: aynı hafta ikinci kez kapanmaz). */
 export async function closeDueWeeks(db: Db, nowMs: number): Promise<string[]> {
   const cur = weekId(nowMs), first = (await db.query<{ w: string | null }>("select min(week) w from weekly_scores")).rows[0]?.w, out: string[] = [];
   if (!first) return out;
   for (let w = first; w < cur; w = weekId(Date.parse(w + "T00:00:00Z") + WEEK)) if ((await closeWeek(db, w, nowMs)) === "closed") out.push(w);
+  await payDueWeeks(db, nowMs);
   return out;
 }
 
@@ -145,6 +166,24 @@ export async function weeklyRoutes(app: FastifyInstance, now: () => number, rate
     if (closed) await db.query("update weekly_results set corrections = corrections || $2::jsonb where week=$1", [b.data.week, JSON.stringify([{ user_id: b.data.user_id, delta: b.data.delta, reason: b.data.reason, at: new Date(now()).toISOString(), note: "Kapanmış hafta: ödeme/podyum değişmez, düzeltme arşive kaydedildi" }])]);
     else await db.query("update weekly_scores set adj = adj + $3, points = greatest(0, least(1120, points + $3)) where week=$1 and user_id=$2", [b.data.week, b.data.user_id, b.data.delta]);
     await db.query("insert into weekly_audit(actor, action, week, target, detail) values ('admin','adjust',$1,$2,$3)", [b.data.week, b.data.user_id, JSON.stringify(b.data)]); return { ok: true, closed };
+  });
+  /** Oyuncu itirazı: yalnız podyumdaki (ilk 10) ve ödeme penceresi açıkken değil, kapanıştan sonra pencere içinde — itiraz açıkken o satırın ödemesi bekletilir. */
+  app.post("/v1/weekly/appeal", { ...pre, ...lim(5) }, async (req, rep) => {
+    const b = z.object({ week: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), text: z.string().trim().min(5).max(500) }).safeParse(req.body); if (!b.success) return rep.code(400).send({ error: "5–500 karakter yaz" });
+    const r = (await db.query<any>("select closed_at from weekly_results where week=$1 and status='pending'", [b.data.week])).rows[0]; if (!r || now() >= weekRange(b.data.week).end + APPEAL_MS) return rep.code(409).send({ error: "İtiraz penceresi kapalı" });
+    try { await db.query("insert into weekly_appeals(week, user_id, text, created_at) values ($1,$2,$3,$4)", [b.data.week, uidOf(req), b.data.text, new Date(now()).toISOString()]); } catch { return rep.code(409).send({ error: "Bu hafta için zaten itirazın var" }); } return { ok: true };
+  });
+  app.get("/admin/weekly/appeals", adm, async () => ({ rows: (await db.query("select a.id, a.week, a.user_id, coalesce(u.display_name,u.username) as player, a.text, a.status, a.admin_note, a.created_at from weekly_appeals a join users u on u.id=a.user_id order by a.id desc limit 100")).rows }));
+  app.post("/admin/weekly/appeals/:id", adm, async (req, rep) => {
+    const b = z.object({ status: z.enum(["accepted", "rejected"]), admin_note: z.string().min(3).max(300) }).safeParse(req.body); if (!b.success) return rep.code(400).send({ error: "Karar ve gerekçe zorunlu" });
+    await db.query("update weekly_appeals set status=$2, admin_note=$3 where id=$1", [Number((req.params as any).id), b.data.status, b.data.admin_note]); await db.query("insert into weekly_audit(actor, action, detail) values ('admin','appeal',$1)", [JSON.stringify({ id: (req.params as any).id, ...b.data })]); return { ok: true };
+  });
+  /** Bekletilen (withheld) ödülü, engel kalktıktan sonra elle öder. */
+  app.post("/admin/weekly/release", adm, async (req, rep) => {
+    const b = z.object({ week: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), user_id: z.string().uuid() }).safeParse(req.body); if (!b.success) return rep.code(400).send({ error: "invalid" });
+    const res = await db.tx(async (t) => { const r = (await t.query<any>("select * from weekly_podium where week=$1 and user_id=$2 and pay_status='withheld' for update", [b.data.week, b.data.user_id])).rows[0]; if (!r) return "none" as const; return payRow(t, b.data.week, r, now()); });
+    if (res === "none") return rep.code(404).send({ error: "Bekletilen ödül yok" }); if (res === "withheld") return rep.code(409).send({ error: "Hâlâ engelli/bekletmede/açık itiraz var" });
+    await db.query("insert into weekly_audit(actor, action, week, target) values ('admin','release',$1,$2)", [b.data.week, b.data.user_id]); return { ok: true };
   });
   app.get("/admin/weekly/audit", adm, async () => ({ rows: (await db.query("select * from weekly_audit order by id desc limit 200")).rows }));
 }
