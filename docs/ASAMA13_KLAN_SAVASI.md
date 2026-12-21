@@ -18,3 +18,6 @@ Testler: `server/test/clanwar.test.ts` (7).
 - Harita: renkli sınırlı harita yok; hâkimiyet LİSTE olarak (klan etiketi + bitiş tarihi). Savaş UI'sinde klan rütbe listesi ve kazanma şartı metni sınırlı; skor 15 sn'de bir yenilenir (anlık değil).
 - Kayıt teminatı/iade yok. Admin ayarları (kadro boyutu, tavanlar, ödül, test savaşı, refund, anlaşmazlık, anti-collusion) kodda sabit; yalnız iptal ve denetim logu var. B puanı yalnız NPC sözleşme teslimatı (oyuncular arası ticaret puanı yok → self-trade riski sıfır ama kapsam dar). Kadro otomatik (en eski üyeler), lider seçimi yok. Çoklu hesap/AFK tespiti yalnız "≥3 katkıcı" ve mevcut işaretli hesap hariç tutma.
 - Gerçek PostgreSQL ve çoklu örnek cron testi yok (PGlite); cihaz testi yok.
+
+## Tamamlama turu: kasa harcaması
+`server/src/treasury.ts`, migration 017, `server/test/treasury.test.ts` (2 test). Lider 'üye desteği' önerir (≥1000 TL); lider dışındaki üyelerin en az %50'si 48 saat içinde onaylar; kasadan üyelere eşit pay (üye başı ≤5.000 TL) tek işlemde dağıtılır, kasa negatif olamaz; haftada 1; en az 5 üye; çoğunluk reddederse teklif düşer. Sıralamayı etkilemez (core sayacı değişmez). Eksik: kasa ile başka harcama türü yok, ortak klan işletmesi ve ülke finalleri yok, arayüz cihazda denenmedi.

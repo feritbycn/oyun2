@@ -1,0 +1,4 @@
+-- Tamamlama 2 (Aşama 13 eksiği): klan kasası harcaması — lider önerir, üyeler onaylar, atomik dağıtım.
+create table clan_spend (id bigserial primary key, clan_id bigint not null references clans(id) on delete cascade, proposer uuid not null references users(id) on delete cascade, amount bigint not null check (amount >= 1000),
+  per_member bigint, note text not null, status text not null default 'pending' check (status in ('pending','executed','expired','rejected')), key text not null, created_at timestamptz not null default now(), ends_at timestamptz not null, executed_at timestamptz, unique (clan_id, key));
+create table clan_spend_votes (spend_id bigint not null references clan_spend(id) on delete cascade, user_id uuid not null references users(id) on delete cascade, approve boolean not null, primary key (spend_id, user_id));

@@ -9,6 +9,18 @@ const cname = (id: number) => CITY_MAP[id]?.name ?? `Şehir ${id}`;
 const key = () => "k" + Math.random().toString(36).slice(2) + Date.now().toString(36);
 
 /** Klan şehir savaşı: kayıt, canlı skor, günlük katkı, hâkimiyet haritası (liste), geçmiş, klan kasasına bağış. Sunucu gerekir. */
+/** Klan kasası harcaması: lider "üye desteği" önerir, üyeler oylar. */
+function SpendPanel({ role, say }: { role: string; say: (t: string, e?: boolean) => void }) {
+  const [d, setD] = useState<any>(null); const [amt, setAmt] = useState("10000"); const [note, setNote] = useState("");
+  const load = () => api("/v1/clans/mine/spend").then(setD).catch(() => setD(null)); useEffect(() => { load(); }, []);
+  const k = () => "sp-" + Math.random().toString(36).slice(2, 12); const act = async (f: () => Promise<any>, ok: string) => { try { await f(); say(ok); load(); } catch (e: any) { say(e.message, true); } };
+  if (!d) return null;
+  return (<div className="card"><b>Klan kasası: {Number(d.treasury).toLocaleString("tr-TR")} TL</b>
+    {d.rows.slice(0, 3).map((r: any) => <div key={r.id} style={{ padding: "4px 0" }}><small>#{r.id} · {Number(r.amount).toLocaleString("tr-TR")} TL · {r.note} · <b>{r.status}</b> · {r.yes} evet / {r.no} hayır</small>
+      {r.status === "pending" && role !== "leader" && !r.voted && <span> <button className="btn ghost" onClick={() => act(() => api(`/v1/clans/mine/spend/${r.id}/vote`, "POST", { approve: true }), "Oy verildi")}>Onayla</button> <button className="btn ghost" onClick={() => act(() => api(`/v1/clans/mine/spend/${r.id}/vote`, "POST", { approve: false }), "Oy verildi")}>Reddet</button></span>}</div>)}
+    {role === "leader" && <div className="row"><input className="txt" inputMode="numeric" value={amt} onChange={(e) => setAmt(e.target.value)} /><input className="txt" placeholder="Açıklama" value={note} onChange={(e) => setNote(e.target.value)} /><button className="btn ghost" onClick={() => act(() => api("/v1/clans/mine/spend", "POST", { amount: Number(amt), note, key: k() }), "Öneri açıldı")}>Üye desteği öner</button></div>}
+    <small style={{ color: "var(--mut)" }}>Kasadan üyelere eşit pay (üye başı en çok 5.000 TL). Lider dışındaki üyelerin yarısı onaylamalı, 48 saat süre, haftada 1, en az 5 üye.</small></div>);
+}
 export function ClanWarSheet({ close, say }: { close: () => void; say: (t: string, e?: boolean) => void }) {
   const [tab, setTab] = useState<"war" | "map" | "hist">("war"); const [st, setSt] = useState<any>(null), [map, setMap] = useState<any>(null), [hist, setHist] = useState<any[]>([]), [city, setCity] = useState("34"), [don, setDon] = useState("1000");
   const load = () => { api("/v1/cw/status").then(setSt).catch((e) => say(e.message, true)); api("/v1/cw/map").then(setMap).catch(() => {}); api<{ rows: any[] }>("/v1/cw/history").then((r) => setHist(r.rows)).catch(() => {}); };
@@ -36,6 +48,7 @@ export function ClanWarSheet({ close, say }: { close: () => void; say: (t: strin
         </>}
         {st.battle?.status && <div className="warn">Bu hafta savaşa girilemedi: {st.battle.status === "neutral" ? "yeterli rakip klan yok (antrenman/nötr)" : "yeterli uygun üye yok"}.</div>}
         {st.clan && <div className="row"><input className="txt" inputMode="numeric" value={don} onChange={(e) => setDon(e.target.value)} /><button className="btn ghost" onClick={() => act(() => api("/v1/clans/mine/donate", "POST", { amount: Number(don), key: key() }), "Kasaya bağışlandı")}>Klan kasasına bağış</button></div>}
+        {st.clan && <SpendPanel role={st.clan.role} say={say} />}
         <small style={{ color: "var(--mut)" }}>Ödül: kazanan klan kasasına 2.000 TL, katkı eşiğini geçen üyeye 200 TL + 2 altın (2. klan %50, 3. %25). Kazanan, o şehirde 1 hafta +%3 baz gelir bonusu alır.</small>
       </>}
       {tab === "map" && map && <>

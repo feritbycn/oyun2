@@ -6,6 +6,7 @@ import { weeklyRoutes } from "./weekly.js";
 import { clanwarRoutes } from "./clanwar.js";
 import { adsRoutes, type AdsOptions } from "./ads.js";
 import { sponsorRoutes } from "./sponsors.js";
+import { treasuryRoutes } from "./treasury.js";
 import { opsRoutes, can, checkPw, totpOk, type Role } from "./ops.js";
 import { communityRoutes, type TranslateProvider } from "./community.js";
 import * as E from "../../mobile-app/src/engine/economy";
@@ -238,6 +239,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   await marketRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await adsRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1, opts.ads);
   await sponsorRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
+  await treasuryRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await opsRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await clanwarRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await weeklyRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);

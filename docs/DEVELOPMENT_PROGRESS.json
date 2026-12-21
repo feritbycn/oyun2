@@ -78,7 +78,7 @@
       "n": 13,
       "name": "Klan savaşı",
       "status": "DEVAM EDİYOR (kısmi, bkz. ASAMA13_KLAN_SAVASI.md)",
-      "notes": "UTC haftalık klan şehir savaşı: kayıt/kilit/kadro, puan (4 kategori + 4 ortak proje), tiebreaker, kasa+üye ödülü, 1 hafta %3 hâkimiyet, bağış, admin iptal/log. EKSİK: kasa harcama onayı, ortak klan işletmesi, çoklu hedef/ülke/final, harita, admin ayar ekranı."
+      "notes": "UTC haftalık klan şehir savaşı: kayıt/kilit/kadro, puan (4 kategori + 4 ortak proje), tiebreaker, kasa+üye ödülü, 1 hafta %3 hâkimiyet, bağış, admin iptal/log. TAMAMLAMA TURU: kasa harcaması (lider önerir, üyeler oylar, üye desteği, haftada 1, atomik; migration 017) eklendi. EKSİK: ortak klan işletmesi, çoklu hedef/ülke/final, harita, admin ayar ekranı."
     },
     {
       "n": 14,
