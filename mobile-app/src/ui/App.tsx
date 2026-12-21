@@ -27,13 +27,14 @@ import { BrandSheet } from "./brandui";
 import { LifeSheet } from "./lifeui";
 import { Chat2Sheet } from "./chat2";
 import { WeeklySheet } from "./weeklyui";
+import { ClanWarSheet } from "./cwui";
 import { MarketSheet } from "./marketui";
 import * as PRD from "../engine/production";
 import { GROUPS, groupOf, TUTORIAL, TUTORIAL_KEY, type Tab } from "./nav";
 import { Portrait, workerName } from "./avatar";
 import { BuildingArt, LeagueBadge, SceneArt, Stars } from "./art";
 
-type Sheet = null | { k: "weekly" } | { k: "chat2" } | { k: "life" } | { k: "pazar" } | { k: "brand" } | { k: "chain"; uid: string } | { k: "contracts" } | { k: "trade"; uid: string } | { k: "bank"; amount?: number } | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
+type Sheet = null | { k: "cw" } | { k: "weekly" } | { k: "chat2" } | { k: "life" } | { k: "pazar" } | { k: "brand" } | { k: "chain"; uid: string } | { k: "contracts" } | { k: "trade"; uid: string } | { k: "bank"; amount?: number } | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
 type Fx = { id: number; x: number; y: number; text: string };
 const NAVKEY: Record<string, any> = { home: "home", work: "work", map: "map", tasks: "tasks", community: "community" };
 const SEGKEY: Record<string, any> = { home: "home", biz: "companies", staff: "staff", map: "map", tasks: "tasks", rank: "ranking", clan: "clan", social: "chat" };
@@ -185,6 +186,7 @@ export default function App() {
 
       {tut >= 0 && <Tutorial i={tut} setI={setTut} setTab={setTab} />}
       {daily.open && daily.d && s && <DailySheet s={s} d={daily.d} setD={daily.setD} close={() => daily.setOpen(false)} setS={setS as any} say={say} />}
+      {sheet?.k === "cw" && <ClanWarSheet close={() => setSheet(null)} say={say} />}
       {sheet?.k === "weekly" && <WeeklySheet close={() => setSheet(null)} />}
       {sheet?.k === "chat2" && <Chat2Sheet close={() => setSheet(null)} say={say} />}
       {sheet?.k === "life" && <LifeSheet s={s} close={() => setSheet(null)} act={act} />}
@@ -361,6 +363,7 @@ function Biz({ s, act, setSheet }: { s: GameState; act: Act; setSheet: (x: any) 
   return (<>
     <CityPickBanner s={s} act={act} />
     <button className="btn ghost full" onClick={() => setSheet({ k: "pazar" })}>🏪 Pazar · Açık artırma · İhale</button>
+    <button className="btn ghost full" onClick={() => setSheet({ k: "cw" })}>⚔️ Klan savaşı · Şehir hâkimiyeti</button>
     <button className="btn ghost full" onClick={() => setSheet({ k: "weekly" })}>🏆 Haftalık sıralama · Podyum</button>
     <button className="btn ghost full" onClick={() => setSheet({ k: "chat2" })}>💬 Sohbet · Arkadaşlar · Çeviri</button>
     <button className="btn ghost full" onClick={() => setSheet({ k: "life" })}>📈 Borsa · Emlak · Lüks · Olaylar · Rozet</button>

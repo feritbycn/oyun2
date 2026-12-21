@@ -10,6 +10,7 @@ import * as L from "../../mobile-app/src/engine/life";
 import { claimQuest, ECON } from "../../mobile-app/src/engine/xp";
 import type { GameState } from "../../mobile-app/src/engine/types";
 import type { Db } from "./db.js";
+import { cwEvents } from "./clanwar.js";
 
 type R = { ok: true; s: GameState; msg?: string } | { ok: false; error: string };
 const str = z.string().min(1).max(64), num = z.number().finite();
@@ -85,7 +86,11 @@ export function advanceTo(s: GameState, nowMs: number): GameState {
   const day = new Date(nowMs).toISOString().slice(0, 10), cd: Record<string, number> = { ...(s.coreD ?? {}) };
   if (d !== 0) cd[day] = Math.round(((cd[day] ?? 0) + d) * 100) / 100;
   for (const k of Object.keys(cd).sort().slice(0, -21)) delete cd[k];
-  n.coreD = cd; return n;
+  n.coreD = cd;
+  const dc: Record<string, Record<string, number>> = { ...(s.coreDC ?? {}) }, cur = n.coreC ?? {}, old = s.coreC ?? {};
+  for (const k of Object.keys(cur)) { const x = cur[k] - (old[k] ?? 0); if (x !== 0) { dc[day] = { ...(dc[day] ?? {}) }; dc[day][k] = Math.round(((dc[day][k] ?? 0) + x) * 100) / 100; } }
+  for (const k of Object.keys(dc).sort().slice(0, -21)) delete dc[k];
+  n.coreDC = dc; return n;
 }
 const view = (s: GameState, version: number) => ({ state: s, version, money: dec(s.money), gold: s.diamonds });
 
@@ -140,7 +145,7 @@ export async function gameRoutes(app: FastifyInstance, now: () => number, rateSc
     let s: GameState;
     try { s = E.migrate(raw as GameState); } catch { return rep.code(400).send({ error: "invalid_save" }); }
     if (!ok(s)) return rep.code(400).send({ error: "invalid_numbers" });
-    delete s.core; delete s.coreD;                                // sıralama puanı istemciden içe aktarılamaz
+    delete s.core; delete s.coreD; delete s.coreC; delete s.coreDC; delete s.ctl;                                // sıralama puanı istemciden içe aktarılamaz
     s.lastReal = now();                                           // içe aktarma anından itibaren sunucu saati; geçmiş süre için ek kazanç yok
     return db.tx(async (t) => {
       const ex = (await t.query("select 1 from game_state where user_id=$1 for update", [uid])).rows[0];
@@ -175,9 +180,9 @@ export async function gameRoutes(app: FastifyInstance, now: () => number, rateSc
         const ins = await t.query("insert into brands(code, user_id, name, color, logo) values ($1,$2,$3,$4,$5) on conflict do nothing returning code", [r.s.brand.code, uid, r.s.brand.name, r.s.brand.color, r.s.brand.logo]);
         if (!ins.rows.length) return rep.code(409).send({ error: "Bu marka adı/kodu alınmış; başka bir ad seç" });
       }
-      r.s.coreD = base.coreD; r.s.core = base.core;                  // komut yürütücüsü sıralama sayaçlarını değiştiremez
+      r.s.coreD = base.coreD; r.s.core = base.core; r.s.coreC = base.coreC; r.s.coreDC = base.coreDC; r.s.ctl = base.ctl;                  // komut yürütücüsü sıralama sayaçlarını değiştiremez
       const v = Number(row.version) + 1;
-      await weeklyEvents(t, uid, base, r.s, now());
+      await weeklyEvents(t, uid, base, r.s, now()); await cwEvents(t, uid, base, r.s, now(), args.data);
       await t.query("update game_state set state=$2, version=$3, updated_at=now() where user_id=$1", [uid, JSON.stringify(r.s), v]);
       await ledger(t, uid, "cmd", b.data.type, b.data.key, base, r.s, v, { args: args.data });
       const resp = { ...view(r.s, v), msg: r.msg ?? null };

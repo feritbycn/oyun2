@@ -241,7 +241,8 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
       const base = grossPerDay(b, s.day, s.unpaid, compOf(cm, b)) * dt * eventMult(s.day, b.type, b.city ?? 0);      // Aşama 10: olay etkisi (±%15 tavan)
       const ox = (b.paused ? pausedCost(b) * dt : Math.min(base, opexPerDay(b) * dt)) * ((s.costCutUntil ?? 0) > s.day ? 0.75 : 1);
       // Gelir artırıcı yalnız BAZ net kârın ek payıdır (ciroyu ikiye katlayıp gideri sabit bırakmaz → kâr 5 kata çıkmaz).
-      const bonus = boost > 1 ? Math.max(0, base - ox) * (boost - 1) : 0;
+      const ctl = s.ctl && b.city === s.ctl.city && s.lastReal < s.ctl.until ? Math.min(0.05, s.ctl.pct) : 0;       // Aşama 13: şehir hâkimiyeti bonusu (en çok %5, yığılmaz)
+      const bonus = (boost > 1 ? Math.max(0, base - ox) * (boost - 1) : 0) + (ctl > 0 ? Math.max(0, base - ox) * ctl : 0);
       const bm = (b.brand ? brandBonus(s) : 0) + ceoBonus(s, b);      // marka/CEO bonusu: küçük ve sınırlı (Aşama 8)
       const gross = base * (1 + bm) + bonus;
       const net0 = gross - ox;
@@ -250,7 +251,7 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
       logDay(s, dayIdx, { income: gross, opex: ox + fc, collected: net });
       if (b.hold && s.holding) s.holding.cash += net; else s.money += net;      // iştirak: net kasası holdinge akar
       b.totalEarned += net; b.pending = 0;
-      s.core = (s.core ?? 0) + (net - bonus);          // Aşama 12: sıralama için yalnız BAZ net kâr (reklam/boost ek kısmı hariç)
+      s.core = (s.core ?? 0) + (net - bonus); { const k = String(b.city ?? 0), c = (s.coreC = s.coreC ?? {}); c[k] = (c[k] ?? 0) + (net - bonus); }          // Aşama 12: sıralama için yalnız BAZ net kâr (reklam/boost ek kısmı hariç)
       const tr = tradeStep(s, b, dt); if (tr) { s.core = (s.core ?? 0) + tr; s.money += tr; tot.revenue += tr; logDay(s, dayIdx, { income: tr, collected: tr }); }
       if (net > 0) bump(s, "earn", net);
     }

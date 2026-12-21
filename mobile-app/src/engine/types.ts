@@ -37,6 +37,7 @@ export interface GameState {
   contracts?: Contract[]; ships?: Ship[]; chainSeq?: number; shipN?: number;
   port?: Record<string, { n: number; cost: number }>; pvol?: { d: number; v: Record<string, number> }; divTotal?: number;   // Aşama 10: sanal borsa
   re?: import("./life").Prop[]; rseq?: number; reNet?: number;                                                               // gayrimenkul
+  coreC?: Record<string, number>; coreDC?: Record<string, Record<string, number>>; ctl?: { city: number; pct: number; until: number };   // Aşama 13: şehir bazlı baz kâr; hâkimiyet bonusu
   core?: number; coreD?: Record<string, number>;      // Aşama 12: yaşam boyu baz net kâr sayacı; UTC gün → o günkü baz net kâr (sunucu yazar)
   lux?: { id: string; since: number; active: boolean }[];
   v: 1;

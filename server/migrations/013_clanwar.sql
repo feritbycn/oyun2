@@ -1,0 +1,12 @@
+-- Aşama 13: klan şehir savaşı (haftalık), ortak projeler, hâkimiyet.
+create table cw_reg (week text not null, clan_id bigint not null references clans(id) on delete cascade, city int not null, registered_by uuid references users(id) on delete set null, created_at timestamptz not null default now(), primary key (week, clan_id));
+create table cw_locks (week text primary key, locked_at timestamptz not null default now());
+create table cw_clans (week text not null, clan_id bigint not null references clans(id) on delete cascade, city int not null, bucket text not null, roster_size int not null, status text not null default 'active', primary key (week, clan_id));
+create table cw_roster (week text not null, clan_id bigint not null references clans(id) on delete cascade, user_id uuid not null references users(id) on delete cascade, city int not null, target numeric not null, left_day text, primary key (week, user_id));
+create table cw_battles (week text not null, city int not null, bucket text not null, status text not null, reason text, primary key (week, city, bucket));
+create table cw_events (user_id uuid not null references users(id) on delete cascade, ref text not null, kind text not null, day text not null, city int not null, primary key (user_id, ref));
+create table cw_scores (week text not null, clan_id bigint not null references clans(id) on delete cascade, points int not null default 0, contributors int not null default 0, projects int not null default 0, reached_at timestamptz not null default now(), primary key (week, clan_id));
+create table cw_results (week text not null, city int not null, bucket text not null, rank int not null, clan_id bigint not null references clans(id) on delete cascade, name text not null, tag text not null, points int not null, contributors int not null, projects int not null, treasury int not null, primary key (week, city, bucket, rank));
+create table cw_settled (week text not null, city int not null, bucket text not null, settled_at timestamptz not null default now(), primary key (week, city, bucket));
+create table cw_control (city int not null, week text not null, clan_id bigint not null references clans(id) on delete cascade, name text not null, tag text not null, from_ms bigint not null, until_ms bigint not null, primary key (city, week));
+create table cw_audit (id bigserial primary key, actor text not null, action text not null, week text, detail jsonb, created_at timestamptz not null default now());

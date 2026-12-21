@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-21",
   "branch": "feature/16-asama-gelistirme",
-  "completed": 7.5,
+  "completed": 8.0,
   "total": 16,
   "stages": [
     {
@@ -77,7 +77,8 @@
     {
       "n": 13,
       "name": "Klan savaşı",
-      "status": "BEKLİYOR"
+      "status": "DEVAM EDİYOR (kısmi, bkz. ASAMA13_KLAN_SAVASI.md)",
+      "notes": "UTC haftalık klan şehir savaşı: kayıt/kilit/kadro, puan (4 kategori + 4 ortak proje), tiebreaker, kasa+üye ödülü, 1 hafta %3 hâkimiyet, bağış, admin iptal/log. EKSİK: kasa harcama onayı, ortak klan işletmesi, çoklu hedef/ülke/final, harita, admin ayar ekranı."
     },
     {
       "n": 14,

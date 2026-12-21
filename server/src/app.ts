@@ -3,6 +3,7 @@ import { gameRoutes, creditGameState } from "./game.js";
 import { franchiseRoutes } from "./franchise.js";
 import { marketRoutes } from "./market.js";
 import { weeklyRoutes } from "./weekly.js";
+import { clanwarRoutes } from "./clanwar.js";
 import { communityRoutes, type TranslateProvider } from "./community.js";
 import * as E from "../../mobile-app/src/engine/economy";
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyReply } from "fastify";
@@ -213,6 +214,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   await gameRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await franchiseRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await marketRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
+  await clanwarRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await weeklyRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await communityRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1, opts.translate);
   const dayKey = (d: Date) => new Date(d.getTime() + 3 * 3600_000).toISOString().slice(0, 10);
