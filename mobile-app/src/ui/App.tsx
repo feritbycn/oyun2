@@ -20,17 +20,16 @@ import { applyBankCfg } from "../engine/bank";
 import { Gold, ProfileSheet, ShopSheet } from "./profile";
 import { BuyWizard, CityDetail, CityPickBanner, MapTab } from "./map";
 import { AccountBox, AdPanel, Chat, ClanTab, Rank, useSync } from "./social";
+import { GROUPS, groupOf, TUTORIAL, TUTORIAL_KEY, type Tab } from "./nav";
 import { Portrait, workerName } from "./avatar";
 import { BuildingArt, LeagueBadge, SceneArt, Stars } from "./art";
 
-type Tab = "tasks" | "home" | "biz" | "map" | "staff" | "rank" | "clan" | "social";
 type Sheet = null | { k: "trade"; uid: string } | { k: "bank"; amount?: number } | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
 type Fx = { id: number; x: number; y: number; text: string };
 const TITLES: Record<Tab, [string, string]> = {
   tasks: ["GÖREVLER", "Günlük ödül ve görevler"], home: ["HOLDİNG", "Ofisim"], map: ["TÜRKİYE", "Şehirler ve yatırım"], biz: ["İŞLETMELER", "Şirketlerim"], staff: ["EKİBİM", "Personel"],
   rank: ["LİDERLİK TABLOSU", "Sıralama"], clan: ["KLAN", "Klan"], social: ["SOSYAL", "Sohbet ve arkadaşlar"],
 };
-const NAV: [Tab, string, string][] = [["home", "home", "Ana ekran"], ["biz", "biz", "İşletmeler"], ["map", "map", "Harita"], ["staff", "staff", "Personel"], ["rank", "rank", "Sıralama"], ["clan", "clan", "Klan"], ["social", "chat", "Sosyal"]];
 
 function beep(on: boolean, f = 880) {
   if (!on) return;
@@ -46,6 +45,7 @@ function beep(on: boolean, f = 880) {
 export default function App() {
   const [s, setS] = useState<GameState | null>(null);
   const [tab, setTab] = useState<Tab>("home");
+  const [tut, setTut] = useState(() => { try { return localStorage.getItem(TUTORIAL_KEY) ? -1 : 0; } catch { return -1; } });
   const [sheet, setSheet] = useState<Sheet>(null);
   const [report, setReport] = useState<OfflineReport | null>(null);
   const [toast, setToast] = useState<{ t: string; err?: boolean } | null>(null);
@@ -137,7 +137,7 @@ export default function App() {
   return (
     <div className="shell">
       <nav className="nav">
-        {NAV.map(([k, ic, lb]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}><Icon n={ic} size={24} /><em>{lb}</em></button>)}
+        {GROUPS.map((g) => <button key={g.id} className={groupOf(tab).id === g.id ? "on" : ""} onClick={() => setTab(groupOf(tab).id === g.id ? tab : g.tabs[0])}><Icon n={g.icon} size={24} /><em>{g.label}</em></button>)}
       </nav>
       <div className="main">
         <header className="topbar">
@@ -158,6 +158,7 @@ export default function App() {
         </header>
 
         <div className="scroll" key={tab}>
+          {groupOf(tab).tabs.length > 1 && <div className="seg small">{groupOf(tab).tabs.map((k, i) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{groupOf(tab).names[i]}</button>)}</div>}
           {tab === "tasks" && <TasksTab s={s} act={act} daily={daily} setS={setS as any} say={say} />}
           {tab === "home" && <Home s={s} act={act} setTab={setTab} setSheet={setSheet} />}
           {tab === "biz" && <Biz s={s} act={act} setSheet={setSheet} />}
@@ -169,6 +170,7 @@ export default function App() {
         </div>
       </div>
 
+      {tut >= 0 && <Tutorial i={tut} setI={setTut} setTab={setTab} />}
       {daily.open && daily.d && s && <DailySheet s={s} d={daily.d} setD={daily.setD} close={() => daily.setOpen(false)} setS={setS as any} say={say} />}
       {sheet?.k === "trade" && <TradeSheet s={s} uid={sheet.uid} close={() => setSheet(null)} act={act} />}
       {sheet?.k === "bank" && <BankSheet s={s} close={() => setSheet(null)} act={act} setS={setS} init={sheet.amount ? { amount: sheet.amount } : undefined} />}
@@ -504,5 +506,22 @@ function Detail({ s, b, close, act, setSheet }: { s: GameState; b: Business; clo
             <button className="btn red sp" onClick={() => { if (act(E.sell(s, b.uid))) close(); }}>Evet, {tl(E.businessValue(b))} karşılığında sat</button></div>}
       </div>}
     </div></div>
+  );
+}
+
+function Tutorial({ i, setI, setTab }: { i: number; setI: (n: number) => void; setTab: (t: Tab) => void }) {
+  const st = TUTORIAL[i]; const last = i >= TUTORIAL.length - 1;
+  const end = () => { try { localStorage.setItem(TUTORIAL_KEY, "1"); } catch { /* yok say */ } setI(-1); };
+  return (
+    <div className="sheet-bg" style={{ zIndex: 60 }}>
+      <div className="sheet" style={{ maxHeight: "60vh" }}>
+        <h3>{st.t}</h3><p style={{ color: "var(--mut)" }}>{st.d}</p>
+        <small style={{ color: "var(--mut)" }}>Adım {i + 1} / {TUTORIAL.length}</small>
+        <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+          <button className="btn ghost" onClick={end}>Atla</button>
+          <button className="btn gold" style={{ flex: 1 }} onClick={() => { if (last) end(); else { const n = TUTORIAL[i + 1]; if (n.tab) setTab(n.tab); setI(i + 1); } }}>{last ? "Başla" : "İleri"}</button>
+        </div>
+      </div>
+    </div>
   );
 }

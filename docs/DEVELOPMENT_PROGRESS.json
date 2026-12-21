@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-21",
   "branch": "feature/16-asama-gelistirme",
-  "completed": 2.5,
+  "completed": 3.25,
   "total": 16,
   "stages": [
     {
@@ -23,7 +23,8 @@
     {
       "n": 4,
       "name": "Kompakt mobil arayüz, rehber, performans",
-      "status": "BEKLİYOR"
+      "status": "DEVAM EDİYOR (kısmi, bkz. notlar)",
+      "notes": "5 sekmeli alt gezinme (Ana/İşletmeler[Şirketlerim|Personel]/Harita/Görevler/Topluluk[Sıralama|Klan|Sohbet]), ilk açılışta 6 adımlı rehber (Atla/İleri), nav+rehber+perf testleri. EKSİK: ekranların toplu kompaktlaştırması, bileşen bölme/lazy load, gerçek cihazda FPS/ekran görüntüsü doğrulaması."
     },
     {
       "n": 5,

@@ -9,7 +9,7 @@ Tamamlanma = kabul kriterleri karşılanan aşama / 16.
 | 1 | Kod denetimi, sürümleme, altyapı | TAMAMLANDI (kısmi kapsam, bkz. notlar) |
 | 2 | Sunucu otoriteli ekonomi ve hile koruması | KISMEN TAMAMLANDI (çekirdek: durum, emirler, defter, idempotency; hesap/BIGINT/çoklu cihaz eksik) |
 | 3 | Ekonomi dengesi, gider ve borç | TAMAMLANDI (kısmi: admin marj alanı, BIGINT para, cihaz testi eksik) |
-| 4 | Kompakt mobil arayüz, rehber, performans | BEKLİYOR |
+| 4 | Kompakt mobil arayüz, rehber, performans | DEVAM EDİYOR (5 sekme + rehber hazır; cihaz doğrulaması yok) |
 | 5 | Dünya haritası, ülke/şehir, çoklu dil | BEKLİYOR |
 | 6 | Geniş sektör kataloğu, personel, ekipman | BEKLİYOR |
 | 7 | Üretim, stok, lojistik, sözleşme | BEKLİYOR |
