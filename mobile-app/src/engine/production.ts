@@ -122,6 +122,7 @@ export function shipGoods(s: GameState, fromUid: string, toUid: string, pid: str
   const quote = shipQuote(n, a, c, pid, q); if (quote.cost > n.money) return fail("Yetersiz nakit: taşıma/gümrük ödenemez");
   const t = take(a, pid, q); if (!t) return fail("Kaynakta yetersiz stok");
   n.money = money(n.money - quote.cost); n.chainSeq = (n.chainSeq ?? 0) + 1;
+  if ((a.city ?? 0) >= 1000 !== ((c.city ?? 0) >= 1000) || Math.floor(((a.city ?? 0) - 1) / 1000) !== Math.floor(((c.city ?? 0) - 1) / 1000)) n.shipN = (n.shipN ?? 0) + 1;     // sınır ötesi sevkiyat = ihracat rozeti
   (n.ships = n.ships ?? []).push({ id: n.chainSeq, from: fromUid, to: toUid, pid, lots: t.lots.map((l) => ({ ...l, cost: l.cost + quote.cost / q })), arrive: n.day + quote.days });
   return { ok: true, s: n, msg: `${q} ${p.unit} ${p.name} yolda (${quote.label}, ${quote.days} gün, ${quote.cost.toLocaleString("tr-TR")} TL)` };
 }

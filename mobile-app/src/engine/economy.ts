@@ -3,6 +3,7 @@ import { CITY_MAP, cityFx, competitionMult } from "./cities";
 import { countryOfCity, entryCheck } from "./world";
 import { chainStep } from "./production";
 import { brandBonus, ceoBonus, frCommission } from "./brand";
+import { eventMult, dividendStep, propStep, luxStep, lifeWorth } from "./life";
 import { bankStep, debtOf, depositsTotal } from "./bank";
 import { syncBank } from "./bankops";
 import { stockValue, tradeStep } from "./trade";
@@ -152,7 +153,7 @@ export function starBlockers(s: GameState, b: Business): string[] {
 }
 export const payroll = (s: GameState) => s.businesses.reduce((a, b) => a + monthlyPay(b), 0);
 export function netWorth(s: GameState): number {
-  return Math.floor(s.money + (s.holding?.cash ?? 0) + s.businesses.reduce((a, b) => a + businessValue(b) + stockValue(b), 0) - s.unpaid + depositsTotal(s) - debtOf(s));
+  return Math.floor(s.money + (s.holding?.cash ?? 0) + lifeWorth(s) + s.businesses.reduce((a, b) => a + businessValue(b) + stockValue(b), 0) - s.unpaid + depositsTotal(s) - debtOf(s));
 }
 export function leagueOf(worth: number): LeagueDef {
   let l = LEAGUES[0];
@@ -237,7 +238,7 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
     const boost = (s.boostUntil ?? 0) > s.day ? 2 : 1;
     const cm = compMap(s);
     for (const b of s.businesses) {
-      const base = grossPerDay(b, s.day, s.unpaid, compOf(cm, b)) * dt;
+      const base = grossPerDay(b, s.day, s.unpaid, compOf(cm, b)) * dt * eventMult(s.day, b.type, b.city ?? 0);      // Aşama 10: olay etkisi (±%15 tavan)
       const ox = (b.paused ? pausedCost(b) * dt : Math.min(base, opexPerDay(b) * dt)) * ((s.costCutUntil ?? 0) > s.day ? 0.75 : 1);
       // Gelir artırıcı yalnız BAZ net kârın ek payıdır (ciroyu ikiye katlayıp gideri sabit bırakmaz → kâr 5 kata çıkmaz).
       const bonus = boost > 1 ? Math.max(0, base - ox) * (boost - 1) : 0;
@@ -255,6 +256,7 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
     if (s.brand) s.brand.ad *= Math.pow(0.97, dt);
     if (s.holding?.ceo) { const w = Math.min(s.holding.cash, s.businesses.filter((b) => b.hold).reduce((a, b) => a + businessValue(b), 0) * 0.00005 * dt); s.holding.cash -= w; tot.opex += w; }
     const sv = chainStep(s, dt, (b) => opexPerDay(b)); if (sv > 0) logDay(s, dayIdx, { collected: sv });
+    dividendStep(s, dt); propStep(s, dt); luxStep(s, dt);               // Aşama 10: temettü, kira/gider, lüks bakım (nakitle sınırlı)
     const hq = Math.min(hqFeePerDay(s) * dt, Math.max(0, s.money));          // genel merkez aidatı: nakitle sınırlı, borç yaratmaz
     if (hq > 0) { s.money -= hq; tot.opex += hq; logDay(s, dayIdx, { opex: hq }); }
     const before = Math.floor(s.day / CONFIG.payCycleDays);

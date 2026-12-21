@@ -2,6 +2,7 @@ import * as BR from "./brand";
 // UI bu modülü kullanır: motorun tüm işlevleri + (sunucu otoriteli modda) emir gönderen sarmalayıcılar.
 import * as PR from "./production";
 import * as E from "./economy";
+import * as L from "./life";
 import { claimQuest as cq } from "./xp";
 import { wrap } from "./remote";
 export * from "./economy";
@@ -39,3 +40,11 @@ export const createHolding = wrap("createHolding", BR.createHolding, (name: stri
 export const holdAssign = wrap("holdAssign", BR.holdAssign, (uid: string, on: boolean) => ({ uid, on }));
 export const holdTransfer = wrap("holdTransfer", BR.holdTransfer, (dir: "in" | "out", amount: number) => ({ dir, amount }));
 export const hireCeo = wrap("hireCeo", BR.hireCeo, () => ({}));
+export const stockBuy = wrap("stockBuy", L.stockBuy, (id: string, qty: number) => ({ id, qty }));
+export const stockSell = wrap("stockSell", L.stockSell, (id: string, qty: number) => ({ id, qty }));
+export const propBuy = wrap("propBuy", L.propBuy, (type: string, city: number) => ({ type, city }));
+export const propSell = wrap("propSell", L.propSell, (id: number) => ({ id }));
+export const propUpgrade = wrap("propUpgrade", L.propUpgrade, (id: number) => ({ id }));
+export const propLease = wrap("propLease", L.propLease, (id: number) => ({ id }));
+export const luxBuy = wrap("luxBuy", L.luxBuy, (id: string) => ({ id }));
+export const luxSell = wrap("luxSell", L.luxSell, (id: string) => ({ id }));

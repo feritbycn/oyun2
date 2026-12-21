@@ -15,7 +15,7 @@ Tamamlanma = kabul kriterleri karşılanan aşama / 16.
 | 7 | Üretim, stok, lojistik, sözleşme | DEVAM EDİYOR (zincir + lojistik + NPC sözleşme hazır; trade.ts birleşimi eksik) |
 | 8 | Marka, franchise, holding, ortaklık | DEVAM EDİYOR (marka/holding/franchise hazır; ortak şirket YOK) |
 | 9 | Oyuncu pazarı, açık artırma, ihale | DEVAM EDİYOR (ürün pazarı/açık artırma/ihale hazır; işletme satışı yok) |
-| 10 | Dinamik ekonomi, borsa, gayrimenkul, prestij | BEKLİYOR |
+| 10 | Dinamik ekonomi, sanal borsa, gayrimenkul, prestij | DEVAM EDİYOR (olay/borsa/emlak/lüks/rozet hazır; halka arz, oyuncu hissesi, admin takvimi yok) |
 | 11 | Sosyal, sohbet, çeviri, arkadaşlık | BEKLİYOR |
 | 12 | Haftalık sıralama, podyum, ödüller | BEKLİYOR |
 | 13 | Klan savaşı | BEKLİYOR |

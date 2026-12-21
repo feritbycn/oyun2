@@ -6,6 +6,7 @@ import * as K from "../../mobile-app/src/engine/bankops";
 import * as PR from "../../mobile-app/src/engine/production";
 import * as BR from "../../mobile-app/src/engine/brand";
 import * as T from "../../mobile-app/src/engine/trade";
+import * as L from "../../mobile-app/src/engine/life";
 import { claimQuest, ECON } from "../../mobile-app/src/engine/xp";
 import type { GameState } from "../../mobile-app/src/engine/types";
 import type { Db } from "./db.js";
@@ -28,6 +29,14 @@ export const COMMANDS: Record<string, [z.ZodTypeAny, (s: GameState, a: any, now:
   claimQuest: [z.object({ id: str }), (s, a) => claimQuest(s, a.id) as R],
   claimAll: [z.object({}), (s) => E.claimAll(s)],
   rescue: [z.object({}), (s) => E.rescue(s)],
+  stockBuy: [z.object({ id: str, qty: z.number().int().min(1).max(1000) }), (s, a) => L.stockBuy(s, a.id, a.qty)],
+  stockSell: [z.object({ id: str, qty: z.number().int().min(1).max(1000) }), (s, a) => L.stockSell(s, a.id, a.qty)],
+  propBuy: [z.object({ type: str, city: z.number().int() }), (s, a) => L.propBuy(s, a.type, a.city)],
+  propSell: [z.object({ id: z.number().int() }), (s, a) => L.propSell(s, a.id)],
+  propUpgrade: [z.object({ id: z.number().int() }), (s, a) => L.propUpgrade(s, a.id)],
+  propLease: [z.object({ id: z.number().int() }), (s, a) => L.propLease(s, a.id)],
+  luxBuy: [z.object({ id: str }), (s, a) => L.luxBuy(s, a.id)],
+  luxSell: [z.object({ id: str }), (s, a) => L.luxSell(s, a.id)],
   rename: [z.object({ name: z.string().min(2).max(20) }), (s, a) => E.renamePlayer(s, a.name)],
   loan: [z.object({ type: str, amount: num.positive(), months: z.number().int().min(1).max(120) }), (s, a) => K.takeLoan(s, a.type, a.amount, a.months) as R],
   loanBuy: [z.object({ typeId: str, city: z.number().int(), name: z.string().max(40).optional() }), (s, a) => K.buyOnCredit(s, a.typeId, a.city, a.name) as R],

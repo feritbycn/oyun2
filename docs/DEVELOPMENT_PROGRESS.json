@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-21",
   "branch": "feature/16-asama-gelistirme",
-  "completed": 6.0,
+  "completed": 6.5,
   "total": 16,
   "stages": [
     {
@@ -59,7 +59,8 @@
     {
       "n": 10,
       "name": "Dinamik ekonomi, borsa, gayrimenkul, prestij",
-      "status": "BEKLİYOR"
+      "status": "DEVAM EDİYOR (kısmi, bkz. ASAMA10_DINAMIK_EKONOMI.md)",
+      "notes": "Deterministik olay motoru (tavanlı), kurgusal sanal borsa (komisyon/makas/likidite/temettü), gayrimenkul (kira sözleşmesi, gider), lüks (aidat/pasif), türetilmiş rozet/prestij; testli. EKSİK: admin olay takvimi, halka arz/oyuncu hissesi, performansa bağlı fiyat, vitrin, prestij katmanı."
     },
     {
       "n": 11,

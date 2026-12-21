@@ -34,7 +34,10 @@ export interface GameState {
   holding?: { name: string; cash: number; since: number; ceo: boolean };
   hlog?: { day: number; kind: string; amount: number }[];
   frAccrued?: Record<string, number>;   // franchise sözleşmesi → marka sahibine ödenecek birikmiş komisyon (zaten franchise alandan düşüldü)
-  contracts?: Contract[]; ships?: Ship[]; chainSeq?: number;
+  contracts?: Contract[]; ships?: Ship[]; chainSeq?: number; shipN?: number;
+  port?: Record<string, { n: number; cost: number }>; pvol?: { d: number; v: Record<string, number> }; divTotal?: number;   // Aşama 10: sanal borsa
+  re?: import("./life").Prop[]; rseq?: number; reNet?: number;                                                               // gayrimenkul
+  lux?: { id: string; since: number; active: boolean }[];
   v: 1;
   name: string;
   money: number;
