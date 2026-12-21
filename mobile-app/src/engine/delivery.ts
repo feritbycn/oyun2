@@ -8,6 +8,7 @@
 import { SECTOR_MAP } from "./data";
 import { CONSUMES, PRODUCTS, invCount, take } from "./production";
 import { errorRate, cohortsOf } from "./workforce";
+import { addReview, makeReview, REV_PROB } from "./reviews";
 import { grossPerDay } from "./economy";
 import type { Business, GameState } from "./types";
 
@@ -59,7 +60,7 @@ export const promiseMin = (b: Business, prep: number, km: number) => { const l =
 const CUSTS = ["Ayşe K.", "Mehmet T.", "Zeynep A.", "Can B.", "Elif S.", "Burak Y.", "Selin D.", "Emre C.", "Deniz M.", "Fatma G."];
 export function ordersOfDay(s: GameState, b: Business, d: number): Order[] {
   const o = O(b), sec = SECTOR_MAP[b.type] as any, ticket = Math.max(10, sec.ticket ?? 100);
-  const rev = grossPerDay(b, d, s.unpaid, 1) * ONLINE_SHARE * demandMult(o.rating); if (!(rev > 0)) return [];
+  const rev = grossPerDay(b, d, s.unpaid, 1) * ONLINE_SHARE;      // talep çarpanı (yorum puanı) grossPerDay içinde if (!(rev > 0)) return [];
   const n = Math.min(MAX_ACTIVE, Math.max(1, Math.round(rev / (ticket * 1.5)))), per = rev / n, out: Order[] = [], cons = CONSUMES[b.type]?.[0];
   for (let i = 0; i < n; i++) {
     const id = `${b.uid}:${d}:${i}`, qty = 1 + (hash(id + "q") % 3), t0 = d * DAY_MIN + Math.floor(u01(id + "t") * DAY_MIN), dist = Math.round((0.5 + u01(id + "d") * 8.5) * 10) / 10;
@@ -105,6 +106,7 @@ function finish(s: GameState, b: Business, ord: Order) {
   else if (late > ord.promise) { refund = ord.value * 0.25; sc = 2; o.st.late++; ord.why = "Çok geç: %25 iade"; }
   else if (late > ord.promise * 0.5) { refund = ord.value * 0.1; sc = 3; o.st.late++; ord.why = "Geç: %10 iade"; }
   else if (late > 0) { sc = 4; }
+  { const rid = "o:" + ord.id; if (u01(rid + "p") < Math.min(1, REV_PROB + 0.15)) addReview(s, b, makeReview(s, b, rid, "sipariş", { late: late > ord.promise * 0.5, wrong: ord.wrong })); }      // sipariş başına en çok bir yorum (kimlik tekil)
   refund = money(refund); ord.refund = refund; if (refund > 0) o.st.ref++;
   o.rev += money(ord.value - refund); o.cost += ord.fee ?? 0; o.st.del++; o.st.sumMin += dur; ord.st = "delivered"; setScore(o, ord, sc); archive(o, ord);
 }

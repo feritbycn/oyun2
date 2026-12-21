@@ -4,6 +4,7 @@ import { countryOfCity, entryCheck } from "./world";
 import { chainStep } from "./production";
 import { effStaff, workforceStep } from "./workforce";
 import { onlineStep, onlineTake, onShare } from "./delivery";
+import { revMult, reviewStep } from "./reviews";
 import { brandBonus, ceoBonus, frCommission, coCommission } from "./brand";
 import { marginSplit } from "./margin";
 import { eventMult, dividendStep, propStep, luxStep, lifeWorth } from "./life";
@@ -108,7 +109,7 @@ export function grossPerDay(b: Business, day: number, unpaid = 0, comp = 1): num
   const grow = 1 + Math.min(3, day / 365) * fx.growth;
   const sat = 0.7 + (0.5 * satisfaction(b, unpaid)) / 100;
   const rp = revenueParts(b);
-  return rp.core * rp.bonus * rp.staffPen * (1 + 0.05 * equipOf(b)) * sat * marketFactor(day, sec) * (unpaid > 0 ? 0.9 : 1) * fx.rev * grow * comp;
+  return rp.core * rp.bonus * rp.staffPen * (1 + 0.05 * equipOf(b)) * sat * marketFactor(day, sec) * (unpaid > 0 ? 0.9 : 1) * fx.rev * grow * comp * revMult(b);      // Aşama 10: yorum/puan talep çarpanı (Bayesian, yumuşak bantlar)
 }
 /** Bilet (müşteri başı) fiyatı; seviye ve yıldızla büyür. */
 const TICKET: Record<string, number> = { cay: 12, manav: 35, bakkal: 30, aksesuar: 90, yikama: 60, eticaret: 120, kafe: 45, tamir: 150, restoran: 110, market: 70, fastfood: 90, telefon: 180, galeri: 300, kiralama: 900, akaryakit: 400, luxgaleri: 1500, otel: 2500, avm: 150, araba: 20000 };
@@ -251,7 +252,7 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
     const dayIdx = Math.floor(s.day);
     const boost = (s.boostUntil ?? 0) > s.day ? 2 : 1;
     const cm = compMap(s);
-    onlineStep(s, dt);                         // Aşama 9: online sipariş/kurye akışı (teslim geliri ve araç gideri aşağıda aynı %25 marj yolundan geçer)
+    onlineStep(s, dt); reviewStep(s, dt);                         // Aşama 9: online sipariş/kurye akışı (teslim geliri ve araç gideri aşağıda aynı %25 marj yolundan geçer)
     for (const b of s.businesses) {
       const olt = onlineTake(b);
       const base = grossPerDay(b, s.day, s.unpaid, compOf(cm, b)) * dt * eventMult(s.day, b.type, b.city ?? 0) * (1 - onShare(b));      // Aşama 10: olay etkisi (±%15 tavan)
