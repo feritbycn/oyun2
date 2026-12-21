@@ -10,8 +10,11 @@ await app.listen({ port: config.port, host: "0.0.0.0" });
 import { closeDueWeeks } from "./weekly.js";
 import { sweepContracts } from "./pcontract.js";
 import { sweepSales } from "./bizsale.js";
-setInterval(() => { sweepSales(db, Date.now()).catch((e) => app.log.error(e)); }, 600_000).unref();
-setInterval(() => { sweepContracts(db, Date.now()).catch((e) => app.log.error(e)); }, 600_000).unref();
-setInterval(() => { closeDueWeeks(db, Date.now()).catch((e) => app.log.error(e)); }, 3600_000).unref();
+import { leased } from "./fin.js";
+/** Çok örnekli çalışmada her zamanlanmış iş yalnız kirayı alan örnekte koşar; çöken örneğin kirası dolunca devralınır. */
+const job = (name: string, every: number, fn: (now: number) => Promise<unknown>) => setInterval(() => { leased(db, name, every * 2, Date.now(), async () => { await fn(Date.now()); }).catch((e) => app.log.error(e)); }, every).unref();
+job("sweepSales", 600_000, (n) => sweepSales(db, n));
+job("sweepContracts", 600_000, (n) => sweepContracts(db, n));
+job("closeDueWeeks", 3600_000, (n) => closeDueWeeks(db, n));
 import { cwTick } from "./clanwar.js";
-setInterval(() => { cwTick(db, Date.now()).catch((e) => app.log.error(e)); }, 600_000).unref();
+job("cwTick", 600_000, (n) => cwTick(db, n));
