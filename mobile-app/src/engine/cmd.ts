@@ -1,4 +1,5 @@
 // UI bu modülü kullanır: motorun tüm işlevleri + (sunucu otoriteli modda) emir gönderen sarmalayıcılar.
+import * as PR from "./production";
 import * as E from "./economy";
 import { claimQuest as cq } from "./xp";
 import { wrap } from "./remote";
@@ -22,3 +23,11 @@ export const adBoost = wrap("adBoost", E.adBoost, (_now: number) => ({}));
 export const claimQuest = wrap("claimQuest", cq as any, (id: string) => ({ id })) as typeof cq;
 export const rescue = wrap("rescue", E.rescue, () => ({}));
 export const upgradeEquip = wrap("upgradeEquip", E.upgradeEquip, (uid: string) => ({ uid }));
+export const buyGoods = wrap("buyGoods", PR.buyGoods as any, (uid: string, pid: string, qty: number) => ({ uid, pid, qty }));
+export const startJob = wrap("startJob", PR.startJob as any, (uid: string, rid: string, batches: number) => ({ uid, rid, batches }));
+export const cancelJob = wrap("cancelJob", PR.cancelJob as any, (uid: string, id: number) => ({ uid, id }));
+export const sellGoods = wrap("sellGoods", PR.sellGoods as any, (uid: string, pid: string, qty: number) => ({ uid, pid, qty }));
+export const shipGoods = wrap("shipGoods", PR.shipGoods as any, (fromUid: string, toUid: string, pid: string, qty: number) => ({ fromUid, toUid, pid, qty }));
+export const acceptContract = wrap("acceptContract", PR.acceptContract as any, (id: string) => ({ id }));
+export const deliver = wrap("deliver", PR.deliver as any, (id: string, uid: string, qty: number) => ({ id, uid, qty }));
+export const cancelContract = wrap("cancelContract", PR.cancelContract as any, (id: string) => ({ id }));

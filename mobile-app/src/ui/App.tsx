@@ -22,11 +22,13 @@ import { BuyWizard, CityDetail, CityPickBanner, MapTab } from "./map";
 import { AccountBox, AdPanel, Chat, ClanTab, Rank, useSync } from "./social";
 import { t as tr, initLocale, setLocale, subscribe, getLocale, LOCALES, type Loc } from "./i18n";
 import { WorldTab } from "./world";
+import { ChainSheet, ContractsSheet } from "./chain";
+import * as PRD from "../engine/production";
 import { GROUPS, groupOf, TUTORIAL, TUTORIAL_KEY, type Tab } from "./nav";
 import { Portrait, workerName } from "./avatar";
 import { BuildingArt, LeagueBadge, SceneArt, Stars } from "./art";
 
-type Sheet = null | { k: "trade"; uid: string } | { k: "bank"; amount?: number } | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
+type Sheet = null | { k: "chain"; uid: string } | { k: "contracts" } | { k: "trade"; uid: string } | { k: "bank"; amount?: number } | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
 type Fx = { id: number; x: number; y: number; text: string };
 const NAVKEY: Record<string, any> = { home: "home", work: "work", map: "map", tasks: "tasks", community: "community" };
 const SEGKEY: Record<string, any> = { home: "home", biz: "companies", staff: "staff", map: "map", tasks: "tasks", rank: "ranking", clan: "clan", social: "chat" };
@@ -178,6 +180,8 @@ export default function App() {
 
       {tut >= 0 && <Tutorial i={tut} setI={setTut} setTab={setTab} />}
       {daily.open && daily.d && s && <DailySheet s={s} d={daily.d} setD={daily.setD} close={() => daily.setOpen(false)} setS={setS as any} say={say} />}
+      {sheet?.k === "chain" && <ChainSheet s={s} uid={sheet.uid} close={() => setSheet(null)} act={act} />}
+      {sheet?.k === "contracts" && <ContractsSheet s={s} close={() => setSheet(null)} act={act} />}
       {sheet?.k === "trade" && <TradeSheet s={s} uid={sheet.uid} close={() => setSheet(null)} act={act} />}
       {sheet?.k === "bank" && <BankSheet s={s} close={() => setSheet(null)} act={act} setS={setS} init={sheet.amount ? { amount: sheet.amount } : undefined} />}
       {sheet?.k === "shop" && <ShopSheet s={s} close={() => setSheet(null)} act={act} />}
@@ -346,6 +350,7 @@ function Biz({ s, act, setSheet }: { s: GameState; act: Act; setSheet: (x: any) 
   const cur = s.businesses.find((b) => b.uid === sel) ?? list[0];
   return (<>
     <CityPickBanner s={s} act={act} />
+    <button className="btn ghost full" onClick={() => setSheet({ k: "contracts" })}>📑 Sözleşmeler (NPC toptan alıcılar){(s.contracts ?? []).filter((c) => c.status !== "tamam" && c.status !== "iptal").length ? ` · ${(s.contracts ?? []).filter((c) => c.status === "acik" || c.status === "gecikti").length} açık` : ""}</button>
     <div className="row" style={{ flexWrap: "wrap" }}>
       {([["all", `Tümü · ${s.businesses.length}`], ["issue", `Sorunlu · ${s.businesses.filter((b) => E.problems(s, b).length).length}`]] as const).map(([k, l]) =>
         <button key={k} className={`pillbtn ${filter === k ? "on" : ""}`} onClick={() => setFilter(k)}>{l}</button>)}
@@ -496,6 +501,7 @@ function Detail({ s, b, close, act, setSheet }: { s: GameState; b: Business; clo
       <div className="scene" style={{ height: 130, marginBottom: 8 }}><SceneArt type={b.type} stars={b.stars} level={b.level} name={b.name} uid={b.uid} phase={s.day % 1} /></div>
       <div className="row" style={{ marginBottom: 8 }}><button className="btn sp" onClick={() => setSheet({ k: "hire", uid: b.uid })}>Personel ({b.staff}/{E.staffCap(b)})</button>
         <button className="btn gold sp" disabled={b.level >= MAX_LEVEL} onClick={(e) => act(E.upgrade(s, b.uid), e)}>Seviye · {tl(E.upgradeCost(b))}</button></div>
+      {PRD.chainSector(b.type) && <button className="btn gold full" style={{ marginBottom: 8 }} onClick={() => setSheet({ k: "chain", uid: b.uid })}>Üretim · depo · sevkiyat ({PRD.invCount(b)}/{PRD.warehouseCap(b)})</button>}
       {TR.hasTrade(b.type) && <button className="btn gold full" style={{ marginBottom: 8 }} onClick={() => setSheet({ k: "trade", uid: b.uid })}>Ticaret · stok ({TR.stockCount(b)}/{TR.stockCap(b)})</button>}
       {E.levelBlockers(s, b).map((x, i) => <div key={i} className="warn">🔒 {x}</div>)}
       <button className="btn full" disabled={E.equipBlockers(s, b).length > 0} title={E.equipBlockers(s, b).join(" · ")} onClick={(e) => act(E.upgradeEquip(s, b.uid), e)}>{E.equipCost(b) ? `Ekipman ${E.equipOf(b)}/${E.EQUIP_MAX} → ${E.equipOf(b) + 1} · ${tl(E.equipCost(b)!)}` : "Ekipman tam"}</button>

@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import * as E from "../../mobile-app/src/engine/economy";
 import * as K from "../../mobile-app/src/engine/bankops";
+import * as PR from "../../mobile-app/src/engine/production";
 import * as T from "../../mobile-app/src/engine/trade";
 import { claimQuest, ECON } from "../../mobile-app/src/engine/xp";
 import type { GameState } from "../../mobile-app/src/engine/types";
@@ -34,6 +35,14 @@ export const COMMANDS: Record<string, [z.ZodTypeAny, (s: GameState, a: any, now:
   deposit: [z.object({ amount: num.positive(), days: z.number().int().min(0).max(365) }), (s, a) => K.openDeposit(s, a.amount, a.days) as R],
   withdraw: [z.object({ id: z.number().int() }), (s, a) => K.withdrawDeposit(s, a.id) as R],
   buyStock: [z.object({ uid: str, id: str, qty: z.number().int().positive().max(100000) }), (s, a) => T.buyStock(s, a.uid, a.id, a.qty) as R],
+  buyGoods: [z.object({ uid: str, pid: str, qty: z.number().int().positive().max(1000000) }), (s, a) => PR.buyGoods(s, a.uid, a.pid, a.qty) as R],
+  startJob: [z.object({ uid: str, rid: str, batches: z.number().int().positive().max(1000) }), (s, a) => PR.startJob(s, a.uid, a.rid, a.batches) as R],
+  cancelJob: [z.object({ uid: str, id: z.number().int() }), (s, a) => PR.cancelJob(s, a.uid, a.id) as R],
+  sellGoods: [z.object({ uid: str, pid: str, qty: z.number().int().positive().max(1000000) }), (s, a) => PR.sellGoods(s, a.uid, a.pid, a.qty) as R],
+  shipGoods: [z.object({ fromUid: str, toUid: str, pid: str, qty: z.number().int().positive().max(1000000) }), (s, a) => PR.shipGoods(s, a.fromUid, a.toUid, a.pid, a.qty) as R],
+  acceptContract: [z.object({ id: str }), (s, a) => PR.acceptContract(s, a.id) as R],
+  deliver: [z.object({ id: str, uid: str, qty: z.number().int().positive().max(1000000) }), (s, a) => PR.deliver(s, a.id, a.uid, a.qty) as R],
+  cancelContract: [z.object({ id: str }), (s, a) => PR.cancelContract(s, a.id) as R],
   instantSell: [z.object({ uid: str, id: str, qty: z.number().int().positive().max(100000), premium: z.boolean() }), (s, a) => T.instantSell(s, a.uid, a.id, a.qty, a.premium) as R],
   listOnline: [z.object({ uid: str, id: str, qty: z.number().int().positive().max(100000), ratio: num.min(0.5).max(2) }), (s, a) => T.listOnline(s, a.uid, a.id, a.qty, a.ratio) as R],
   shop: [z.object({ id: str }), (s, a) => E.buyShop(s, a.id)],

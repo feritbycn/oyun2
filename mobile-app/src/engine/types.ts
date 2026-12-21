@@ -18,10 +18,16 @@ export interface Business {
   lst?: { id: number; item: string; qty: number; price: number; acc: number; sold: number; cost: number }[];   // online pazar ilanları
   pool?: number;        // hemen satış için günlük alıcı bütçesi (TL değeri)
   lid?: number;
+  inv?: Record<string, { n: number; cost: number; day: number }[]>;   // Aşama 7: ürün partileri (FIFO, parti maliyeti)
+  jobs?: { id: number; rid: string; batches: number; end: number; cost: number }[];   // üretim işleri (girdiler rezerve edildi)
+  sold?: Record<string, { d: number; n: number }>;   // günlük NPC satış sayacı
 }
 export interface LedgerDay { day: number; income: number; salary: number; opex: number; collected: number }
 export interface TaskState { id: string; done: boolean; claimed: boolean }
+export interface Contract { id: string; pid: string; qty: number; done: number; price: number; due: number; deposit: number; status: "acik" | "tamam" | "gecikti" | "iptal" }
+export interface Ship { id: number; from: string; to: string; pid: string; lots: { n: number; cost: number; day: number }[]; arrive: number }
 export interface GameState {
+  contracts?: Contract[]; ships?: Ship[]; chainSeq?: number;
   v: 1;
   name: string;
   money: number;

@@ -1,6 +1,7 @@
 import { CONFIG, LEAGUES, MAX_LEVEL, SECTOR_MAP, STAR_MULT, STAR_REQ, type LeagueDef, type SectorDef } from "./data";
 import { CITY_MAP, cityFx, competitionMult } from "./cities";
 import { countryOfCity, entryCheck } from "./world";
+import { chainStep } from "./production";
 import { bankStep, debtOf, depositsTotal } from "./bank";
 import { syncBank } from "./bankops";
 import { stockValue, tradeStep } from "./trade";
@@ -247,6 +248,7 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
       const tr = tradeStep(s, b, dt); if (tr) { s.money += tr; tot.revenue += tr; logDay(s, dayIdx, { income: tr, collected: tr }); }
       if (net > 0) bump(s, "earn", net);
     }
+    const sv = chainStep(s, dt, (b) => opexPerDay(b)); if (sv > 0) logDay(s, dayIdx, { collected: sv });
     const hq = Math.min(hqFeePerDay(s) * dt, Math.max(0, s.money));          // genel merkez aidatı: nakitle sınırlı, borç yaratmaz
     if (hq > 0) { s.money -= hq; tot.opex += hq; logDay(s, dayIdx, { opex: hq }); }
     const before = Math.floor(s.day / CONFIG.payCycleDays);
