@@ -188,7 +188,7 @@ select.txt{appearance:auto}
 .ico{display:block;margin:0 auto 2px}
 .nav button em,.bnav button em{font-style:normal}
 .nav button.on,.nav button.on .ico{color:var(--gold)}
-.sheethead{display:flex;align-items:center;gap:10px;margin:-4px 0 10px;position:sticky;top:0;z-index:4;background:var(--card);padding:6px 0}
+.sheethead{display:flex;align-items:center;gap:10px;margin:-16px -16px 10px;position:sticky;top:-16px;z-index:4;background:var(--bg2);padding:18px 16px 8px}
 .backbtn{width:42px;height:42px;border-radius:14px;border:1px solid var(--line);background:var(--card2);color:var(--tx);display:grid;place-items:center;flex:none}
 .confirm{display:flex;flex-direction:column;gap:6px;background:rgba(255,200,61,.1);border:1px solid var(--gold);border-radius:12px;padding:8px;min-width:150px}
 .cand{display:flex;gap:10px;align-items:center;background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:8px}

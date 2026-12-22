@@ -10,5 +10,5 @@
 | 7 | Klan garajı ve varlıkları | DEVAM EDİYOR (sunucu+panel+testler; cihazda denenmedi) |
 | 8 | Ev/araç eksikleri | DEVAM EDİYOR (kısmi; bkz. ASAMA10_08.md) |
 | 9 | Ekonomi hızı | DEVAM EDİYOR (hedef karşılanmadı; bkz. ASAMA10_09.md) |
-| 10 | Test, rapor, teslim | BEKLİYOR |
+| 10 | Test, rapor, teslim | DEVAM EDİYOR (senaryo matrisi + rapor yazıldı; cihaz yok) |
 Tamamlanan: 0/10 (hiçbir aşama, tüm ölçütler karşılanmadan TAMAMLANDI işaretlenmez).
