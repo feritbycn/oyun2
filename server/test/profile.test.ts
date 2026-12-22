@@ -70,3 +70,16 @@ describe("Aşama 13/20: profil API erişim denetimi", () => {
     const a = await user("pfGift"); for (const u of ["/v1/gift", "/v1/transfer", "/v1/friends/gift"]) expect((await call("POST", a.token, u, {})).statusCode).toBe(404);
   });
 });
+
+describe("Aşama 3/10: modern profil — vitrin, başlık", () => {
+  it("favori araç/ev vitrini görselli döner; gizlenince hiç gelmez; bakiye/borç sızmaz; kendi başlığı klan ve haftalık sıra verir", async () => {
+    const ES = await import("../../mobile-app/src/engine/estate");
+    let s: any = saveWithAssets(); const ok = (r: any) => { expect(r.ok, r.error).toBe(true); return r.s; };
+    s = ok(ES.buyHome(s, "H03", 34, "std", false)); s = ok(ES.buyCars(s, "arvena", 2, 2)); const e = ES.est(s); s = ok(ES.setFavCar(s, e.cars[1].id)); s = ok(ES.setFavHome(s, e.homes[0].id));
+    const o = await user("pfShow"), x = await user("pfViewer"); expect((await call("POST", o.token, "/v1/game/import", { save: s })).statusCode).toBe(200);
+    const j = (await call("GET", x.token, `/v1/players/${o.id}/profile`)).json(); expect(j.showcase.car.img).toMatch(/^assets\/cars\/arvena_2\.png$/); expect(j.showcase.car.id).toBe(`C${e.cars[1].id}`); expect(j.showcase.home.img).toMatch(/^assets\/houses\//);
+    expect(JSON.stringify(j)).not.toMatch(/"money"|"debt"|"arrears"|"balance"/);
+    await call("PUT", o.token, "/v1/me/privacy", { category: "vehicles", level: "me" }); const k = (await call("GET", x.token, `/v1/players/${o.id}/profile`)).json(); expect(k.showcase.car).toBeNull(); expect(k.vehicles).toBeUndefined(); expect(k.showcase.home).not.toBeNull();
+    const h = (await call("GET", o.token, "/v1/me/header")).json(); expect(h.id).toBe(o.id); expect(h.clan).toBeNull(); expect(h).toHaveProperty("weekly_rank"); expect((await app.inject({ method: "GET", url: "/v1/me/header" })).statusCode).toBe(401);
+  });
+});

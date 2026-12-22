@@ -11,8 +11,8 @@ type Tab = "ev" | "borsa" | "emlak" | "luks" | "rozet";
 const spark = (v: number[]) => { const lo = Math.min(...v), hi = Math.max(...v), w = 120, h = 28; return v.map((x, i) => `${i ? "L" : "M"}${(i * w / (v.length - 1)).toFixed(1)} ${(h - (x - lo) / Math.max(1e-9, hi - lo) * h).toFixed(1)}`).join(" "); };
 
 /** Olaylar · Sanal borsa · Gayrimenkul · Lüks · Rozetler. Hepsi oyun parasıdır; gerçek para/kaldıraç/açığa satış yoktur. */
-export function LifeSheet({ s, close, act }: { s: GameState; close: () => void; act: Act }) {
-  const [tab, setTab] = useState<Tab>("ev"); const [qty, setQty] = useState("10"); const [ptype, setPtype] = useState("konut"); const [city, setCity] = useState("34");
+export function LifeSheet({ s, close, act, start }: { s: GameState; close: () => void; act: Act; start?: Tab }) {
+  const [tab, setTab] = useState<Tab>(start ?? "ev"); const [qty, setQty] = useState("10"); const [ptype, setPtype] = useState("konut"); const [city, setCity] = useState("34");
   const q = Math.max(1, Math.floor(Number(qty) || 1)), day = Math.floor(s.day), cid = Number(city) || 34, bs = L.badges(s);
   return (
     <div className="sheet-bg" onClick={close}><div className="sheet" onClick={(e) => e.stopPropagation()}>

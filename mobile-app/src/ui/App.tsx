@@ -34,6 +34,7 @@ const ContractsSheet = lazy(() => import("./chain").then((m) => ({ default: m.Co
 import { EstateSheet } from "./estate_ui";
 import { today } from "../engine/today";
 import { PrivacyCard } from "./player_profile";
+import { ProfileHome, type ProfileTarget } from "./profile_home";
 import { NotifCenter } from "./notif_ui";
 const BrandSheet = lazy(() => import("./brandui").then((m) => ({ default: m.BrandSheet })));
 const LifeSheet = lazy(() => import("./lifeui").then((m) => ({ default: m.LifeSheet })));
@@ -44,7 +45,7 @@ const MarketSheet = lazy(() => import("./marketui").then((m) => ({ default: m.Ma
 const TradeSheet = lazy(() => import("./tradeui").then((m) => ({ default: m.TradeSheet })));
 import { BuildingArt, LeagueBadge, SceneArt, Stars } from "./art";
 
-type Sheet = null | { k: "cw" } | { k: "weekly" } | { k: "chat2" } | { k: "life" } | { k: "estate" } | { k: "pazar" } | { k: "brand" } | { k: "chain"; uid: string } | { k: "contracts" } | { k: "trade"; uid: string } | { k: "bank"; amount?: number } | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
+type Sheet = null | { k: "cw" } | { k: "weekly" } | { k: "chat2" } | { k: "life"; tab?: "ev" | "borsa" | "emlak" | "luks" | "rozet" } | { k: "estate" } | { k: "pazar" } | { k: "brand" } | { k: "chain"; uid: string } | { k: "contracts" } | { k: "trade"; uid: string } | { k: "bank"; amount?: number } | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
 type Fx = { id: number; x: number; y: number; text: string };
 const NAVKEY: Record<string, any> = { home: "home", work: "work", map: "map", clan: "clan", profile: "profile" };
 const SEGKEY: Record<string, any> = { home: "home", biz: "companies", staff: "staff", map: "map", tasks: "tasks", rank: "ranking", clan: "clan", social: "chat", profile: "profile" };
@@ -191,7 +192,7 @@ export default function App() {
           {tab === "staff" && <Staff s={s} act={act} setTab={setTab} hire={(uid) => setSheet({ k: "hire", uid })} />}
           {tab === "rank" && <>{s.hq ? <SponsorBanner city={s.hq} placement="rank" /> : null}<Rank s={s} /></>}
           {tab === "clan" && <ClanTab s={s} say={say} />}
-          {tab === "profile" && <ProfileTab s={s} setSheet={setSheet} />}
+          {tab === "profile" && <ProfileTab s={s} setSheet={setSheet} setTab={setTab} />}
           {tab === "social" && <Social s={s} say={say} />}
         </div>
       </div>
@@ -204,7 +205,7 @@ export default function App() {
       {sheet?.k === "weekly" && <WeeklySheet close={() => setSheet(null)} />}
       {sheet?.k === "chat2" && <Chat2Sheet close={() => setSheet(null)} say={say} />}
       {sheet?.k === "estate" && <EstateSheet s={s} close={() => setSheet(null)} act={act} />}
-      {sheet?.k === "life" && <LifeSheet s={s} close={() => setSheet(null)} act={act} />}
+      {sheet?.k === "life" && <LifeSheet s={s} close={() => setSheet(null)} act={act} start={sheet.tab} />}
       {sheet?.k === "pazar" && <MarketSheet s={s} close={() => setSheet(null)} say={say} />}
       {sheet?.k === "brand" && <BrandSheet s={s} close={() => setSheet(null)} act={act} say={say} />}
       {sheet?.k === "chain" && <ChainSheet s={s} uid={sheet.uid} close={() => setSheet(null)} act={act} />}
@@ -462,19 +463,19 @@ function Offline({ s, r, close, onDouble }: { s: GameState; r: OfflineReport; cl
 }
 
 /** 20 aşama/Aşama 6: Profil sekmesi — hesap özeti, dil ve diğer ekranlara tek tıkla geçiş (banka, mağaza, ayarlar, profil kartı). */
-function ProfileTab({ s, setSheet }: { s: GameState; setSheet: (x: Sheet) => void }) {
-  const worth = E.netWorth(s), lg = E.leagueOf(worth), lvl = E.playerLevel(s.xp);
+function ProfileTab({ s, setSheet, setTab }: { s: GameState; setSheet: (x: Sheet) => void; setTab: (t: Tab) => void }) {
+  const go = (k: ProfileTarget) => {
+    if (k === "biz") setTab("biz"); else if (k === "garage" || k === "homes") setSheet({ k: "estate" });
+    else if (k === "estate") setSheet({ k: "life", tab: "emlak" }); else if (k === "invest") setSheet({ k: "life", tab: "borsa" }); else if (k === "collection") setSheet({ k: "life", tab: "luks" }); else if (k === "ach") setSheet({ k: "life", tab: "rozet" });
+    else if (k === "finance" || k === "bank") setSheet({ k: "bank" }); else if (k === "shop") setSheet({ k: "shop" }); else if (k === "settings") setSheet({ k: "settings" });
+    else if (k === "notif") document.getElementById("notif-center")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   return (<>
-    <div className="card" style={{ display: "flex", gap: 12, alignItems: "center" }}><Portrait seed={s.name} size={64} /><div><b style={{ fontSize: 18 }}>{s.name}</b><div><small>{lg.name} · Sv {lvl} · {s.businesses.length} işletme</small></div><small>Net servet {tl(worth)} · {tr("day")} {Math.floor(s.day) + 1}</small></div></div>
-    <div className="card"><b>{tr("language")}</b><div className="chips">{LOCALES.map((l) => <button key={l.id} className={"btn ghost" + (getLocale() === l.id ? " on" : "")} onClick={() => setLocale(l.id as Loc)}>{l.name}</button>)}</div>
-      <small style={{ color: "var(--mut)" }}>Türkçe ve İngilizce ana diller; diğer dillerin çevirileri yapay zekâ üretimidir ve anadil denetimi bekler.</small></div>
-    <NotifCenter />
+    <ProfileHome s={s} go={go} />
+    <div id="notif-center"><NotifCenter /></div>
     <PrivacyCard />
     <div className="card"><button className="btn full" onClick={() => setSheet({ k: "profile" })}>Profil kartım</button>
-      <button className="btn ghost full" onClick={() => setSheet({ k: "estate" })}>🏠 Evler &amp; Araçlar</button>
-      <button className="btn ghost full" onClick={() => setSheet({ k: "bank" })}>Banka</button>
-      <button className="btn ghost full" onClick={() => setSheet({ k: "shop" })}>Mağaza</button>
-      <button className="btn ghost full" onClick={() => setSheet({ k: "settings" })}>{tr("settings")}</button></div>
+      <small style={{ color: "var(--mut)" }}>Dil seçimi Ayarlar bölümüne taşındı.</small></div>
   </>);
 }
 function Settings({ s, setS, close, say }: { s: GameState; setS: (x: GameState) => void; close: () => void; say: (t: string, e?: boolean) => void }) {

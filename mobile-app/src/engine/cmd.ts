@@ -65,6 +65,7 @@ export const serviceCar = wrap("serviceCar", ES.serviceCar, (id: number) => ({ i
 export const upgradeCar = wrap("upgradeCar", ES.upgradeCar, (id: number) => ({ id }));
 export const buyCars = wrap("buyCars", ES.buyCars, (fam: string, tier: number, qty: number) => ({ fam, tier, qty }));
 export const setFavCar = wrap("setFavCar", ES.setFavCar, (id: number) => ({ id }));
+export const setFavHome = wrap("setFavHome", ES.setFavHome, (id: number) => ({ id }));
 export const sellCar = wrap("sellCar", ES.sellCar, (id: number) => ({ id }));
 export const payEstateArrears = wrap("payEstateArrears", ES.payArrears, () => ({}));
 export const addLine = wrap("addLine", FA.addLine, (uid: string) => ({ uid }));

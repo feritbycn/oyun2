@@ -43,8 +43,8 @@ export interface Asset { img?: string; kind: string; id: string; name: string; i
 export function assets(s: GameState) {
   const lux = (ids: string[]) => (s.lux ?? []).filter((l) => ids.includes(l.id)).map((l): Asset => { const d = L.LUX_MAP[l.id]; return { kind: "lux", id: l.id, name: d.name, icon: d.icon, tier: d.prestige >= 80 ? "efsane" : d.prestige >= 25 ? "nadir" : "seçkin", since: l.since, showcase: l.active !== false }; });
   const e = ES.est(s);
-  const nh = e.homes.map((h): Asset => ({ kind: "home", id: `H${h.id}`, name: ES.HOME_MAP[h.model].name, icon: "🏠", img: ES.HOME_MAP[h.model].img, tier: `Sv ${h.lvl}`, since: h.since, showcase: e.res === h.id, extra: `${ES.HOME_MAP[h.model].tags.join("/") || "şehir"} · ${h.city}${e.res === h.id ? " · ikamet" : ""}` }));
-  const nc = e.cars.map((c): Asset => ({ kind: "car", id: `C${c.id}`, name: ES.FAM_MAP[c.fam].models[c.tier - 1], icon: "🚗", img: ES.carImg(c.fam, c.tier), tier: ES.TIER_NAMES[c.tier - 1], since: c.since, extra: ES.FAM_MAP[c.fam].kind }));
+  const nh = e.homes.map((h): Asset => ({ kind: "home", id: `H${h.id}`, name: ES.HOME_MAP[h.model].name, icon: "🏠", img: ES.HOME_MAP[h.model].img, tier: `Sv ${h.lvl}`, since: h.since, showcase: e.favHome !== undefined ? e.favHome === h.id : e.res === h.id, extra: `${ES.HOME_MAP[h.model].tags.join("/") || "şehir"} · ${h.city}${e.res === h.id ? " · ikamet" : ""}` }));
+  const nc = e.cars.map((c): Asset => ({ kind: "car", id: `C${c.id}`, name: ES.FAM_MAP[c.fam].models[c.tier - 1], icon: "🚗", img: ES.carImg(c.fam, c.tier), tier: ES.TIER_NAMES[c.tier - 1], since: c.since, showcase: e.favCar === c.id, extra: ES.FAM_MAP[c.fam].kind }));
   return {
     vehicles: [...nc, ...lux(CAR_IDS)], homes: [...nh, ...lux(HOME_IDS)], collection: lux(COLLECTION_IDS),
     estates: (s.re ?? []).map((p): Asset => ({ kind: "prop", id: String(p.id), name: L.PROP_MAP[p.type]?.name ?? p.type, tier: `Sv ${p.level}`, since: p.since, extra: `şehir ${p.city}` })),

@@ -10,7 +10,7 @@ type R = { ok: true; s: GameState; msg?: string } | { ok: false; error: string }
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 const money = (n: number) => Math.round(n * 100) / 100;
 export const MONTH = 30;
-const freeCash = (s: GameState) => Math.max(0, s.money - Math.min(s.money, (s.pf ?? 0) + (s.gesc ?? 0)));
+export const freeCash = (s: GameState) => Math.max(0, s.money - Math.min(s.money, (s.pf ?? 0) + (s.gesc ?? 0)));
 /** Kredi parasıyla alım kapalı: harcanabilir tutar = serbest nakit − mevcut banka borcu (borç varken kredi nakdi bu kalemlere gidemez). */
 export const spendable = (s: GameState) => Math.max(0, freeCash(s) - debtOf(s));
 
@@ -120,7 +120,7 @@ export function upgradeHome(s: GameState, id: number): R {
 export function sellHome(s: GameState, id: number): R {
   const e = est(s), h0 = homeOf(e, id); if (!h0) return fail("Ev bulunamadı"); if (h0.up) return fail("Yükseltme sürerken satılamaz"); if (s.day - h0.since < MIN_HOLD) return fail(`En az ${MIN_HOLD} gün elde tutulmalı`);
   if (e.lastSale !== undefined && s.day - e.lastSale < SALE_COOLDOWN) return fail("Satış bekleme süresi dolmadı"); const need = e.cars.length > garageCap({ ...e, homes: e.homes.filter((h) => h.id !== id) }) ? true : false; if (need) return fail("Satınca garaj kapasitesi araçlara yetmez: önce araç sat");
-  const n = structuredClone(s), en = mut(n), v = homeResale(h0), fee = Math.min(v * SELL_FEE, 5_000_000), net = money(v - fee); en.homes = en.homes.filter((h) => h.id !== id); if (en.res === id) en.res = en.homes[0]?.id; en.lastSale = n.day; n.money = money(n.money + net);
+  const n = structuredClone(s), en = mut(n), v = homeResale(h0), fee = Math.min(v * SELL_FEE, 5_000_000), net = money(v - fee); en.homes = en.homes.filter((h) => h.id !== id); if (en.res === id) en.res = en.homes[0]?.id; if (en.favHome === id) delete en.favHome; en.lastSale = n.day; n.money = money(n.money + net);
   return { ok: true, s: n, msg: `Ev satıldı: ${net.toLocaleString("tr-TR")} TL (tahmini değerin altında, harç dahil)` };
 }
 /** Garaj genişletme: bir sonraki seviye/paket. Ev gerekmez. Borç varken yapılamaz; kredi/teminat fonları kullanılamaz; yükseltme süresi boyunca kapasite eski kalır. */
@@ -147,6 +147,10 @@ export function buyCars(s: GameState, fam: string, tier: number, qty: number): R
 /** Profil vitrininde gösterilecek favori araç (id=0 → kaldır). Yalnız kendi aracın olabilir. */
 export function setFavCar(s: GameState, id: number): R {
   const e = est(s); if (id !== 0 && !e.cars.some((c) => c.id === id)) return fail("Araç bulunamadı"); const n = structuredClone(s), en = mut(n); if (id === 0) delete en.favCar; else en.favCar = id; return { ok: true, s: n, msg: id ? "Favori araç seçildi" : "Favori kaldırıldı" };
+}
+/** Vitrin evi (id=0 → kaldır; ikamet evi varsayılan vitrin olur). */
+export function setFavHome(s: GameState, id: number): R {
+  const e = est(s); if (id !== 0 && !e.homes.some((h) => h.id === id)) return fail("Ev bulunamadı"); const n = structuredClone(s), en = mut(n); if (id === 0) delete en.favHome; else en.favHome = id; return { ok: true, s: n, msg: id ? "Vitrin evi seçildi" : "Vitrin evi kaldırıldı" };
 }
 export interface CarFilter { fam?: string; tier?: number; minPrice?: number; maxPrice?: number; minCond?: number; maxCond?: number; fav?: boolean; sort?: "value" | "cond" | "since" | "name" }
 export interface CarGroup { key: string; fam: string; tier: number; n: number; ids: number[]; totalValue: number; avgCond: number; minCond: number }
