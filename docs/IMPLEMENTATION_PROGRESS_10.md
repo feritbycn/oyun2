@@ -2,7 +2,7 @@
 | # | Aşama | Durum |
 |---|---|---|
 | 1 | Bağımsız garaj | DEVAM EDİYOR (motor+UI+test hazır, cihaz testi yok) |
-| 2 | Çoklu araç ve koleksiyon | BEKLİYOR |
+| 2 | Çoklu araç ve koleksiyon | DEVAM EDİYOR (motor+UI+test hazır, cihaz testi yok) |
 | 3 | Modern profil | BEKLİYOR |
 | 4 | Modern mağaza ve onay penceresi | BEKLİYOR |
 | 5 | Zorunlu giderler | BEKLİYOR |

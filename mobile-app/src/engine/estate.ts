@@ -40,7 +40,7 @@ export function homePrice(model: string, loc: string, pool: boolean, city: numbe
 export interface Home { id: number; model: string; city: number; loc: string; pool: boolean; lvl: number; since: number; paid: number; invest: number; up?: { to: number; until: number }; arrears?: number }
 export const UPG = [0.08, 0.16, 0.28, 0.45], UPG_DAYS = [3, 7, 14, 30], LVL_NAMES = ["Temel", "İç dekor", "Peyzaj + güvenlik", "Akıllı ev", "Terasa/garaj ve premium"], UPG_VALUE = 0.6, UPG_UPKEEP = 0.1;
 export interface Gar { lvl: number; packs: number; up?: { lvl?: number; pack?: boolean; until: number } }
-export interface EState { homes: Home[]; cars: Car[]; seq: number; res?: number; lastSale?: number; day?: number; arrears: number; paid: number; gar?: Gar }
+export interface EState { homes: Home[]; cars: Car[]; seq: number; res?: number; lastSale?: number; day?: number; arrears: number; paid: number; gar?: Gar; favCar?: number; favHome?: number }
 export const est = (s: GameState): EState => ((s as any).est as EState) ?? { homes: [], cars: [], seq: 0, arrears: 0, paid: 0 };
 const mut = (n: GameState): EState => ((n as any).est = (n as any).est ?? { homes: [], cars: [], seq: 0, arrears: 0, paid: 0 });
 export const homeOf = (e: EState, id: number) => e.homes.find((h) => h.id === id);
@@ -134,17 +134,43 @@ export function buyCar(s: GameState, fam: string, tier: number): R {
   const p = carPrice(fam, tier); if (p > spendable(s)) return fail(freeCash(s) >= p ? "Kredi borcun var: kredi parası ev/araç alımında kullanılamaz" : "Yetersiz serbest nakit");
   const n = structuredClone(s), en = mut(n); en.seq += 1; en.cars.push({ id: en.seq, fam, tier, since: n.day, paid: p, cond: 100 }); n.money = money(n.money - p); return { ok: true, s: n, msg: `${f.models[tier - 1]} garaja girdi` };
 }
+export const BULK_MAX = 100;
+/** Toplu alım (aynı model, N adet). Hepsi ya da hiçbiri: garaj yeri, serbest nakit ve borç kontrolü toplam üzerinden yapılır; her araç ayrı kimlik/alım tarihi/durum kaydı alır. Tekrar alım prestij/sıralama puanı vermez (prestij benzersiz modele göre sayılır). */
+export function buyCars(s: GameState, fam: string, tier: number, qty: number): R {
+  const f = FAM_MAP[fam]; if (!f || !(tier >= 1 && tier <= 4)) return fail("Model bulunamadı"); if (!Number.isInteger(qty) || qty < 1 || qty > BULK_MAX) return fail(`Adet 1–${BULK_MAX} arasında olmalı`);
+  const e = est(s); if (e.arrears > 0) return fail("Önce ev/araç/garaj giderleri borcunu öde"); const free = garageCap(e) - e.cars.length;
+  if (qty > free) return fail(free <= 0 ? `Garaj dolu (${garageCap(e)} araç): garajı genişlet` : `Garajda ${free} boş yer var, ${qty} araç sığmaz: garajı genişlet veya adedi azalt`);
+  const p = carPrice(fam, tier), total = money(p * qty); if (total > spendable(s)) return fail(freeCash(s) >= total ? "Kredi borcun var: kredi parası ev/araç alımında kullanılamaz" : "Yetersiz serbest nakit");
+  const n = structuredClone(s), en = mut(n); for (let i = 0; i < qty; i++) { en.seq += 1; en.cars.push({ id: en.seq, fam, tier, since: n.day, paid: p, cond: 100 }); } n.money = money(n.money - total);
+  return { ok: true, s: n, msg: `${qty} × ${f.models[tier - 1]} garaja girdi (${total.toLocaleString("tr-TR")} TL)` };
+}
+/** Profil vitrininde gösterilecek favori araç (id=0 → kaldır). Yalnız kendi aracın olabilir. */
+export function setFavCar(s: GameState, id: number): R {
+  const e = est(s); if (id !== 0 && !e.cars.some((c) => c.id === id)) return fail("Araç bulunamadı"); const n = structuredClone(s), en = mut(n); if (id === 0) delete en.favCar; else en.favCar = id; return { ok: true, s: n, msg: id ? "Favori araç seçildi" : "Favori kaldırıldı" };
+}
+export interface CarFilter { fam?: string; tier?: number; minPrice?: number; maxPrice?: number; minCond?: number; maxCond?: number; fav?: boolean; sort?: "value" | "cond" | "since" | "name" }
+export interface CarGroup { key: string; fam: string; tier: number; n: number; ids: number[]; totalValue: number; avgCond: number; minCond: number }
+/** Filtre + sıralama (değer = tahmini piyasa değeri). */
+export function filterCars(e: EState, day: number, f: CarFilter = {}): Car[] {
+  const r = e.cars.filter((c) => (!f.fam || c.fam === f.fam) && (!f.tier || c.tier === f.tier) && (f.minPrice === undefined || carValue(c, day) >= f.minPrice) && (f.maxPrice === undefined || carValue(c, day) <= f.maxPrice) && (f.minCond === undefined || c.cond >= f.minCond) && (f.maxCond === undefined || c.cond <= f.maxCond) && (!f.fav || c.id === e.favCar));
+  const k = f.sort ?? "value"; return r.sort((a, b) => (k === "value" ? carValue(b, day) - carValue(a, day) : k === "cond" ? a.cond - b.cond : k === "since" ? a.since - b.since : FAM_MAP[a.fam].name.localeCompare(FAM_MAP[b.fam].name, "tr") || a.tier - b.tier) || a.id - b.id);
+}
+/** Aynı marka-model-kademe gruplaması (20 adet BNC S4 tek satırda, ayrıntıda tek tek). */
+export function groupCars(cars: Car[], day: number): CarGroup[] {
+  const m = new Map<string, CarGroup>(); for (const c of cars) { const k = `${c.fam}${c.tier}`, g = m.get(k) ?? { key: k, fam: c.fam, tier: c.tier, n: 0, ids: [], totalValue: 0, avgCond: 0, minCond: 100 }; g.n++; g.ids.push(c.id); g.totalValue += carValue(c, day); g.avgCond += c.cond; g.minCond = Math.min(g.minCond, c.cond); m.set(k, g); }
+  return [...m.values()].map((g) => ({ ...g, avgCond: Math.round(g.avgCond / g.n), totalValue: Math.round(g.totalValue) })).sort((a, b) => b.totalValue - a.totalValue);
+}
 export function serviceCar(s: GameState, id: number): R { const c = est(s).cars.find((x) => x.id === id); if (!c) return fail("Araç bulunamadı"); const k = serviceCost(c); if (k <= 0) return fail("Bakım gerekmiyor"); if (k > freeCash(s)) return fail("Yetersiz serbest nakit"); const n = structuredClone(s); mut(n).cars.find((x) => x.id === id)!.cond = 100; n.money = money(n.money - k); return { ok: true, s: n, msg: "Servis yapıldı" }; }
 /** Aynı ailede kademe yükseltme: maliyet = yeni fiyat − eski aracın tahmini değeri + %3 işçilik. Eski araç kimliği atomik olarak yenisiyle değişir (çift tahsilat/çoğalma yok). */
 export function upgradeCar(s: GameState, id: number): R {
   const e = est(s), c = e.cars.find((x) => x.id === id); if (!c) return fail("Araç bulunamadı"); if (c.tier >= 4) return fail("En üst kademe"); if (e.arrears > 0) return fail("Önce giderleri öde");
   const np = carPrice(c.fam, c.tier + 1), cost = Math.round(Math.max(0, np - carValue(c, s.day)) + np * 0.03); if (cost > spendable(s)) return fail("Yetersiz serbest nakit (kredi parası kullanılamaz)");
-  const n = structuredClone(s), en = mut(n); en.seq += 1; en.cars = en.cars.filter((x) => x.id !== id); en.cars.push({ id: en.seq, fam: c.fam, tier: c.tier + 1, since: n.day, paid: np, cond: 100 }); n.money = money(n.money - cost);
+  const n = structuredClone(s), en = mut(n); en.seq += 1; en.cars = en.cars.filter((x) => x.id !== id); en.cars.push({ id: en.seq, fam: c.fam, tier: c.tier + 1, since: n.day, paid: np, cond: 100 }); if (en.favCar === id) en.favCar = en.seq; n.money = money(n.money - cost);
   return { ok: true, s: n, msg: `${FAM_MAP[c.fam].models[c.tier]} modeline geçildi (${cost.toLocaleString("tr-TR")} TL)` };
 }
 export function sellCar(s: GameState, id: number): R {
   const e = est(s), c = e.cars.find((x) => x.id === id); if (!c) return fail("Araç bulunamadı"); if (s.day - c.since < MIN_HOLD) return fail(`En az ${MIN_HOLD} gün elde tutulmalı`); if (e.lastSale !== undefined && s.day - e.lastSale < SALE_COOLDOWN) return fail("Satış bekleme süresi dolmadı");
-  const n = structuredClone(s), en = mut(n), v = carResale(c, n.day), fee = Math.min(v * SELL_FEE, 2_000_000), net = money(v - fee); en.cars = en.cars.filter((x) => x.id !== id); en.lastSale = n.day; n.money = money(n.money + net);
+  const n = structuredClone(s), en = mut(n), v = carResale(c, n.day), fee = Math.min(v * SELL_FEE, 2_000_000), net = money(v - fee); en.cars = en.cars.filter((x) => x.id !== id); if (en.favCar === id) delete en.favCar; en.lastSale = n.day; n.money = money(n.money + net);
   return { ok: true, s: n, msg: `Araç satıldı: ${net.toLocaleString("tr-TR")} TL` };
 }
 export const payArrears = (s: GameState): R => { const e = est(s); if (e.arrears <= 0) return fail("Borç yok"); const p = Math.min(e.arrears, freeCash(s)); if (p <= 0) return fail("Yetersiz serbest nakit"); const n = structuredClone(s); mut(n).arrears = money(e.arrears - p); n.money = money(n.money - p); return { ok: true, s: n, msg: `${p.toLocaleString("tr-TR")} TL ödendi` }; };

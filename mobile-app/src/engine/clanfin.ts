@@ -10,9 +10,9 @@ import type { GameState } from "./types";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 export const CLAN_CMDS = new Set(["upgrade", "upgradeEquip", "upgradeStar", "hire", "hireWorker", "trainWorker", "fire", "pause", "buyGoods", "startJob", "cancelJob", "sellGoods", "shipGoods", "orderGoods", "setReorder", "buyEquip", "sellEquip", "overhaulEquip", "bulkHire", "bulkFire", "setShifts", "trainCohort", "setOnline", "setAuto", "acceptOrder", "rejectOrder", "cancelOrder", "packOrder", "assignOrder", "refundOrder", "buyVehicle", "upgradeVehicle", "serviceVehicle", "sellVehicle", "addLine", "recallLot", "buyTruck", "serviceTruck", "sellTruck", "dispatch", "signBayi", "exitBayi", "renewBayi",
-  "buyHome", "upgradeHome", "sellHome", "setResidence", "upgradeGarage", "buyCar", "serviceCar", "upgradeCar", "sellCar", "payEstateArrears", "acceptContract", "deliver", "cancelContract", "sell"]);
+  "buyHome", "upgradeHome", "sellHome", "setResidence", "upgradeGarage", "buyCar", "buyCars", "serviceCar", "upgradeCar", "sellCar", "payEstateArrears", "acceptContract", "deliver", "cancelContract", "sell"]);
 /** Her zaman iki yetkili onayı isteyen komutlar (mülk alım/satım/yükseltme, işletme satışı), tutardan bağımsız. */
-export const ALWAYS_APPROVE = new Set(["upgradeGarage", "buyHome", "sellHome", "upgradeHome", "buyCar", "sellCar", "upgradeCar", "sell"]);
+export const ALWAYS_APPROVE = new Set(["upgradeGarage", "buyHome", "sellHome", "upgradeHome", "buyCar", "buyCars", "sellCar", "upgradeCar", "sell"]);
 
 export interface ClanReport { balance: number; income: number; costs: number; net: number; rent: number; salary: number; assetCost: number; burn: number; runwayDays: number | null; insolvent: boolean; warnings: string[]; businesses: { uid: string; name: string; type: string; level: number; paused: boolean; gross: number; net: number; rating: number; reviews: number; lease: number }[] }
 /** Günlük gelir-gider dengesi ve tahmin. Kira ve maaş giderleri dahil (net kâr %25 sınırı motorda uygulanır). runwayDays: net negatifse kasanın yetme süresi. */
