@@ -10,7 +10,7 @@ import type { GameState } from "./types";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 export const CLAN_CMDS = new Set(["upgrade", "upgradeEquip", "upgradeStar", "hire", "hireWorker", "trainWorker", "fire", "pause", "buyGoods", "startJob", "cancelJob", "sellGoods", "shipGoods", "orderGoods", "setReorder", "buyEquip", "sellEquip", "overhaulEquip", "bulkHire", "bulkFire", "setShifts", "trainCohort", "setOnline", "setAuto", "acceptOrder", "rejectOrder", "cancelOrder", "packOrder", "assignOrder", "refundOrder", "buyVehicle", "upgradeVehicle", "serviceVehicle", "sellVehicle", "addLine", "recallLot", "buyTruck", "serviceTruck", "sellTruck", "dispatch", "signBayi", "exitBayi", "renewBayi",
-  "buyHome", "upgradeHome", "sellHome", "setResidence", "upgradeGarage", "buyCar", "buyCars", "serviceCar", "upgradeCar", "sellCar", "payEstateArrears", "acceptContract", "deliver", "cancelContract", "sell"]);
+  "buyHome", "upgradeHome", "sellHome", "setResidence", "upgradeGarage", "buyCar", "buyCars", "serviceCar", "upgradeCar", "sellCar", "setFavCar", "setFavHome", "payEstateArrears", "acceptContract", "deliver", "cancelContract", "sell"]);
 /** Her zaman iki yetkili onayı isteyen komutlar (mülk alım/satım/yükseltme, işletme satışı), tutardan bağımsız. */
 export const ALWAYS_APPROVE = new Set(["upgradeGarage", "buyHome", "sellHome", "upgradeHome", "buyCar", "buyCars", "sellCar", "upgradeCar", "sell"]);
 

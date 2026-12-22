@@ -7,7 +7,7 @@
 | 4 | Modern mağaza ve onay penceresi | DEVAM EDİYOR (arayüz+test hazır, cihaz testi yok) |
 | 5 | Zorunlu giderler | DEVAM EDİYOR (motor+sunucu+UI+test hazır, cihaz testi yok) |
 | 6 | Finans ve bildirim merkezi | DEVAM EDİYOR (UI+sunucu+test hazır; push bağlı DEĞİL) |
-| 7 | Klan garajı ve varlıkları | BEKLİYOR |
+| 7 | Klan garajı ve varlıkları | DEVAM EDİYOR (sunucu+panel+testler; cihazda denenmedi) |
 | 8 | Ev/araç eksikleri | BEKLİYOR |
 | 9 | Ekonomi hızı | BEKLİYOR |
 | 10 | Test, rapor, teslim | BEKLİYOR |

@@ -3,6 +3,7 @@ import { api, online } from "../net";
 import { CITY_MAP, plateStr } from "../engine/cities";
 import { tl } from "../engine/format";
 import { SheetHead } from "./hire";
+import { ClanAssetsPanel } from "./clan_assets_ui";
 
 const left = (ms: number) => { const m = Math.max(0, Math.floor(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60); return `${d} g ${h} sa ${m % 60} dk`; };
 const cname = (id: number) => CITY_MAP[id]?.name ?? `Şehir ${id}`;
@@ -21,7 +22,7 @@ function ClanEconPanel({ say }: { say: (t: string, e?: boolean) => void }) {
     <div className="note">Günlük gelir {tl(r.income)} · gider {tl(r.costs + r.assetCost)} · net {tl(r.net)}{r.runwayDays !== null ? ` · kasa ≈${r.runwayDays} gün` : ""}</div>
     {r.warnings.map((w: string) => <div key={w} className="warn">⚠ {w}</div>)}
     {r.businesses.map((b: any) => <small key={b.uid} style={{ display: "block" }}>{b.name} · seviye {b.level} · net/gün {tl(b.net)} · {b.reviews} yorum {b.rating}★{b.paused ? " · ASKIDA" : ""}</small>)}
-    {d.homes.map((h: any) => <small key={h.id} style={{ display: "block" }}>🏠 {h.name} (klan mülkü)</small>)}{d.cars.map((c: any) => <small key={c.id} style={{ display: "block" }}>🚗 {c.name} (klan mülkü)</small>)}
+    <ClanAssetsPanel d={d} canAct={!!d.canAct} isLeader={d.role === "leader"} say={say} reload={load} />
     {d.proposals.filter((p: any) => p.status === "pending").map((p: any) => <div key={p.id} style={{ padding: "4px 0" }}><small>#{p.id} {CMD_TR[p.cmd] ?? p.cmd} · ≈{tl(p.est_cost)} · {p.yes}/{d.cfg.approvals_needed} onay</small>
       {d.canAct && p.mine === null && <span> <button className="btn ghost" onClick={() => act(() => api(`/v1/clans/mine/econ/proposals/${p.id}/vote`, "POST", { approve: true }), "Oy verildi")}>Onayla</button> <button className="btn ghost" onClick={() => act(() => api(`/v1/clans/mine/econ/proposals/${p.id}/vote`, "POST", { approve: false }), "Reddedildi")}>Reddet</button></span>}</div>)}
     {d.canAct && <><button className="btn ghost" onClick={() => setOpen(!open)}>{open ? "Kapat" : "Klan işletmesi kirala"}</button>
