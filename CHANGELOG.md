@@ -1,3 +1,10 @@
+# Değişiklik günlüğü — feature/20-asama-gelistirme (20 aşamalı şartname; hiçbir aşama TAMAMLANDI değil, bkz. docs/IMPLEMENTATION_PROGRESS.md)
+- A1 denetim/baseline · A2 sunucu otoritesi + çift taraflı ledger + zaman profili · A3 kiralık mekân (sözleşme, zam, askı) · A4 %25 kesin net marj tavanı
+- A5 banka/kredi/kefil/teminat · A6 menü/onboarding/ülke/dil · A7 70 sektör, stok, ekipman · A8 personel/vardiya/darboğaz · A9 online sipariş/kurye
+- A10 memnuniyet/yorum/talep · A11 kurgusal bayilik/marka · A12 fabrika/hat/lojistik · A13 profil/servet/gizlilik · A14 10 ev + 40 araç
+- A15 klan ortak ekonomisi (ayrı kasa, iki onay, kişisel ödeme kapalı) · A16 ödül tablosu, marka/sektör/şehir tabloları · A17 kira indirimli reklam, Play Billing sunucusu
+- A18 bildirim merkezi · A19 ayar gerekçesi/denetim, 79 görsel doğrulaması, Bugün ne yapayım, ekonomi sağlık metrikleri · A20 yük/eşzamanlılık testleri, belgeler
+
 # Değişiklik günlüğü (feature/16-asama-gelistirme)
 - Aşama 1: denetim, bağımlılık güvenliği, istek kimliği, `/v1/version`, CI.
 - Aşama 2: sunucu otoriteli oyun durumu, emir API'si, append-only defter, idempotency.

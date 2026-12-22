@@ -22,6 +22,6 @@ Dal: `feature/20-asama-gelistirme`. Durumlar: TAMAMLANDI / DEVAM EDİYOR / BLOKE
 | 17 | Sponsorluk, ödüllü reklam, Play altın | DEVAM EDİYOR (kira indirimli reklam, Play Billing sunucu doğrulama/iade/katalog testli; gerçek SDK/Play bağlantısı BLOKE, diğer indirim türleri ve sponsor marka/logo yok — `ASAMA20_17.md`) |
 | 18 | Sohbet, arkadaşlık, bildirimler | DEVAM EDİYOR (sunucu bildirim merkezi: kategori/dedup/okundu/sayfalama, olay kancaları ve tarama işi testli; gerçek push BLOKE, derin bağlantı yönlendirmesi ve birçok kategori yok — `ASAMA20_18.md`) |
 | 19 | Admin, görsel katalog, tutma, izleme | DEVAM EDİYOR (ayar gerekçesi+denetim, 79 görsel manifest doğrulaması, "Bugün ne yapayım", ekonomi sağlık metrikleri testli; dört göz onayı, cilalama, tutma genişlemesi, canlı alarm yok — `ASAMA20_19.md`) |
-| 20 | … | BEKLİYOR |
+| 20 | Simülasyon, E2E, GitHub teslim | DEVAM EDİYOR (HEAD ekonomi ölçümü + V2 karşılaştırması, ölçek/eşzamanlılık testleri, belgeler, güvenlik taraması; ekonomi hedefi KARŞILANMADI, E2E yolculuklar A–F, kohort simülasyonu, cihaz testi yok — `ECONOMY_SIM_20.md`, `TEST_RAPORU_20.md`) |
 
 Genel ilerleme: gerçekten tamamlanan 1/20 (%5).
