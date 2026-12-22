@@ -53,6 +53,7 @@ describe("20 aşama · Aşama 5: kefil", () => {
     expect((await offer(b, x)).statusCode).toBe(422); await befriend(b.id, g.id);
     expect((await offer(b, g, 5000, 2000)).statusCode).toBe(422);       // %40 > %30
     const o = await offer(b, g); expect(o.statusCode).toBe(200); expect((await st(g.id)).gesc).toBeUndefined(); expect((await st(g.id)).money).toBe(200000);
+    const nt = await get(g.token, "/v1/notifications"); expect(nt.rows.some((r: any) => r.category === "guarantee" && r.link.startsWith("patronlar://guarantee"))).toBe(true);       // kefile bildirim
     const view = await get(g.token, "/v1/guarantee"); expect(view.rows[0]).toMatchObject({ role: "guarantor", principal: 5000, max_liability: 1000, borrower: "borclu1" }); expect(JSON.stringify(view)).not.toMatch(/money|bakiye/i);
     expect((await post(b.token, `/v1/guarantee/${o.json().id}/cancel`)).statusCode).toBe(200); expect((await post(g.token, `/v1/guarantee/${o.json().id}/accept`, { key: "gacc-key-0001" })).statusCode).toBe(409);
   });

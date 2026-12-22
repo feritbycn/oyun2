@@ -54,6 +54,7 @@ describe("Aşama 15: klan ortak ekonomisi", () => {
     const q = await get(L.token, "/v1/clans/mine/econ/quote?sector=cay&city=34&tier=1&zone=standart"); expect(q.total).toBeGreaterThan(0);
     const body = { key: "lease-0000001", sector: "cay", city: 34, tier: 1, zone: "standart", accept_total: Math.round(q.total * 100) };
     const r = (await post(L.token, "/v1/clans/mine/econ/lease", body)).json(); expect(r.pending).toBe(true); expect(r.status).toBe("pending");
+    expect((await get(A.ms[1].token, "/v1/notifications")).rows.some((x: any) => x.category === "clan" && x.link.startsWith("patronlar://clanecon"))).toBe(true);        // diğer yetkiliye onay bildirimi
     expect((await post(L.token, "/v1/clans/mine/econ/lease", body)).json().duplicate).toBe(true);
     expect((await post(L.token, `/v1/clans/mine/econ/proposals/${r.id}/vote`, { approve: true })).statusCode).toBe(409);            // öneren zaten onayladı
     expect((await post(A.ms[3].token, `/v1/clans/mine/econ/proposals/${r.id}/vote`, { approve: true })).statusCode).toBe(403);       // üye oy veremez

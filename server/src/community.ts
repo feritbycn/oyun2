@@ -23,7 +23,7 @@ export function httpProviderFromEnv(env = process.env): TranslateProvider | null
 
 class HttpErr extends Error { constructor(public code: number, msg: string, public extra?: object) { super(msg); } }
 const MUTE_AUTO_MIN = 10, STRIKE_LIMIT = 5, REPORT_HIDE = 3, RETAIN_DAYS = 30, DM_RETAIN_DAYS = 90, ONLINE_MS = 120_000;
-export const PUSH_KINDS = ["friend", "clan_invite", "war", "tender", "sale", "loan", "task", "event"] as const;
+export const PUSH_KINDS = ["friend", "clan_invite", "war", "tender", "sale", "loan", "task", "event", "rent", "salary", "debt", "guarantee", "stock", "labor", "production", "review", "clan", "rank", "sponsor", "upgrade"] as const;
 
 export async function communityRoutes(app: FastifyInstance, now: () => number, rateScale = 1, provider: TranslateProvider | null = httpProviderFromEnv()) {
   const db: Db = app.db, pre = { preHandler: app.authUser }, adm = { preHandler: app.authAdmin };

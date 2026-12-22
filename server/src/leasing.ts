@@ -11,6 +11,7 @@ import type { GameState, Business } from "../../mobile-app/src/engine/types";
 import type { Db } from "./db.js";
 import { withStates, HttpErr } from "./market.js";
 import { advanceTo } from "./game.js";
+import { notify } from "./notify.js";
 import { postTxnIn } from "./fin.js";
 
 const DAY = dayMs(TIME_V2);
@@ -28,7 +29,7 @@ async function ensureYear(t: Db, ls: any, year: number, cfg: Cfg, nowMs: number)
     const y = rents.length, from = rents[y - 1]; let g: number | null = null;
     if (y >= 2 && snap.has(12 * y) && snap.has(12 * (y - 1)) && snap.has(12 * (y - 2))) g = L.realGrowth(snap.get(12 * y)! - snap.get(12 * (y - 1))!, snap.get(12 * (y - 1))! - snap.get(12 * (y - 2))!, cfg.infl_bp);
     const r = L.raisePct(cfg.infl_bp, g, lcfg(cfg)), to = L.applyRaise(from, r.bp); rents.push(to);
-    ls.notice = { year: y, bp: r.bp, why: r.why, from, to, at: nowMs }; ls.rents = rents;
+    ls.notice = { year: y, bp: r.bp, why: r.why, from, to, at: nowMs }; ls.rents = rents; await notify(t, ls.user_id, { cat: "rent", kind: "raise", title: "Kira zammı bildirimi", body: `Kira ${toTL(from)} TL → ${toTL(to)} TL (%${(r.bp / 100).toFixed(1)}); yıl dönümünde geçerli olur.`, screen: "rent", id: ls.id, dedup: `raise:${ls.id}:${y}` }, nowMs);
   }
   return rents;
 }
@@ -62,7 +63,7 @@ async function sweepOne(t: Db, id: number, nowMs: number) {
   for (const i of inv) {
     const amt = Number(i.amount_minor) - Number(i.discount_minor ?? 0); let paid = false;
     const cur = (await t.query<any>("select state from game_state where user_id=$1", [uid])).rows[0]?.state as GameState; if (!cur) break;
-    if (advanceTo(structuredClone(cur), nowMs).money * 100 + 1e-6 < amt) break;       // ödeyemiyor: gürültülü defter satırı yazma, fatura açık kalır
+    if (advanceTo(structuredClone(cur), nowMs).money * 100 + 1e-6 < amt) { await notify(t, uid, { cat: "rent", kind: "due", title: "Kira ödenemedi", body: `${toTL(amt)} TL kira faturası açık; nakit yetersiz. Gecikme yeni işlemleri kısıtlayabilir.`, screen: "rent", id: id, dedup: `due:${id}:${i.month}` }, nowMs); break; }       // ödeyemiyor: gürültülü defter satırı yazma, fatura açık kalır
     await withStates(t, [uid], nowMs, { cmd: "lease_rent", idem: `lease-rent-${id}-${i.month}-${nowMs}` }, (st) => {
       const s = st[uid]; if (s.money * 100 + 1e-6 < amt) return; s.money = Math.round(s.money * 100 - amt) / 100; paid = true;
     });

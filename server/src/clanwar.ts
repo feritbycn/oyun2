@@ -8,6 +8,7 @@ import * as E from "../../mobile-app/src/engine/economy";
 import type { GameState } from "../../mobile-app/src/engine/types";
 import type { Db } from "./db.js";
 import { creditGameState } from "./game.js";
+import { notify } from "./notify.js";
 import { DAY, WEEK, weekId, weekRange, weekDays, targetFor } from "./weekly.js";
 
 export const CW = { minMembers: 5, minAgeH: 48, rosterMax: 10, A: 60, B: 40, C: 30, D: 20, dayCap: 150, projectEach: 250, thresholdPts: 150, rewards: [{ treasury: 2000, money: 200, gold: 2 }, { treasury: 1000, money: 100, gold: 1 }, { treasury: 500, money: 50, gold: 0 }], ctlPct: 0.03, donateDaily: 50_000 };
@@ -112,7 +113,7 @@ export async function settleWeek(db: Db, week: string, nowMs: number): Promise<n
           const isCurrent = !lf.left_day, eligible = sc.total >= CW.thresholdPts && isCurrent;                 // katkı eşiği; ayrılana/son dakika girene ödül yok
           if (!eligible) continue;
           await creditGameState(t, m.user_id, nowMs, "clanwar", "cw_reward", `cw:${week}:${m.user_id}`, (s) => { const n = structuredClone(s); n.money = Math.round((n.money + rw.money) * 100) / 100; n.diamonds += rw.gold; if (Number(r.rank) === 1) n.ctl = { city: bt.city, pct: CW.ctlPct, until: rg.end + WEEK }; return n; });
-          await t.query("insert into notifications(user_id, kind, payload) values ($1,'clan_war_reward',$2)", [m.user_id, JSON.stringify({ week, rank: Number(r.rank), money: rw.money, gold: rw.gold, text: "Klan savaşı ödülün" })]);
+          await notify(t, m.user_id, { cat: "clan", kind: "war_reward", title: "Klan savaşı ödülü", body: `Klanın ${Number(r.rank)}. oldu; klan kasasına +${rw.money} TL eklendi.`, screen: "clan", dedup: `cw:${week}` }, Date.now());
         }
         if (Number(r.rank) === 1) await t.query("insert into cw_control(city, week, clan_id, name, tag, from_ms, until_ms) values ($1,$2,$3,$4,$5,$6,$7) on conflict do nothing", [bt.city, week, r.clan_id, r.name, r.tag, rg.end, rg.end + WEEK]);
       }

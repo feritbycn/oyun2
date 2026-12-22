@@ -8,6 +8,7 @@ import * as E from "../../mobile-app/src/engine/economy";
 import type { GameState } from "../../mobile-app/src/engine/types";
 import type { Db } from "./db.js";
 import { creditGameState } from "./game.js";
+import { notify } from "./notify.js";
 import { boards, type Boards } from "../../mobile-app/src/engine/boards";
 import { LEAGUE_MINS } from "./social.js";
 
@@ -90,7 +91,7 @@ async function payRow(t: Db, week: string, r: any, nowMs: number): Promise<"paid
   if (!bad || bad.bad) { await t.query("update weekly_podium set pay_status='withheld' where week=$1 and user_id=$2", [week, r.user_id]); return "withheld"; }
   await creditGameState(t, r.user_id, nowMs, "weekly", "weekly_reward", `wk:${week}:${r.user_id}`, (s) => { const n = structuredClone(s); n.money = Math.round((n.money + Number(r.money)) * 100) / 100; n.diamonds += r.gold; return n; });
   await t.query("update weekly_podium set pay_status='paid', paid_at=$3 where week=$1 and user_id=$2", [week, r.user_id, new Date(nowMs).toISOString()]);
-  await t.query("insert into notifications(user_id, kind, payload) values ($1,'weekly_reward',$2)", [r.user_id, JSON.stringify({ week, rank: Number(r.rank), money: Number(r.money), gold: r.gold, text: "Haftalık sıralama ödülün" })]);
+  await notify(t, r.user_id, { cat: "rank", kind: "weekly_reward", title: "Haftalık sıralama ödülü", body: `${Number(r.rank)}. oldun: +${Number(r.money)} TL${r.gold ? `, +${r.gold} altın` : ""}.`, screen: "rank", dedup: `weekly:${week}` }, Date.now());
   return "paid";
 }
 /** İtiraz penceresi (24 sa) dolan haftaların bekleyen ödüllerini öder. */

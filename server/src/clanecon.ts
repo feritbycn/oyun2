@@ -16,6 +16,7 @@ import type { Db } from "./db.js";
 import { COMMANDS, advanceTo, ledger } from "./game.js";
 import { HttpErr } from "./market.js";
 import { signLease } from "./leasing.js";
+import { notify } from "./notify.js";
 
 let viewSeq = 0;
 export const AUTH = new Set(["leader", "deputy", "officer"]);
@@ -103,6 +104,7 @@ export async function clanEconRoutes(app: FastifyInstance, now: () => number, ra
     const est = await estimate(t, cid, op, args, now(), accept), need = est > cfg.approval_threshold || CF.ALWAYS_APPROVE.has(op) || op === "__lease";
     if (!need) { const r = await runOp(t, cid, op, args, now(), `clan-${cid}-${key}`); await t.query("insert into clan_proposals(clan_id, proposer, cmd, args, est_cost, note, status, key, ends_at, executed_at, result) values ($1,$2,$3,$4,$5,$6,'executed',$7,$8,$8,$9)", [cid, uidOf(req), op, JSON.stringify(args ?? {}), est, note, key, iso(now()), r.msg ?? "ok"]); return { executed: true, msg: r.msg ?? null, spent: r.spent }; }
     const ins = (await t.query<any>("insert into clan_proposals(clan_id, proposer, cmd, args, est_cost, note, key, ends_at) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id", [cid, uidOf(req), op, JSON.stringify(args ?? {}), est, note, key, iso(now() + cfg.expiry_hours * 3600_000)])).rows[0];
+    for (const a of (await t.query<any>("select user_id from clan_members where clan_id=$1 and role in ('leader','deputy','officer') and user_id <> $2", [cid, uidOf(req)])).rows) await notify(t, a.user_id, { cat: "clan", kind: "approval", title: "Klan onayı bekliyor", body: `${note} · ≈${Math.round(est)} TL harcama için onayın gerekiyor.`, screen: "clanecon", id: ins.id, dedup: `prop:${ins.id}` }, now());
     await t.query("insert into clan_proposal_votes(proposal_id, user_id, approve) values ($1,$2,true)", [ins.id, uidOf(req)]);            // öneren, öneriyle birlikte ilk onayı verir
     const p = (await t.query<any>("select * from clan_proposals where id=$1 for update", [ins.id])).rows[0]; const st = await tryExecute(t, p, cfg);
     return { pending: st === "pending", id: Number(ins.id), status: st, need: cfg.approvals_needed, est_cost: est, expires_h: cfg.expiry_hours };

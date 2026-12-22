@@ -20,6 +20,7 @@ Dal: `feature/20-asama-gelistirme`. Durumlar: TAMAMLANDI / DEVAM EDİYOR / BLOKE
 | 15 | Klan ortak ekonomisi | DEVAM EDİYOR (ayrı klan kasası/sistem hesabı, kişisel ödeme kapalı, iki yetkili onaylı harcama/kira/mülk, rapor, prestij testli; klan kapatma/uyku, altın/reklam bağışı, admin ayarı, cihaz testi yok — `ASAMA20_15.md`) |
 | 16 | Klan savaşı, bölgeler, haftalık sıralama | DEVAM EDİYOR (ödül tablosu şartnameye çekildi, marka/sektör/şehir/prestij tabloları, katkı dökümü testli; bölge avantajı/banner, klan arşivi, kozmetik efekt, saat dilimi simülasyonu yok — `ASAMA20_16.md`) |
 | 17 | Sponsorluk, ödüllü reklam, Play altın | DEVAM EDİYOR (kira indirimli reklam, Play Billing sunucu doğrulama/iade/katalog testli; gerçek SDK/Play bağlantısı BLOKE, diğer indirim türleri ve sponsor marka/logo yok — `ASAMA20_17.md`) |
-| 18–20 | … | BEKLİYOR |
+| 18 | Sohbet, arkadaşlık, bildirimler | DEVAM EDİYOR (sunucu bildirim merkezi: kategori/dedup/okundu/sayfalama, olay kancaları ve tarama işi testli; gerçek push BLOKE, derin bağlantı yönlendirmesi ve birçok kategori yok — `ASAMA20_18.md`) |
+| 19–20 | … | BEKLİYOR |
 
 Genel ilerleme: gerçekten tamamlanan 1/20 (%5).

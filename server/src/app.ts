@@ -13,6 +13,7 @@ import { pcontractRoutes } from "./pcontract.js";
 import { companyRoutes } from "./company.js";
 import { treasuryRoutes } from "./treasury.js";
 import { opsRoutes, can, checkPw, totpOk, type Role } from "./ops.js";
+import { notifyRoutes } from "./notify.js";
 import { billingRoutes, type BillingOptions } from "./billing.js";
 import { clanEconRoutes } from "./clanecon.js";
 import { profileRoutes } from "./profile.js";
@@ -257,6 +258,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   await opsRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await clanwarRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await weeklyRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
+  await notifyRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await billingRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1, opts.billing);
   await clanEconRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await profileRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);

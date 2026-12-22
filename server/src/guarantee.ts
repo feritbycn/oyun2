@@ -7,6 +7,7 @@ import * as K from "../../mobile-app/src/engine/bankops";
 import { newBank } from "../../mobile-app/src/engine/bank";
 import { playerLevel } from "../../mobile-app/src/engine/xp";
 import type { GameState } from "../../mobile-app/src/engine/types";
+import { notify } from "./notify.js";
 import type { Db } from "./db.js";
 import { withStates, HttpErr } from "./market.js";
 import { postTxnIn } from "./fin.js";
@@ -81,6 +82,7 @@ export async function guaranteeRoutes(app: FastifyInstance, now: () => number, r
       if (d.escrow > q.principal * G.escrowMax + 1e-6 || d.escrow < q.principal * G.escrowMin - 1e-6) throw new HttpErr(422, `Escrow kredi anaparasının %${G.escrowMin * 100}–%${G.escrowMax * 100} arasında olmalı`);
       const name = (await t.query<any>("select username from users where id=$1", [uid])).rows[0].username;
       const r = await t.query<any>("insert into guarantees(borrower_id, guarantor_id, terms, escrow_minor, expires_at) values ($1,$2,$3,$4,$5) returning id", [uid, gu.id, JSON.stringify({ type: d.type, principal: q.principal, months: d.months, rate: q.rate, total: q.total, inst: q.inst, escrow: d.escrow, borrower: name }), toMinor(d.escrow), new Date(nowMs + G.offerHours * H).toISOString()]);
+      await notify(t, gu.id, { cat: "guarantee", kind: "request", title: "Kefillik isteği", body: "Biri senden kefil olmanı istiyor. Teklifi incele; kabul etmeden yükümlülük doğmaz.", screen: "guarantee", id: r.rows[0].id, dedup: `gr-offer:${r.rows[0].id}` }, Date.now());
       return { id: String(r.rows[0].id), expires_in_hours: G.offerHours };
     });
   }));
