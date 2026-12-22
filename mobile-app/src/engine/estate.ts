@@ -14,6 +14,7 @@ export const freeCash = (s: GameState) => Math.max(0, s.money - Math.min(s.money
 /** Kredi parasıyla alım kapalı: harcanabilir tutar = serbest nakit − mevcut banka borcu (borç varken kredi nakdi bu kalemlere gidemez). */
 export const spendable = (s: GameState) => Math.max(0, freeCash(s) - debtOf(s));
 
+import { CITY_MAP } from "./cities";
 // ---------- evler ----------
 export interface HomeModel { id: string; name: string; price: number; garage: number; beds: number; sea: boolean; pool: boolean; tags: string[]; upkeep: number; img: string }
 const H = (id: string, name: string, price: number, garage: number, beds: number, sea: boolean, pool: boolean, tags: string[]): HomeModel => ({ id, name, price, garage, beds, sea, pool, tags, upkeep: 0.0035 + 0.0003 * Number(id.slice(1)), img: `assets/houses/h${id.slice(1)}.png` });
@@ -29,13 +30,16 @@ export const LOCS = [{ id: "std", name: "Standart", m: 1 }, { id: "central", nam
 export const COASTAL = new Set([1, 7, 8, 9, 10, 17, 28, 31, 33, 34, 35, 37, 39, 41, 48, 52, 53, 54, 55, 57, 59, 61, 67, 74, 77, 81]);
 /** Havuz eklentisi yalnız havuzu fiyata dahil olmayan modellerde: H04 +25%, H05 +20%, H06 +10% (teras havuzu). */
 export const POOL_ADD: Record<string, number> = { H04: 0.25, H05: 0.2, H06: 0.1 };
-export function homePrice(model: string, loc: string, pool: boolean, city: number): { ok: true; price: number; locM: number; poolM: number } | { ok: false; error: string } {
+/** Şehir fiyat endeksi (oyun içi simülasyon): liste fiyatları en büyük şehir (İstanbul=1,00) içindir; küçük şehirlerde ev ucuzlar (0,75–1,00). Ülke: oyun şu an yalnız Türkiye'dir, ülke çarpanı 1. */
+export const COUNTRY_M: Record<string, number> = { TR: 1 };
+export const cityM = (city: number) => { const sz = CITY_MAP[city]?.size; return sz === undefined ? 1 : Math.round((0.75 + 0.25 * sz) * 1000) / 1000; };
+export function homePrice(model: string, loc: string, pool: boolean, city: number): { ok: true; price: number; locM: number; poolM: number; cityM: number } | { ok: false; error: string } {
   const m = HOME_MAP[model], l = LOCS.find((x) => x.id === loc); if (!m) return fail("Model bulunamadı"); if (!l) return fail("Geçersiz konum");
   const included = m.sea; let locM = l.m;
   if ((loc === "walk" || loc === "sea") && !COASTAL.has(city)) return fail("Bu şehir kıyıda değil: sahil/deniz konumu seçilemez");
   if (included) { if (loc !== "std" && loc !== "central" && loc !== "view" && loc !== "walk" && loc !== "sea") return fail("Geçersiz konum"); locM = 1; if (!COASTAL.has(city)) return fail(`${m.name} yalnız kıyı şehirlerinde bulunur`); }
   let poolM = 1; if (pool) { if (m.pool) return fail("Bu modelde havuz zaten dahil"); const a = POOL_ADD[model]; if (!a) return fail("Bu modele havuz eklenemez"); poolM = 1 + a; }
-  return { ok: true, price: Math.round(m.price * locM * poolM), locM, poolM };
+  const cm = cityM(city) * COUNTRY_M.TR; return { ok: true, price: Math.round(m.price * locM * poolM * cm), locM, poolM, cityM: cm };
 }
 export interface Home { id: number; model: string; city: number; loc: string; pool: boolean; lvl: number; since: number; paid: number; invest: number; up?: { to: number; until: number }; arrears?: number; yp?: number }
 export const UPG = [0.08, 0.16, 0.28, 0.45], UPG_DAYS = [3, 7, 14, 30], LVL_NAMES = ["Temel", "İç dekor", "Peyzaj + güvenlik", "Akıllı ev", "Terasa/garaj ve premium"], UPG_VALUE = 0.6, UPG_UPKEEP = 0.1;
@@ -54,6 +58,8 @@ export const homeValue = (h: Home) => Math.round(h.paid + h.invest * UPG_VALUE);
 export const homeUpkeep = (h: Home) => Math.round(homeValue(h) * HOME_MAP[h.model].upkeep * (1 + UPG_UPKEEP * (h.lvl - 1)));
 export const homeBreakdown = (h: Home) => { const u = homeUpkeep(h); return { tax: Math.round(u * 0.22), dues: Math.round(u * 0.18), clean: Math.round(u * 0.12), maint: Math.round(u * 0.22), insure: Math.round(u * 0.14), energy: u - Math.round(u * 0.22) - Math.round(u * 0.18) - Math.round(u * 0.12) - Math.round(u * 0.22) - Math.round(u * 0.14), total: u }; };
 export const SELL_FEE = 0.03, SELL_HAIRCUT = 0.1, MIN_HOLD = 7, SALE_COOLDOWN = 1;
+/** Satış için kalan bekleme (oyun günü): elde tutma süresi ve satışlar arası bekleme; 0 → satılabilir. Önizleme ve sunucu aynı kuralı kullanır. */
+export function saleWait(s: GameState, x: Home | Car): { days: number; why: string } { const e = est(s), hold = Math.max(0, MIN_HOLD - (s.day - x.since)), cd = e.lastSale !== undefined ? Math.max(0, SALE_COOLDOWN - (s.day - e.lastSale)) : 0, up = (x as Home).up ? 1 : 0; const d = Math.max(hold, cd); return { days: Math.ceil(d * 10) / 10, why: hold >= cd && hold > 0 ? `en az ${MIN_HOLD} gün elde tutulmalı` : cd > 0 ? "satışlar arası bekleme" : up ? "yükseltme sürerken satılamaz" : "" }; }
 export const homeResale = (h: Home) => Math.round(homeValue(h) * (1 - SELL_HAIRCUT));
 
 // ---------- araçlar ----------

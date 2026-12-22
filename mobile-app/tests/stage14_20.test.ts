@@ -40,7 +40,7 @@ describe("Aşama 14/20: ev sahipliği, yükseltme, giderler, satış", () => {
   it("yükseltme maliyeti 0.08/0.16/0.28/0.45 × fiyat, süreli; bitince seviye artar; L5'te durur; model otomatik değişmez", () => {
     let s = rich(); s = ok(ES.buyHome(s, "H02", 6, "std", false)); const id = ES.est(s).homes[0].id; const costs: number[] = [];
     for (let l = 1; l < 5; l++) { const m0 = s.money; s = ok(ES.upgradeHome(s, id)); costs.push(m0 - s.money); expect(ES.upgradeHome(s, id).ok).toBe(false); s = days(s, ES.UPG_DAYS[l - 1] + 1); expect(ES.homeOf(ES.est(s), id)!.lvl).toBe(l + 1); }
-    expect(costs).toEqual([40000, 80000, 140000, 225000]); expect(ES.upgradeHome(s, id).ok).toBe(false); expect(ES.homeOf(ES.est(s), id)!.model).toBe("H02");
+    const cm = ES.cityM(6); expect(costs).toEqual([0.08, 0.16, 0.28, 0.45].map((x) => Math.round(500000 * cm * x)));   // Aşama 8: şehir fiyat endeksi dahil expect(ES.upgradeHome(s, id).ok).toBe(false); expect(ES.homeOf(ES.est(s), id)!.model).toBe("H02");
   });
   it("yükseltme sürerken satılamaz; minimum tutma süresi; satış tahmini değerin altında ve nakde net düşer", () => {
     let s = rich(); s = ok(ES.buyHome(s, "H03", 6, "std", false)); const h = ES.est(s).homes[0]; expect(ES.sellHome(s, h.id).ok).toBe(false);

@@ -37,11 +37,13 @@ export function wealth(s: GameState): Wealth {
 export const rankScore = (s: GameState) => Math.max(0, Math.floor(wealth(s).net));
 
 // ---------- sergilenen varlıklar (profilde) ----------
+/** Eski lüks kalemler yalnız en yakın oyun içi görselle gösterilir; değer/servet hesabı life.ts kaydından tek kez yapılır, estate kayıtlarıyla toplanmaz. */
+const LUX_IMG: Record<string, string> = { villa: "assets/houses/h08.png", malikane: "assets/houses/h09.png" };
 export const CAR_IDS = ["otomobil", "yat", "ucak"], HOME_IDS = ["villa", "malikane", "holdbina"], COLLECTION_IDS = ["sanat", "saat"];
 export interface Asset { img?: string; kind: string; id: string; name: string; icon?: string; tier?: string; since?: number; showcase?: boolean; extra?: string }
 /** Aynı varlık iki listede çift görünmez (Evlerim/Gayrimenkullerim ayrımı filtredir): lüks evler "homes", mülk kayıtları "estates". */
 export function assets(s: GameState) {
-  const lux = (ids: string[]) => (s.lux ?? []).filter((l) => ids.includes(l.id)).map((l): Asset => { const d = L.LUX_MAP[l.id]; return { kind: "lux", id: l.id, name: d.name, icon: d.icon, tier: d.prestige >= 80 ? "efsane" : d.prestige >= 25 ? "nadir" : "seçkin", since: l.since, showcase: l.active !== false }; });
+  const lux = (ids: string[]) => (s.lux ?? []).filter((l) => ids.includes(l.id)).map((l): Asset => { const d = L.LUX_MAP[l.id]; return { kind: "lux", id: l.id, name: d.name, icon: d.icon, tier: d.prestige >= 80 ? "efsane" : d.prestige >= 25 ? "nadir" : "seçkin", since: l.since, showcase: l.active !== false, img: LUX_IMG[l.id], extra: "Eski lüks sistem (ayrı kayıt, çift sayılmaz)" }; });
   const e = ES.est(s);
   const nh = e.homes.map((h): Asset => ({ kind: "home", id: `H${h.id}`, name: ES.HOME_MAP[h.model].name, icon: "🏠", img: ES.HOME_MAP[h.model].img, tier: `Sv ${h.lvl}`, since: h.since, showcase: e.favHome !== undefined ? e.favHome === h.id : e.res === h.id, extra: `${ES.HOME_MAP[h.model].tags.join("/") || "şehir"} · ${h.city}${e.res === h.id ? " · ikamet" : ""}` }));
   const nc = e.cars.map((c): Asset => ({ kind: "car", id: `C${c.id}`, name: ES.FAM_MAP[c.fam].models[c.tier - 1], icon: "🚗", img: ES.carImg(c.fam, c.tier), tier: ES.TIER_NAMES[c.tier - 1], since: c.since, showcase: e.favCar === c.id, extra: ES.FAM_MAP[c.fam].kind }));
