@@ -153,6 +153,13 @@ export async function clanwarRoutes(app: FastifyInstance, now: () => number, rat
     } else if (cc) out.battle = { status: cc.status };
     return out;
   });
+  /** Klanın bu haftaki üye katkı dökümü (olay sayısı; puan klan toplamındadır). Yalnız kendi klanı. */
+  app.get("/v1/cw/contrib", { ...pre, ...lim(30) }, async (req, rep) => {
+    const m = await myClan(uidOf(req)); if (!m) return rep.code(403).send({ error: "Klan üyesi değilsin" }); const week = weekId(now()), days = Array.from({ length: 7 }, (_, i) => new Date(weekRange(week).start + i * DAY).toISOString().slice(0, 10));
+    const rows = (await db.query<any>(`select coalesce(u.display_name, u.username, 'Oyuncu-' || substr(u.id::text,1,5)) as name, e.kind, count(*) n from cw_events e join users u on u.id=e.user_id join clan_members cm on cm.user_id=e.user_id and cm.clan_id=$1 where e.day = any($2) group by 1,2 order by 1`, [m.clan_id, days])).rows;
+    const by = new Map<string, Record<string, number>>(); for (const r of rows) { const o = by.get(r.name) ?? {}; o[r.kind] = Number(r.n); by.set(r.name, o); }
+    return { week, members: [...by.entries()].map(([name, kinds]) => ({ name, kinds, total: Object.values(kinds).reduce((a, b) => a + b, 0) })).sort((a, b) => b.total - a.total) };
+  });
   app.get("/v1/cw/map", { ...pre, ...lim(60) }, async () => { await cwTick(db, now());
     const week = weekId(now()); return { week, control: (await db.query<any>("select city, name, tag, until_ms from cw_control where until_ms > $1 order by city", [now()])).rows.map((r) => ({ city: r.city, name: r.name, tag: r.tag, until: Number(r.until_ms) })),
       battles: (await db.query<any>("select b.city, b.bucket, b.status, (select count(*) from cw_clans c where c.week=b.week and c.city=b.city and c.bucket=b.bucket and c.status in ('active')) clans from cw_battles b where b.week=$1", [week])).rows, registered: (await db.query<any>("select r.city, c.tag from cw_reg r join clans c on c.id=r.clan_id where r.week=$1", [week])).rows }; });

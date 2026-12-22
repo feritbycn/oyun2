@@ -102,7 +102,7 @@ type Period = "daily" | "monthly" | "all";
 const PERIODS: [Period, string][] = [["daily", "Günlük"], ["monthly", "Aylık"], ["all", "Genel"]];
 export function Rank({ s }: { s: GameState }) {
   const w = E.netWorth(s), mine = E.leagueOf(w);
-  const [scope, setScope] = useState<"solo" | "clan">("solo"), [view, setView] = useState<string | null>(null);
+  const [scope, setScope] = useState<"solo" | "clan" | "boards">("solo"), [view, setView] = useState<string | null>(null);
   const [period, setPeriod] = useState<Period>("daily");
   const [league, setLeague] = useState(mine.id);
   const lg = LEAGUES[league - 1];
@@ -111,7 +111,8 @@ export function Rank({ s }: { s: GameState }) {
   const unit = period === "all" ? "Net servet" : period === "daily" ? "Bugünkü kazanç" : "Bu ayki kazanç";
   return (<div className="rankx">
     {view && <PlayerProfile id={view} close={() => setView(null)} />}
-    <div className="seg">{([["solo", "Bireysel"], ["clan", "Klan"]] as const).map(([k, l]) => <button key={k} className={scope === k ? "on" : ""} onClick={() => setScope(k)}>{l}</button>)}</div>
+    <div className="seg">{([["solo", "Bireysel"], ["clan", "Klan"], ["boards", "Marka/Sektör"]] as const).map(([k, l]) => <button key={k} className={scope === k ? "on" : ""} onClick={() => setScope(k)}>{l}</button>)}</div>
+    {scope === "boards" ? <BoardsView /> : <>
     <div className="seg small">{PERIODS.map(([k, l]) => <button key={k} className={period === k ? "on" : ""} onClick={() => setPeriod(k)}>{l}</button>)}</div>
     {scope === "solo" && <div className="leaguebar">
       <button className="arrow" disabled={league <= 1} onClick={() => setLeague(league - 1)} aria-label="Önceki lig">‹</button>
@@ -134,7 +135,19 @@ export function Rank({ s }: { s: GameState }) {
           <span className={`pos-n p${c.rank}`}>{c.rank}</span><Emblem id={c.emblem} color={c.banner_color} size={34} />
           <span className="sp"><b>{c.name}</b><span className="tag">[{c.tag}]</span><br /><small style={{ color: "var(--mut)" }}>{c.members} üye</small></span><b>{c.value === null ? <span title="Klan parası gizlidir">🔒</span> : tl(c.value)}</b></div>)}
       </>))}
+    </>}
   </div>);
+}
+
+/** Aşama 16.4: marka/sektör/şehir/prestij tabloları. Ekonomik sıralamadan ayrı; ≥20 yorum örneklemi. */
+function BoardsView() {
+  const [k, setK] = useState<"brand" | "sector" | "city" | "prestige">("brand"), d = useLoad(() => api<any>("/v1/rankings/boards"), []);
+  if (!online()) return <NeedServer what="Tablolar" />; if (d.err) return <div className="warn">⚠ {d.err}</div>; if (!d.d) return <div className="note">Yükleniyor…</div>;
+  const rows: any[] = d.d[k];
+  return (<div><div className="seg small">{([["brand", "Marka"], ["sector", "Sektör"], ["city", "Şehir"], ["prestige", "Prestij"]] as const).map(([x, l]) => <button key={x} className={k === x ? "on" : ""} onClick={() => setK(x)}>{l}</button>)}</div>
+    {rows.length === 0 && <div className="note">Henüz yeterli doğrulanmış yorum örneği (≥20) yok.</div>}
+    {rows.map((r, i) => <div key={i} className="lrow"><span className="rk">{i + 1}</span><span className="sp"><b>{k === "city" ? `Şehir ${r.name}` : r.name}</b>{r.owner && k !== "prestige" ? ` · ${r.owner}` : ""}<br /><small style={{ color: "var(--mut)" }}>{k === "prestige" ? "prestij puanı" : `${r.n} yorum${r.extra ? ` · ${r.extra}` : ""}`}</small></span><b>{k === "prestige" ? r.value : `${r.value}★`}</b></div>)}
+    <small style={{ color: "var(--mut)" }}>Prestij ve kozmetik ekonomik sıralamayı belirlemez; bu tablolar net servet sıralamasından ayrıdır.</small></div>);
 }
 
 // ---------- KLAN ----------

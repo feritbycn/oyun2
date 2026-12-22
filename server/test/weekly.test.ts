@@ -66,9 +66,9 @@ describe("sunucu: sıralama, kapanış, ödül, efekt", () => {
     expect((await db.query<any>("select pay_status from weekly_podium where week=$1 and user_id=$2", [W, ps[5].id])).rows[0].pay_status).toBe("withheld");       // açık itiraz → bekletildi
     const apId = (await app.inject({ method: "GET", url: "/admin/weekly/appeals", headers: H((await app.inject({ method: "POST", url: "/admin/login", payload: { password: "pw" } })).json().token) })).json().rows[0].id; expect(apId).toBeGreaterThan(0);
     const pod = await get(ps[0].token, `/v1/weekly/podium/${W}`); expect(pod.top10.length).toBe(10); expect(pod.podium.map((r: any) => r.name)).toEqual(["P11", "P10", "P9"]);
-    expect(pod.top10.map((r: any) => r.money)).toEqual([1000, 750, 500, 200, 200, 200, 100, 100, 100, 100]);
+    expect(pod.top10.map((r: any) => r.money)).toEqual([1500, 900, 500, 200, 200, 200, 100, 100, 100, 100]);
     const after = await Promise.all(ps.map(async (p) => Number((await db.query<any>("select state->>'money' m from game_state where user_id=$1", [p.id])).rows[0].m)));
-    expect(after[11] - before[11]).toBeGreaterThanOrEqual(1000); expect(after[10] - before[10]).toBeGreaterThanOrEqual(750); expect(after[1] - before[1]).toBeLessThan(100); expect(after[0] - before[0]).toBeLessThan(100);      // 11. ve 12. ödül almaz
+    expect(after[11] - before[11]).toBeGreaterThanOrEqual(1500); expect(after[10] - before[10]).toBeGreaterThanOrEqual(900); expect(after[1] - before[1]).toBeLessThan(100); expect(after[0] - before[0]).toBeLessThan(100);      // 11. ve 12. ödül almaz
     const gold = Number((await db.query<any>("select state->>'diamonds' g from game_state where user_id=$1", [ps[11].id])).rows[0].g); expect(gold).toBeGreaterThanOrEqual(15);
     const led = (await db.query<any>("select count(*) c from game_ledger where cmd='weekly_reward'")).rows[0].c; expect(Number(led)).toBe(9);       // 9 ödendi, itirazlı 1 satır bekletmede
     expect(Number((await db.query<any>("select count(*) c from notifications where kind='weekly_reward'")).rows[0].c)).toBe(9);

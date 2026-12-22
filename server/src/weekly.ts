@@ -8,11 +8,12 @@ import * as E from "../../mobile-app/src/engine/economy";
 import type { GameState } from "../../mobile-app/src/engine/types";
 import type { Db } from "./db.js";
 import { creditGameState } from "./game.js";
+import { boards, type Boards } from "../../mobile-app/src/engine/boards";
 import { LEAGUE_MINS } from "./social.js";
 
 export const DAY = 86400_000, WEEK = 7 * DAY;
 export const CAP = { dayBase: 100, dayTask: 40, dayGoal: 20, taskEach: 10, goalEach: 10, day: 160, week: 1120, minPoints: 100 };
-export const DEFAULT_REWARDS = [{ money: 1000, gold: 15 }, { money: 750, gold: 10 }, { money: 500, gold: 5 }, { money: 200, gold: 2 }, { money: 200, gold: 2 }, { money: 200, gold: 2 }, { money: 100, gold: 1 }, { money: 100, gold: 1 }, { money: 100, gold: 1 }, { money: 100, gold: 1 }];
+export const DEFAULT_REWARDS = [{ money: 1500, gold: 15 }, { money: 900, gold: 10 }, { money: 500, gold: 5 }, { money: 200, gold: 2 }, { money: 200, gold: 2 }, { money: 200, gold: 2 }, { money: 100, gold: 1 }, { money: 100, gold: 1 }, { money: 100, gold: 1 }, { money: 100, gold: 1 }];
 export const weekStart = (ms: number) => { const d = new Date(Math.floor(ms / DAY) * DAY); const dow = (d.getUTCDay() + 6) % 7; return d.getTime() - dow * DAY; };
 export const weekId = (ms: number) => new Date(weekStart(ms)).toISOString().slice(0, 10);
 export const weekRange = (id: string) => { const s = Date.parse(id + "T00:00:00Z"); return { start: s, end: s + WEEK }; };
@@ -117,6 +118,14 @@ export async function weeklyRoutes(app: FastifyInstance, now: () => number, rate
   const db: Db = app.db, pre = { preHandler: app.authUser }, adm = { preHandler: app.authAdmin };
   const uidOf = (req: any) => (req.user as { sub: string }).sub; const lim = (max: number) => ({ config: { rateLimit: { max: max * rateScale, timeWindow: "1 minute" } } });
   const prep = async () => { await closeDueWeeks(db, now()); await refreshWeek(db, weekId(now()), now()); };
+  /** Aşama 16.4: marka/sektör/şehir/prestij tabloları (ekonomik sıralamadan ayrı; ≥20 yorum örneklemi; 60 sn önbellek). */
+  let bc: { at: number; v: Boards } | null = null;
+  app.get("/v1/rankings/boards", { ...pre, ...lim(30) }, async () => {
+    if (bc && now() - bc.at < 60_000) return bc.v;
+    const rows = (await db.query<{ id: string; name: string; state: GameState }>(`select u.id, coalesce(u.display_name, u.username, 'Oyuncu-' || substr(u.id::text,1,5)) as name, g.state from game_state g join users u on u.id=g.user_id
+      where not u.is_test and not u.flagged and (u.banned_until is null or u.banned_until < now()) and not exists (select 1 from weekly_holds h where h.user_id=u.id)`)).rows;
+    const v = boards(rows.map((r) => ({ id: r.id, name: r.name, s: r.state }))); bc = { at: now(), v }; return v;
+  });
   /** Geçen haftanın ilk 3'ü: efekt YALNIZ içinde bulunulan hafta boyunca geçerli (sonraki haftanın sonunda biter). */
   app.get("/v1/weekly/standings", { ...pre, ...lim(60) }, async (req, rep) => {
     const q = z.object({ scope: z.enum(["current", "last"]).default("current"), country: z.string().length(2).optional(), league: z.coerce.number().int().min(0).max(15).default(0), page: z.coerce.number().int().min(0).max(1000).default(0) }).safeParse(req.query);
