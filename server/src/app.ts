@@ -13,6 +13,7 @@ import { pcontractRoutes } from "./pcontract.js";
 import { companyRoutes } from "./company.js";
 import { treasuryRoutes } from "./treasury.js";
 import { opsRoutes, can, checkPw, totpOk, type Role } from "./ops.js";
+import { billingRoutes, type BillingOptions } from "./billing.js";
 import { clanEconRoutes } from "./clanecon.js";
 import { profileRoutes } from "./profile.js";
 import { communityRoutes, type TranslateProvider } from "./community.js";
@@ -36,7 +37,7 @@ declare module "fastify" {
 }
 
 export interface AppOptions { db: Db; jwtSecret: string; adminPassword: string; adminDir?: string; logger?: boolean; rateScale?: number;
-  guestRateMax?: number; now?: () => Date; translate?: TranslateProvider | null; ads?: AdsOptions }
+  guestRateMax?: number; now?: () => Date; translate?: TranslateProvider | null; ads?: AdsOptions; billing?: BillingOptions }
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: opts.logger ?? false, genReqId: (req) => String(req.headers["x-request-id"] ?? "").replace(/[^\w-]/g, "").slice(0, 64) || randomUUID() });
@@ -256,6 +257,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   await opsRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await clanwarRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await weeklyRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
+  await billingRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1, opts.billing);
   await clanEconRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await profileRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1);
   await communityRoutes(app, () => nowFn().getTime(), opts.rateScale ?? 1, opts.translate);

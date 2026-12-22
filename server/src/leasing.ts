@@ -60,7 +60,7 @@ async function sweepOne(t: Db, id: number, nowMs: number) {
   // 3) otomatik tahsilat (en eski önce); nakit yetmezse açık kalır
   const inv = (await t.query<any>("select * from lease_invoices where lease_id=$1 and status='open' order by month", [id])).rows;
   for (const i of inv) {
-    const amt = Number(i.amount_minor); let paid = false;
+    const amt = Number(i.amount_minor) - Number(i.discount_minor ?? 0); let paid = false;
     const cur = (await t.query<any>("select state from game_state where user_id=$1", [uid])).rows[0]?.state as GameState; if (!cur) break;
     if (advanceTo(structuredClone(cur), nowMs).money * 100 + 1e-6 < amt) break;       // ödeyemiyor: gürültülü defter satırı yazma, fatura açık kalır
     await withStates(t, [uid], nowMs, { cmd: "lease_rent", idem: `lease-rent-${id}-${i.month}-${nowMs}` }, (st) => {
@@ -134,7 +134,7 @@ export async function leaseRoutes(app: FastifyInstance, now: () => number, rateS
     await sweepLeases(db, nowMs);
     return db.tx((t) => idem(t, uid, p.data.key, async () => {
       const l = (await t.query<any>("select * from leases where id=$1 and user_id=$2 for update", [id, uid])).rows[0]; if (!l || l.status === "closed") throw new HttpErr(404, "Sözleşme yok");
-      const unpaid = Number((await t.query<any>("select coalesce(sum(amount_minor),0)::text s from lease_invoices where lease_id=$1 and status='open'", [id])).rows[0].s), dep = Number(l.deposit_minor), settle = L.settleClose(dep, unpaid, 0);
+      const unpaid = Number((await t.query<any>("select coalesce(sum(amount_minor - discount_minor),0)::text s from lease_invoices where lease_id=$1 and status='open'", [id])).rows[0].s), dep = Number(l.deposit_minor), settle = L.settleClose(dep, unpaid, 0);
       if (settle.shortfall > 0) throw new HttpErr(422, "Depozito ödenmemiş faturaları karşılamıyor; önce borcu öde");
       await withStates(t, [uid], nowMs, { cmd: "lease_close", idem: `lease-close-${id}` }, (st) => {
         const s = st[uid], b = s.businesses.find((x) => x.uid === l.biz_uid); if (!b) throw new HttpErr(422, "İşletme bulunamadı");

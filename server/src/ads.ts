@@ -28,8 +28,13 @@ export function verifySsv(rawQuery: string, keys: SsvKey[]): { ok: boolean; para
 }
 
 class HttpErr extends Error { constructor(public code: number, msg: string, public extra?: object) { super(msg); } }
-const LABEL: Record<string, string> = { cash: `+${E.AD_CASH} TL`, gold: `+${E.AD_GOLD} altın`, boost: `Gelir ×2 · ${E.AD.boostRealMin} dk` };
+export const RENT_AD_PCT = 5;      // kira faturasına tek reklamla %5 (şartname 5–10); tek fatura, tek indirim, yığılmaz
+const LABEL: Record<string, string> = { rent: `Kira faturasında %${RENT_AD_PCT} indirim`, cash: `+${E.AD_CASH} TL`, gold: `+${E.AD_GOLD} altın`, boost: `Gelir ×2 · ${E.AD.boostRealMin} dk` };
 
+async function eligibleInvoice(d: Db, uid: string, id: number, lock = false) {
+  const r = (await d.query<any>(`select i.* from lease_invoices i join leases l on l.id=i.lease_id where i.id=$1 and l.user_id=$2 and l.status <> 'closed' ${lock ? "for update of i" : ""}`, [id, uid])).rows[0];
+  if (!r) throw new HttpErr(404, "Fatura yok"); if (r.status !== "open") throw new HttpErr(409, "Fatura zaten ödenmiş/kapalı"); if (Number(r.discount_minor) > 0) throw new HttpErr(409, "Bu faturada indirim zaten var"); return r;
+}
 export async function adsRoutes(app: FastifyInstance, now: () => number, rateScale = 1, opts: AdsOptions = {}) {
   const db: Db = app.db, pre = { preHandler: app.authUser }, mode = opts.mode ?? adsModeFromEnv(), keys = opts.keys ?? fetchAdmobKeys;
   const uidOf = (req: any) => (req.user as { sub: string }).sub; const lim = (max: number) => ({ config: { rateLimit: { max: max * rateScale, timeWindow: "1 minute" } } });
@@ -37,18 +42,22 @@ export async function adsRoutes(app: FastifyInstance, now: () => number, rateSca
   const iso = (ms: number) => new Date(ms).toISOString();
   const stateOf = async (uid: string) => { const r = (await db.query<{ state: GameState }>("select state from game_state where user_id=$1", [uid])).rows[0]; if (!r) throw new HttpErr(404, "Oyun durumu yok"); return advanceTo(r.state, now()); };
 
+  /** Reklamla indirim alınabilecek açık kira faturaları (indirimsiz, vadesi gelmemiş/gelmiş açık). */
+  app.get("/v1/ads/rent-offers", pre, guard(async (req) => ({ pct: RENT_AD_PCT, rows: (await db.query<any>("select i.id, i.month, i.amount_minor::text a, l.biz_uid from lease_invoices i join leases l on l.id=i.lease_id where l.user_id=$1 and i.status='open' and i.discount_minor=0 and l.status <> 'closed' and not exists (select 1 from ad_sessions a where a.target=i.id::text and a.kind='rent' and a.status in ('started','verified','claimed')) order by i.due_ms limit 10", [uidOf(req)])).rows.map((r) => ({ id: Number(r.id), month: r.month, amount: Number(r.a) / 100, discount: Math.floor(Number(r.a) * RENT_AD_PCT / 100) / 100, biz_uid: r.biz_uid })) })));
   app.get("/v1/ads/status", pre, guard(async (req) => {
     const st = E.adStatus(await stateOf(uidOf(req)), now());
     return { provider: mode, available: mode !== "off", label: mode === "off" ? "Ödüllü reklam sağlayıcısı bağlı değil — ödül verilmiyor" : mode === "debug" ? "TEST modu (gerçek reklam değil)" : "Ödüllü reklam", left: st.left, wait_sec: st.wait, daily_limit: E.AD.dailyLimit, cooldown_sec: E.AD.cooldownSec, options: LABEL, note: "Reklam isteğe bağlıdır; zorunlu reklam yoktur." };
   }));
   app.post("/v1/ads/start", { ...pre, ...lim(10) }, guard(async (req) => {
     if (mode === "off") throw new HttpErr(503, "Ödüllü reklam sağlayıcısı bağlı değil; ödül verilmiyor");
-    const b = z.object({ kind: z.enum(["cash", "gold", "boost"]) }).safeParse(req.body); if (!b.success) throw new HttpErr(400, "Geçersiz");
+    const b = z.object({ kind: z.enum(["cash", "gold", "boost", "rent"]), invoice: z.number().int().positive().optional() }).safeParse(req.body); if (!b.success) throw new HttpErr(400, "Geçersiz");
     const uid = uidOf(req), s = await stateOf(uid), gate = E.adGateOpen(s, now()); if (gate) throw new HttpErr(429, gate);
     if (b.data.kind === "boost" && s.businesses.length === 0) throw new HttpErr(422, "Önce bir işletme kur");
+    let target: string | null = null;
+    if (b.data.kind === "rent") { if (!b.data.invoice) throw new HttpErr(400, "Fatura seç"); await eligibleInvoice(db, uid, b.data.invoice); target = String(b.data.invoice); }
     const open = Number((await db.query<{ n: string }>("select count(*) n from ad_sessions where user_id=$1 and status in ('started','verified') and created_at > $2", [uid, iso(now() - 3600_000)])).rows[0].n); if (open >= 3) throw new HttpErr(429, "Bekleyen reklam oturumların var");
     const nonce = crypto.randomBytes(18).toString("base64url");
-    await db.query("insert into ad_sessions(nonce, user_id, kind, mode, created_at) values ($1,$2,$3,$4,$5)", [nonce, uid, b.data.kind, mode, iso(now())]);
+    await db.query("insert into ad_sessions(nonce, user_id, kind, mode, created_at, target) values ($1,$2,$3,$4,$5,$6)", [nonce, uid, b.data.kind, mode, iso(now()), target]).catch(() => { throw new HttpErr(409, "Bu fatura için reklam zaten kullanıldı"); });
     return { nonce, mode, label: LABEL[b.data.kind], custom_data: nonce, user_id: uid };      // istemci: AdMob ServerSideVerificationOptions(userId, customData)
   }));
   /** AdMob sunucudan sunucuya çağrı (kimlik doğrulamasız; imza zorunlu). Tekrar (aynı transaction_id) reddedilir. */
@@ -80,6 +89,14 @@ export async function adsRoutes(app: FastifyInstance, now: () => number, rateSca
       if (ses.status === "claimed") return { ok: true, already: true, label: LABEL[ses.kind] };
       if (ses.status !== "verified") throw new HttpErr(409, ses.status === "started" ? "Reklam henüz doğrulanmadı (izlemeyi tamamla / bekle)" : "Bu oturumdan ödül alınamaz", { status: ses.status });
       const row = (await t.query<{ state: GameState; version: string }>("select state, version from game_state where user_id=$1 for update", [uid])).rows[0]; if (!row) throw new HttpErr(404, "Oyun durumu yok");
+      if (ses.kind === "rent") {                    // kira indirimi: fatura hâlâ açık ve indirimsiz olmalı; nakit değişmez, gider azalır
+        const base0 = advanceTo(row.state, now()), gate = E.adGateOpen(base0, now()); if (gate) { await t.query("update ad_sessions set status='failed', reason=$2 where nonce=$1", [ses.nonce, gate]); throw new HttpErr(422, gate); }
+        const inv = await eligibleInvoice(t, uid, Number(ses.target), true).catch(async (e) => { await t.query("update ad_sessions set status='failed', reason=$2 where nonce=$1", [ses.nonce, e.message]); throw e; });
+        const disc = Math.floor((Number(inv.amount_minor) * RENT_AD_PCT) / 100); await t.query("update lease_invoices set discount_minor=$2, discount_src=$3 where id=$1", [inv.id, disc, `ad:${ses.nonce}`]);
+        const s = structuredClone(base0); E.adMarkOpen(s, now()); const v = Number(row.version) + 1; await t.query("update game_state set state=$2, version=$3, updated_at=now() where user_id=$1", [uid, JSON.stringify(s), v]); await ledger(t, uid, "ad", "ad_rent", `ad:${ses.nonce}`, base0, s, v, { invoice: inv.id, discount_minor: disc });
+        await t.query("update ad_sessions set status='claimed', claimed_at=$2 where nonce=$1", [ses.nonce, iso(now())]);
+        return { ok: true, label: LABEL.rent, discount: disc / 100, note: "İndirim nakit kira gideri azaltır; %25 net kâr sınırı ve işletme gider hesabı değişmez, ek kâr vaadi yoktur.", mode: ses.mode, state: s };
+      }
       const base = advanceTo(row.state, now()), fn = ses.kind === "cash" ? E.adReward : ses.kind === "gold" ? E.adGold : E.adBoost, r = fn(base, now());
       if (!r.ok) { await t.query("update ad_sessions set status='failed', reason=$2 where nonce=$1", [ses.nonce, r.error]); throw new HttpErr(422, r.error); }
       const s = r.s; s.money = Math.round(s.money * 100) / 100; s.coreD = base.coreD; s.core = base.core; const v = Number(row.version) + 1;
@@ -89,7 +106,4 @@ export async function adsRoutes(app: FastifyInstance, now: () => number, rateSca
     });
   }));
 
-  // ---- mağaza: gerçek Google Play Billing yok → kapalı, sahte tahsilat yok ----
-  app.get("/v1/store/status", pre, async () => ({ billing: process.env.PLAY_BILLING === "1" ? "pending_integration" : "off", note: "Gerçek ödeme sağlayıcısı bağlı değil; altın paketleri 'yakında'. Hiçbir satın alma tahsil edilmez/verilmez." }));
-  app.post("/v1/store/verify", pre, async (_req, rep) => rep.code(503).send({ error: "Satın alma doğrulaması henüz etkin değil (Google Play hizmet anahtarı yok)" }));
 }

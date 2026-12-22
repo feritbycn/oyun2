@@ -39,17 +39,18 @@ export function useSync(s: GameState | null, setS: (f: (x: GameState) => GameSta
 // ---------- reklam paneli ----------
 /** Sunucu bağlıysa ödül YALNIZ sunucu doğrulamalı oturumla verilir (sağlayıcı yoksa verilmez). Çevrimdışıyken yerel "deneme ödülü": gerçek reklam DEĞİLDİR ve öyle gösterilmez. */
 export function AdPanel({ s, act, setS }: { s: GameState; act: (r: E.Result, e?: React.MouseEvent, fx?: string) => boolean; setS?: (s: GameState) => void }) {
-  const [, force] = useState(0), [info, setInfo] = useState<any>(null), [busy, setBusy] = useState(false), [msg, setMsg] = useState("");
+  const [, force] = useState(0), [info, setInfo] = useState<any>(null), [offers, setOffers] = useState<any[]>([]), [busy, setBusy] = useState(false), [msg, setMsg] = useState("");
   useEffect(() => { const id = setInterval(() => force((x) => x + 1), 1000); return () => clearInterval(id); }, []);
   useEffect(() => { if (remote.on) api("/v1/ads/status").then(setInfo).catch(() => setInfo(null)); }, [s.ads?.count]);
+  useEffect(() => { if (remote.on) api<any>("/v1/ads/rent-offers").then((r) => setOffers(r.rows ?? [])).catch(() => setOffers([])); }, [s.ads?.count, msg]);
   const st = E.adStatus(s, Date.now()), reward = E.adCashReward(s), lock = st.left <= 0 || st.wait > 0;
   const server = remote.on;
-  const run = async (kind: "cash" | "gold") => {
+  const run = async (kind: "cash" | "gold" | "rent", invoice?: number) => {
     setBusy(true); setMsg("");
     try {
-      const ss: any = await api("/v1/ads/start", "POST", { kind });
+      const ss: any = await api("/v1/ads/start", "POST", { kind, invoice });
       if (ss.mode !== "debug") { setMsg("Bu sürümde reklam SDK'sı yok; ödül verilmedi."); await api("/v1/ads/cancel", "POST", { nonce: ss.nonce, reason: "sdk_yok" }); }
-      else { await api("/v1/ads/debug-complete", "POST", { nonce: ss.nonce }); const r: any = await api("/v1/ads/claim", "POST", { nonce: ss.nonce }); if (r.state && setS) setS(r.state); setMsg(`TEST ödülü: ${r.label}`); }
+      else { await api("/v1/ads/debug-complete", "POST", { nonce: ss.nonce }); const r: any = await api("/v1/ads/claim", "POST", { nonce: ss.nonce }); if (r.state && setS) setS(r.state); setMsg(`TEST ödülü: ${r.label}${r.discount ? ` (−${tl(r.discount)}; nakit gideri azalır, kâr sınırı değişmez)` : ""}`); }
     } catch (e: any) { setMsg(e.message); }
     setBusy(false);
   };
@@ -69,6 +70,7 @@ export function AdPanel({ s, act, setS }: { s: GameState; act: (r: E.Result, e?:
           <button className="btn gold sp" disabled={busy || lock || !info?.available} onClick={() => run("cash")}>İzle · +{tl(reward)}</button>
           <button className="btn sp" disabled={busy || lock || !info?.available} onClick={() => run("gold")}>İzle · +{E.AD_GOLD} altın</button>
         </div>
+        {offers.map((o) => <div key={o.id} className="row" style={{ marginTop: 6 }}><small className="sp">Kira faturası {tl(o.amount)} · %5 indirim −{tl(o.discount)}</small><button className="btn" disabled={busy || lock || !info?.available} onClick={() => run("rent", o.id)}>İzle · indirim</button></div>)}
         {msg && <small style={{ display: "block", marginTop: 4 }}>{msg}</small>}
         <small style={{ display: "block", color: "var(--mut)", marginTop: 4 }}>Ödül, reklam sunucu tarafından doğrulanınca verilir; iptal/hata ödül vermez.</small>
       </>}
