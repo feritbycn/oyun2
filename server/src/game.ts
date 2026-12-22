@@ -64,6 +64,7 @@ export const COMMANDS: Record<string, [z.ZodTypeAny, (s: GameState, a: any, now:
   setResidence: [z.object({ id: z.number().int().positive() }), (s, a) => ES.setResidence(s, a.id) as R],
   upgradeHome: [z.object({ id: z.number().int().positive() }), (s, a) => ES.upgradeHome(s, a.id) as R],
   sellHome: [z.object({ id: z.number().int().positive() }), (s, a) => ES.sellHome(s, a.id) as R],
+  upgradeGarage: [z.object({}), (s) => ES.upgradeGarage(s) as R],
   buyCar: [z.object({ fam: str, tier: z.number().int().min(1).max(4) }), (s, a) => ES.buyCar(s, a.fam, a.tier) as R],
   serviceCar: [z.object({ id: z.number().int().positive() }), (s, a) => ES.serviceCar(s, a.id) as R],
   upgradeCar: [z.object({ id: z.number().int().positive() }), (s, a) => ES.upgradeCar(s, a.id) as R],
