@@ -111,7 +111,7 @@ describe("Aşama 15: analitik ve sağlık", () => {
   it("az kullanıcıda 'yetersiz örneklem'; test hesapları hariç; ölçülmeyenler açıkça yazılır; sağlık işleri raporlanır", async () => {
     const boot = (await admin({ password: "pw" })).token, g = await guest("dev-an-0001"); await mk(g.token);
     await app.inject({ method: "POST", url: "/v1/telemetry", headers: A(g.token), payload: { event: "tutorial_done" } });
-    const an = (await app.inject({ method: "GET", url: "/admin/analytics", headers: A(boot) })); expect(an.statusCode).toBe(200); const j = an.json();
+    const an = (await app.inject({ method: "GET", url: "/admin/analytics", headers: A(boot) })); expect(an.statusCode).toBe(200); const j = an.json(); expect(j.economy_health.margin_cap_bp).toBe(2500); expect(j.economy_health.credit).toBeDefined(); expect(j.economy_health.store.granted).toBeGreaterThanOrEqual(0);
     expect(j.users.sample).toBe("yetersiz örneklem"); expect(j.retention.every((r: any) => r.pct === null && r.sample === "yetersiz örneklem")).toBe(true);
     expect(j.funnel.tutorial_done).toBe(1); expect(j.not_measured).toContain("crash"); expect(j.net_worth.n).toBeGreaterThan(0);
     const h = (await app.inject({ method: "GET", url: "/admin/health", headers: A(boot) })).json(); expect(h.db_ms).toBeGreaterThanOrEqual(0); expect(Array.isArray(h.jobs.weekly_unclosed)).toBe(true); expect(h.not_measured).toContain("yedekleme/geri yükleme testi");
@@ -144,10 +144,10 @@ describe("Aşama 10 eksiği + ekonomi ayarı sunucuya uygulanır", () => {
   it("admin ekonomi ayarı sunucu hesabını değiştirir; varsayılana dönünce geri gelir; olay takvimi ve kapatma", async () => {
     const boot = (await admin({ password: "pw" })).token, { ECON } = await import("../../mobile-app/src/engine/xp"), { eventMult } = await import("../../mobile-app/src/engine/life");
     const ev = (await app.inject({ method: "GET", url: "/admin/events?day=100", headers: A(boot) })).json(); expect(ev.kinds.length).toBeGreaterThan(3); expect(ev.upcoming.length).toBeGreaterThan(0);
-    expect((await app.inject({ method: "PUT", url: "/admin/economy", headers: A(boot), payload: { opexMult: 1.5, eventScale: 0 } })).statusCode).toBe(200); expect(ECON.opexMult).toBe(1.5);
+    expect((await app.inject({ method: "PUT", url: "/admin/economy", headers: { ...A(boot), "x-reason": "test gerekçe" }, payload: { opexMult: 1.5, eventScale: 0 } })).statusCode).toBe(200); expect(ECON.opexMult).toBe(1.5);
     let moved = false; for (let d = 0; d < 400; d += 3) if (eventMult(d, "bakkal", 34) !== 1) moved = true; expect(moved).toBe(false);       // eventScale 0 → olay etkisi yok
-    expect((await app.inject({ method: "PUT", url: "/admin/economy", headers: A(boot), payload: { eventScale: 3 } })).statusCode).toBe(400);
-    await app.inject({ method: "POST", url: "/admin/economy/defaults", headers: A(boot) }); expect(ECON.opexMult).toBe(1); expect(ECON.eventScale).toBe(1);
+    expect((await app.inject({ method: "PUT", url: "/admin/economy", headers: { ...A(boot), "x-reason": "test gerekçe" }, payload: { eventScale: 3 } })).statusCode).toBe(400);
+    await app.inject({ method: "POST", url: "/admin/economy/defaults", headers: { ...A(boot), "x-reason": "test gerekçe" } }); expect(ECON.opexMult).toBe(1); expect(ECON.eventScale).toBe(1);
     for (let d = 0; d < 400; d += 3) if (eventMult(d, "bakkal", 34) !== 1) moved = true; expect(moved).toBe(true);
   });
 });

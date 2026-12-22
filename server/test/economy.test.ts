@@ -15,18 +15,26 @@ describe("Ekonomi Denge Merkezi", () => {
     expect((await app.inject({ method: "PUT", url: "/admin/economy", payload: { revMult: 1.1 } })).statusCode).toBe(401);
     expect((await app.inject({ method: "GET", url: "/v1/config/economy" })).statusCode).toBe(200);
   });
+  it("gerekçesiz değişiklik reddedilir; gerekçe ve önce/sonra denetim kaydına yazılır; %25 marj tavanı ayar alanı değildir", async () => {
+    const a = await admin();
+    expect((await app.inject({ method: "PUT", url: "/admin/economy", headers: a, payload: { revMult: 1.1 } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "PUT", url: "/admin/economy", headers: { ...a, "x-reason": "ab" }, payload: { revMult: 1.1 } })).statusCode).toBe(400);
+    for (const k of ["marginCap", "marginCapBp", "maxMargin", "netCap"]) expect((await app.inject({ method: "PUT", url: "/admin/economy", headers: { ...a, "x-reason": "marj artır" }, payload: { [k]: 0.3 } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "PUT", url: "/admin/economy", headers: { ...a, "x-reason": "denge ayarı" }, payload: { revMult: 1.05 } })).statusCode).toBe(200);
+    const au = (await db.query<any>("select detail from admin_audit where action='economy_config' order by id desc limit 1")).rows[0].detail; const as = JSON.stringify(au); expect(as).toContain("denge ayar"); expect(as).toContain("old");
+  });
   it("geçerli ayar kaydedilir, sürüm artar, denetim kaydı yazılır; sınır dışı/bilinmeyen alan reddedilir", async () => {
     const a = await admin();
-    expect((await app.inject({ method: "PUT", url: "/admin/economy", headers: a, payload: { revMult: 1.2, sectorMult: { cay: 0.9 } } })).statusCode).toBe(200);
-    const c = (await app.inject({ method: "GET", url: "/v1/config/economy" })).json(); expect(c.revMult).toBe(1.2); expect(c._v).toBe(1);
-    expect((await app.inject({ method: "PUT", url: "/admin/economy", headers: a, payload: { revMult: 50 } })).statusCode).toBe(400);
-    expect((await app.inject({ method: "PUT", url: "/admin/economy", headers: a, payload: { hack: 1 } })).statusCode).toBe(400);
-    expect((await app.inject({ method: "PUT", url: "/admin/economy", headers: a, payload: { bonusCap: 0.1 } })).statusCode).toBe(400);
-    const n = (await db.query("select count(*)::int as n from admin_audit where action='economy_config'")).rows[0] as any; expect(n.n).toBe(1);
+    expect((await app.inject({ method: "PUT", url: "/admin/economy", headers: { ...a, "x-reason": "test gerekçe" }, payload: { revMult: 1.2, sectorMult: { cay: 0.9 } } })).statusCode).toBe(200);
+    const c = (await app.inject({ method: "GET", url: "/v1/config/economy" })).json(); expect(c.revMult).toBe(1.2); expect(c._v).toBeGreaterThanOrEqual(1);
+    expect((await app.inject({ method: "PUT", url: "/admin/economy", headers: { ...a, "x-reason": "test gerekçe" }, payload: { revMult: 50 } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "PUT", url: "/admin/economy", headers: { ...a, "x-reason": "test gerekçe" }, payload: { hack: 1 } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "PUT", url: "/admin/economy", headers: { ...a, "x-reason": "test gerekçe" }, payload: { bonusCap: 0.1 } })).statusCode).toBe(400);
+    const n = (await db.query("select count(*)::int as n from admin_audit where action='economy_config'")).rows[0] as any; expect(n.n).toBe(2);
     expect((await app.inject({ method: "GET", url: "/v1/config/economy" })).json().revMult).toBe(1.2);
   });
   it("varsayılana dön: ayar temizlenir", async () => {
-    const a = await admin(); await app.inject({ method: "POST", url: "/admin/economy/defaults", headers: a });
+    const a = await admin(); await app.inject({ method: "POST", url: "/admin/economy/defaults", headers: { ...a, "x-reason": "test gerekçe" } });
     const c = (await app.inject({ method: "GET", url: "/v1/config/economy" })).json(); expect(c.revMult).toBeUndefined();
   });
   it("test hesabı: sıralamada görünmez; yalnız test hesabının ekonomisi sıfırlanabilir; oyuncu bayrağı onaylayınca temizlenir", async () => {

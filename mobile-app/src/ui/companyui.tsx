@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { premiseOf, assetSrc, assetAlt } from "../engine/assets";
 import { api, online } from "../net";
 import type { GameState } from "../engine/types";
 
@@ -106,6 +107,7 @@ export function LeasePanel({ s, say }: { s: GameState; say: (m: string) => void 
       <input className="txt" placeholder="Sektör kodu (örn. cay, kafe)" value={f.sector} onChange={(e) => setF({ ...f, sector: e.target.value })} />
       <input className="txt" inputMode="numeric" placeholder="İl plaka kodu" value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} />
       <select value={f.tier} onChange={(e) => setF({ ...f, tier: e.target.value })}>{[1, 2, 3, 4, 5, 6, 7, 8].map((t) => <option key={t} value={t}>Mekân {t}</option>)}</select>
+      {premiseOf(Number(f.tier)) && <img src={assetSrc(premiseOf(Number(f.tier))!)} alt={assetAlt(premiseOf(Number(f.tier))!)} loading="lazy" decoding="async" width={120} style={{ display: "block", maxWidth: "40%", height: "auto", margin: "6px 0" }} />}
       <select value={f.zone} onChange={(e) => setF({ ...f, zone: e.target.value })}>{["standart", "merkez", "avm", "sahil", "prestij", "kirsal"].map((z) => <option key={z} value={z}>{z}</option>)}</select>
       <button className="btn ghost" onClick={quote}>Teklif al</button>
       {q && <div>{q.reasons?.length ? q.reasons.map((x: string) => <div key={x} style={{ color: "crimson" }}>{x}</div>) : null}

@@ -32,6 +32,7 @@ const BankSheet = lazy(() => import("./bankui").then((m) => ({ default: m.BankSh
 const ChainSheet = lazy(() => import("./chain").then((m) => ({ default: m.ChainSheet })));
 const ContractsSheet = lazy(() => import("./chain").then((m) => ({ default: m.ContractsSheet })));
 import { EstateSheet } from "./estate_ui";
+import { today } from "../engine/today";
 import { PrivacyCard } from "./player_profile";
 import { NotifCenter } from "./notif_ui";
 const BrandSheet = lazy(() => import("./brandui").then((m) => ({ default: m.BrandSheet })));
@@ -266,10 +267,11 @@ function tips(s: GameState): string[] {
     else if (b.staff < E.staffCap(b) && E.servedPerDay(b, s.day, s.unpaid, E.compOf(cm, b)) < E.capacityPerDay(b, s.day) * 0.8) out.push(`${b.name}: kapasite %${Math.round((E.servedPerDay(b, s.day, s.unpaid, E.compOf(cm, b)) / E.capacityPerDay(b, s.day)) * 100)} dolu; personel alırsan daha çok müşteri gelir.`);
     if (E.netPerDay(b, s.day, s.unpaid, E.compOf(cm, b)) < 0) out.push(`${b.name} zarar ediyor.`);
   }
+  for (const x of today(s).slice(0, 3)) out.push(x.text);
   const nl = E.nextLeague(E.netWorth(s)); if (nl) out.push(`Bir üst lige (${nl.name}) ulaşmak için ${tl(nl.min - E.netWorth(s))} gerekiyor.`);
   const aff = SECTORS.filter((x) => x.cost <= s.money && E.playerLevel(s.xp) >= x.reqLevel).sort((a, b) => E.paybackDays(a) - E.paybackDays(b))[0];
   if (aff) out.push(`${aff.name} mevcut bütçenize uygun; tahmini geri dönüş ${E.paybackDays(aff)} oyun günü.`);
-  return out.slice(0, 4);
+  return [...new Set(out)].slice(0, 5);
 }
 
 

@@ -315,18 +315,22 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   await syncEcon(true);
   app.get("/v1/config/economy", async () => { const r = await loadEcon(); return { ...r.config, _v: r.version }; });
   app.get("/admin/economy", { preHandler: app.authAdmin }, async () => loadEcon());
+  /** Yüksek riskli ayar değişikliği: gerekçe zorunlu (x-reason ≥5 karakter), önce/sonra denetim kaydına yazılır. %25 net marj tavanı yapılandırılabilir DEĞİLDİR (motor sabiti). */
+  const reasonOf = (req: any) => { const r = String(req.headers["x-reason"] ?? "").trim(); return r.length >= 5 ? r.slice(0, 200) : null; };
   app.put("/admin/economy", { preHandler: app.authAdmin }, async (req, rep) => {
+    const why = reasonOf(req); if (!why) return rep.code(400).send({ error: "reason_required", detail: "Gerekçe zorunlu (en az 5 karakter)" });
     const b = econSchema.safeParse(req.body);
     if (!b.success) return rep.code(400).send({ error: "invalid", detail: b.error.issues.slice(0, 3).map((i) => i.path.join(".") + ": " + i.message) });
     for (const [k, [lo, hi]] of Object.entries(ECON_LIMITS)) { const v = (b.data as any)[k]; if (v !== undefined && (v < lo || v > hi)) return rep.code(400).send({ error: "out_of_range", detail: `${k} ${lo}–${hi} arasında olmalı` }); }
     const cur = await loadEcon();
     await db.query("insert into econ_config(id, config, version) values (1, $1, 1) on conflict (id) do update set config=$1, version=econ_config.version+1, updated_at=now()", [JSON.stringify(b.data)]);
-    await db.query("insert into admin_audit(actor, action, detail) values ('admin','economy_config',$1)", [JSON.stringify({ old: cur.config, new: b.data }).slice(0, 4000)]);
+    await db.query("insert into admin_audit(actor, action, detail) values ('admin','economy_config',$1)", [JSON.stringify({ old: cur.config, new: b.data, reason: why }).slice(0, 4000)]);
     await syncEcon(true); return { ok: true, version: cur.version + 1 };
   });
-  app.post("/admin/economy/defaults", { preHandler: app.authAdmin }, async () => {
+  app.post("/admin/economy/defaults", { preHandler: app.authAdmin }, async (req, rep) => {
+    const why = reasonOf(req); if (!why) return rep.code(400).send({ error: "reason_required", detail: "Gerekçe zorunlu (en az 5 karakter)" });
     await db.query("insert into econ_config(id, config, version) values (1, '{}', 1) on conflict (id) do update set config='{}', version=econ_config.version+1, updated_at=now()");
-    await db.query("insert into admin_audit(actor, action, detail) values ('admin','economy_defaults','{}')");
+    await db.query("insert into admin_audit(actor, action, detail) values ('admin','economy_defaults',$1)", [JSON.stringify({ reason: why })]);
     await syncEcon(true); return { ok: true };
   });
   // Test hesabı: sıralamadan çıkar. Ekonomi sıfırlama: bir sonraki oyun açılışında istemci ekonomiyi yeni oyuna çevirir (isim/avatar korunur).

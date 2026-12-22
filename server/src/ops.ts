@@ -197,6 +197,14 @@ export async function opsRoutes(app: FastifyInstance, now: () => number, rateSca
       ads: Object.fromEntries((await q("select status, count(*) n from ad_sessions group by 1")).map((r) => [r.status, Number(r.n)])).valueOf(), ad_revenue: "ölçülmüyor (gerçek reklam sağlayıcısı bağlı değil)",
       market: { trades_7d: Number((await q("select count(*) n from market_trades where created_at > $1", [iso(t - 7 * DAY)]))[0].n) }, clan_war: { roster_this_week: Number((await q("select count(*) n from cw_roster where week=$1", [cur]))[0].n) },
       churn_7d_inactive: Number((await q("select count(*) n from users where not is_test and last_seen < $1", [iso(t - 7 * DAY)]))[0].n), week: { id: cur, ends: wk.end },
+      economy_health: {
+        credit: { players_with_loan: states.filter((s: any) => (s.bank?.loans ?? []).length > 0).length, players_overdue: states.filter((s: any) => (s.bank?.loans ?? []).some((l: any) => (l.overdue ?? 0) > 0)).length, locked_project_funds: Math.round(states.reduce((a: number, s: any) => a + (s.pf ?? 0), 0)), locked_guarantee_escrow: Math.round(states.reduce((a: number, s: any) => a + (s.gesc ?? 0), 0)) },
+        clans: { treasury_inbox_total: Number((await q("select coalesce(sum(treasury),0) n from clans"))[0].n), clan_accounts: Number((await q("select count(*) n from clans where sys_user is not null"))[0].n), proposals: Object.fromEntries((await q("select status, count(*) n from clan_proposals group by 1")).map((r) => [r.status, Number(r.n)])) },
+        leases: Object.fromEntries((await q("select status, count(*) n from leases group by 1")).map((r) => [r.status, Number(r.n)])),
+        store: { granted: Number((await q("select count(*) n from store_purchases where status='granted'"))[0].n), revoked: Number((await q("select count(*) n from store_purchases where status='revoked'"))[0].n), gold_debt: Number((await q("select coalesce(sum(gold_debt),0) n from store_purchases"))[0].n) },
+        notifications_7d: Number((await q("select count(*) n from notifications where created_at > $1", [iso(t - 7 * DAY)]))[0].n),
+        margin_cap_bp: 2500, margin_violations: "motor sabiti %25; canlı ihlal sayacı yok (testlerle doğrulanır)",
+      },
       not_measured: ["crash", "gecikme", "sunucu maliyeti", "reklam geliri"], note: "Otomatik karar verilmez; örneklem yetersizken oranlar gösterilmez.",
     };
   });

@@ -56,8 +56,8 @@ let token = sessionStorage.getItem("adm") || "";
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const fmt = (n) => Number(n ?? 0).toLocaleString("tr-TR");
-async function api(path, method = "GET", body) {
-  const r = await fetch(path, { method, headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+async function api(path, method = "GET", body, reason) {
+  const r = await fetch(path, { method, headers: { "Content-Type": "application/json", ...(reason ? { "x-reason": reason } : {}), ...(token ? { Authorization: "Bearer " + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
   if (r.status === 401) { logout(); throw new Error("Oturum geçersiz"); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || r.statusText);
@@ -184,9 +184,9 @@ async function econCenter() {
   $("#save").onclick = async () => { try {
     const o = {}; for (const [k] of ECON_FIELDS) { const v = $("#e_" + k).value; if (v !== "") o[k] = Number(v); }
     o.sectorMult = JSON.parse($("#e_sec").value || "{}"); o.unlock = JSON.parse($("#e_unl").value || "{}");
-    await api("/admin/economy", "PUT", o); $("#msg").textContent = "Kaydedildi."; run(econCenter);
+    const why = prompt("Değişiklik gerekçesi (zorunlu, denetim kaydına yazılır):"); if (!why || why.trim().length < 5) { $("#msg").textContent = "Gerekçe gerekli."; return; } await api("/admin/economy", "PUT", o, why); $("#msg").textContent = "Kaydedildi."; run(econCenter);
   } catch (e) { $("#msg").textContent = "Hata: " + e.message; } };
-  $("#defaults").onclick = async () => { if (confirm("Tüm ekonomi ayarları varsayılana dönsün mü?")) { await api("/admin/economy/defaults", "POST"); run(econCenter); } };
+  $("#defaults").onclick = async () => { if (confirm("Tüm ekonomi ayarları varsayılana dönsün mü?")) { const why = prompt("Gerekçe (zorunlu):"); if (!why || why.trim().length < 5) return; await api("/admin/economy/defaults", "POST", undefined, why); run(econCenter); } };
 }
 async function sponsors() {
   const d = await api("/admin/sponsors");
