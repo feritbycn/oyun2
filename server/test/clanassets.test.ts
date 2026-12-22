@@ -37,7 +37,7 @@ describe("Aşama 7/10: klan garajı ve klan varlıkları", () => {
     const e1 = await econ(L.token); expect(e1.balance).toBeCloseTo(750_000, 0); expect(e1.garage.building).toBeGreaterThan(0);                                                    // ücret kasadan
     expect(await money(L.id)).toBe(m0); expect(await money(A.ms[1].id)).toBe(m1);
     const pr = (await econ(L.token)).proposals.find((p: any) => p.id === r.id); expect(pr.proposer_name).toBeTruthy(); expect(pr.approvers.length).toBe(2); expect(pr.status).toBe("executed");          // geçmiş: başlatan + onaylayanlar
-    clock += 3 * 300_000 + 1000; const e2 = await econ(L.token); expect(e2.garage.cap).toBe(4); expect(e2.garage.lvl).toBe(2);
+    clock += 3 * 1_800_000 + 1000; const e2 = await econ(L.token); expect(e2.garage.cap).toBe(4); expect(e2.garage.lvl).toBe(2);
   });
   it("klan aynı modelden çok araç alır; giderler yalnız klan kasasından düşer; vitrin seçimini yalnız lider yapar; genel profilde görselli varlıklar", async () => {
     const A = await clan("Arac Klani", "ARC", 3), L = A.ms[0]; await db.query("update clan_members set role='deputy' where user_id=$1", [A.ms[1].id]); await give(A.id, 5e9);

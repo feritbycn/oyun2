@@ -2,10 +2,10 @@ import { CONFIG, LEAGUES, MAX_LEVEL, SECTOR_MAP, STAR_MULT, STAR_REQ, type Leagu
 import { CITY_MAP, cityFx, competitionMult } from "./cities";
 import { countryOfCity, entryCheck } from "./world";
 import { chainStep } from "./production";
-import { effStaff, workforceStep } from "./workforce";
+import { effStaff, workforceStep, stations } from "./workforce";
 import { onlineStep, onlineTake, onShare } from "./delivery";
 import { revMult, reviewStep } from "./reviews";
-import { estateStep } from "./estate";
+import { estateStep, costCatchUp } from "./estate";
 import { factoryStep } from "./factory";
 import { bayiMult, royalty as bayiRoyalty, bayiStep } from "./bayi";
 import { brandBonus, ceoBonus, frCommission, coCommission } from "./brand";
@@ -23,7 +23,7 @@ const clone = <T,>(x: T): T => structuredClone(x);
 
 export function newGame(name = "Patron", now = Date.now()): GameState {
   return {
-    v: 1, ev: 2, name, created: now, playSec: 0, money: CONFIG.startCash, diamonds: CONFIG.startDiamonds, xp: 0, day: 0, lastReal: now,
+    v: 1, ev: 2, tv: 2, name, created: now, playSec: 0, money: CONFIG.startCash, diamonds: CONFIG.startDiamonds, xp: 0, day: 0, lastReal: now,
     businesses: [], unpaid: 0, ledger: [], tasks: TASKS.map((t) => ({ id: t.id, done: false, claimed: false })),
     netWorthPeak: CONFIG.startCash, seq: 1, theme: "dark", sound: true, offlineCapHours: CONFIG.offlineCapHours,
     stats: { collected: 0, upgrades: 0, hired: 0 },
@@ -41,6 +41,8 @@ export function marketFactor(day: number, sec: SectorDef): number {
   const season = sec.season * Math.sin((2 * Math.PI * d) / 365 + h);
   return Math.max(0.4, 1 + noise + season);
 }
+/** Aşama 9: işe alım sınırı yapay değildir; makine/hat/vardiya ile büyür. */
+export const hireCap = (b: Business) => Math.max(staffCap(b), stations(b));
 export const staffCap = (b: Business) => SECTOR_MAP[b.type].minStaff + 1 + Math.floor(b.level / 12);
 /** Personel kalite çarpanı: yıldız ve seviye verimi artırır. Genel işçi (1★, Sv1) = 1. */
 export const SPEC = { q: 0.10, pay: 0.15, minStars: 2, chance: 0.4, trainMaxLevel: (stars: number) => Math.min(60, 10 + stars * 12), trainCostMult: 0.4 };
@@ -205,7 +207,7 @@ function logDay(s: GameState, day: number, patch: Partial<{ income: number; sala
 
 /** days oyun günü ilerletir. Net gelir her zaman doğrudan kasaya akar (Topla gerekmez). */
 /** Kişisel zorunlu gider: genel merkez/muhasebe/sigorta aidatı = sahip olunan işletme değerinin günlük %0,01'i. İlk 7 gerçek gün (2016 oyun günü) muaf; işletme yoksa 0 (çifte kesinti yok: işletme giderleri ayrı). */
-export const HQ_RATE = 0.0001, HQ_GRACE_DAYS = 7 * 86400 / 300;
+export const HQ_RATE = 0.0001, HQ_GRACE_DAYS = 7 * 86400 / CONFIG.dayRealSec;
 export function hqFeePerDay(s: GameState): number {
   if (s.day < HQ_GRACE_DAYS || s.businesses.length === 0) return 0;
   return s.businesses.reduce((a, b) => a + businessValue(b), 0) * HQ_RATE;
@@ -238,7 +240,7 @@ export function expenseBreakdown(b: Business, day: number, unpaid = 0, comp = 1)
   return { gross, items: items.map((x) => ({ ...x, label: EXPENSE_LABELS[x.key] })), expense, net: gross - expense, margin: gross > 0 ? (gross - expense) / gross : 0, balance: mg.Edenge };
 }
 /** Merhametli kurtarma: işletmesi ve yeterli nakdi olmayan oyuncu kilitlenmez. En çok 3 kez, aralarında 1 gerçek gün. */
-export const RESCUE = { amount: 10000, max: 3, gapDays: 288 };
+export const RESCUE = { amount: 10000, max: 3, gapDays: Math.round(86400 / CONFIG.dayRealSec) };
 export function rescueEligible(s: GameState): boolean {
   return s.businesses.length === 0 && s.money < 6000 && (s.rescue?.n ?? 0) < RESCUE.max && s.day - (s.rescue?.at ?? -1e9) >= RESCUE.gapDays;
 }
@@ -308,9 +310,18 @@ export function advance(s: GameState, days: number): { revenue: number; opex: nu
   return tot;
 }
 
+/** Aşama 9 · TIME_V2 geçişi (V1: 300 sn/gün → V2: 1800 sn/gün). Oyun günü cinsinden saklanan her şey (para, kira, borç, vade, XP) AYNEN kalır; yalnız yolda olan geri sayımlar (yükseltme, üretim işi, boost) kalan GERÇEK süreyi koruyacak biçimde ölçeklenir: kimse söz verilenden uzun beklemez, hiçbir şey anında bitmez. Bir kez çalışır (tv=2). */
+export const TIME_V1_SEC = 300;
+export function timeV2(n: GameState): void {
+  if ((n.tv ?? 1) >= 2) return; const f = TIME_V1_SEC / CONFIG.dayRealSec, d = n.day, sc = (u: number) => u > d ? d + (u - d) * f : u;
+  if (n.boostUntil !== undefined) n.boostUntil = sc(n.boostUntil); if (n.costCutUntil !== undefined) n.costCutUntil = sc(n.costCutUntil);
+  for (const b of n.businesses) for (const j of b.jobs ?? []) j.end = sc(j.end);
+  const e = (n as any).est as import("./estate").EState | undefined; if (e) { for (const h of e.homes) if (h.up) h.up.until = sc(h.up.until); if (e.gar?.up) e.gar.up.until = sc(e.gar.up.until); }
+  n.tv = 2;
+}
 /** Gerçek zamanlı ilerleme (oyun açıkken). */
 export function tick(s: GameState, realSec: number): GameState {
-  const n = clone(s);
+  const n = clone(s); timeV2(n);
   advance(n, realSec / CONFIG.dayRealSec);
   n.playSec = (n.playSec ?? 0) + realSec;
   n.lastReal += realSec * 1000;
@@ -321,16 +332,18 @@ export function tick(s: GameState, realSec: number): GameState {
 
 /** Uygulama açılışında: kapalı kalınan süreyi uygular. Saat geri alınırsa kazanç yok. */
 export function applyOffline(s: GameState, now: number): { s: GameState; report: OfflineReport | null } {
-  const n = clone(s);
+  const n = clone(s); timeV2(n);
   const elapsed = Math.max(0, (now - n.lastReal) / 1000);
   n.lastReal = Math.max(now, n.lastReal);
-  if (elapsed < 60 || (n.businesses.length === 0 && !(n.bank && n.bank.loans.length))) return { s: n, report: null };
+  if (elapsed < 60) return { s: n, report: null };
+  if (n.businesses.length === 0 && !(n.bank && n.bank.loans.length)) { costCatchUp(n, elapsed, CONFIG.dayRealSec); return { s: n, report: null }; }      // gelir yok; zorunlu ev/araç giderleri yine işlenir
   const sec = Math.min(elapsed, Math.min(n.offlineCapHours, ECON.offlineCapHours) * 3600);
   const was = new Map(n.businesses.map((b) => [b.uid, b.totalEarned]));
   const bp0 = n.bank?.paidTotal ?? 0;
   const t = advance(n, sec / CONFIG.dayRealSec);
   const items = n.businesses.map((b) => ({ name: b.name, amount: b.totalEarned - (was.get(b.uid) ?? 0) }));
   const report: OfflineReport = { loanPaid: (n.bank?.paidTotal ?? 0) - bp0, seconds: sec, days: sec / CONFIG.dayRealSec, revenue: t.revenue, opex: t.opex, salary: t.salary, net: t.revenue - t.opex - t.salary, doubled: false, items };
+  const cu = costCatchUp(n, elapsed - sec, CONFIG.dayRealSec); if (cu > 0) (report as any).costDays = cu;
   syncBank(n);
   return { s: updateTasks(n), report };
 }
@@ -451,7 +464,7 @@ export function refreshMarket(s: GameState): Result {
 export function hireWorker(s: GameState, uid: string, workerId: string): Result {
   const b0 = s.businesses.find((b) => b.uid === uid);
   if (!b0) return fail("İşletme bulunamadı");
-  if (b0.staff >= staffCap(b0)) return fail("Personel kapasitesi dolu (işletmeyi geliştirin)");
+  if (b0.staff >= hireCap(b0)) return fail("Personel kapasitesi dolu (makine/hat/vardiya ekleyin veya işletmeyi geliştirin)");
   const w = candidates(s, uid).find((x) => x.id === workerId);
   if (!w) return fail("Aday artık müsait değil");
   const fee = hireFee(b0, w);
@@ -473,7 +486,7 @@ export function trainWorker(s: GameState, uid: string, workerId: string): Result
 export function hire(s: GameState, uid: string): Result {
   const b0 = s.businesses.find((b) => b.uid === uid);
   if (!b0) return fail("İşletme bulunamadı");
-  if (b0.staff >= staffCap(b0)) return fail("Personel kapasitesi dolu (işletmeyi geliştirin)");
+  if (b0.staff >= hireCap(b0)) return fail("Personel kapasitesi dolu (makine/hat/vardiya ekleyin veya işletmeyi geliştirin)");
   const fee = hireFee(b0, { stars: 1, level: 1 });
   if (s.money < fee) return fail("Yetersiz nakit");
   const n = clone(s); const b = find(n, uid)!;
@@ -618,7 +631,7 @@ export function claimTask(s: GameState, id: string): Result {
 
 /** Eski kayıtları yeni modele taşır: birikmiş gelir kasaya eklenir. */
 export function migrate(s: GameState): GameState {
-  const n = clone(s);
+  const n = clone(s); timeV2(n);
   for (const b of n.businesses) if (b.pending > 0) { n.money += b.pending; b.totalEarned += b.pending; b.pending = 0; }
   if ((n.ev ?? 1) < 2) {
     // Ekonomi dengeleme (sürüm 2): işletme ve para korunur; XP kilometre taşlarından yeniden hesaplanır, işletme değeri yeni maliyet formülüyle sınırlanır.

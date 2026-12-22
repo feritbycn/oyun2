@@ -6,6 +6,7 @@ import * as K from "../engine/cmdbank";
 import { ConfirmBtn } from "./hire";
 import { GEO, MAP_H, MAP_W } from "../engine/geo";
 import { tl } from "../engine/format";
+import { api, online } from "../net";
 import type { GameState } from "../engine/types";
 import { SheetHead } from "./hire";
 
@@ -125,6 +126,7 @@ export function CityDetail({ s, id, close, act, newBiz, openBiz }: { s: GameStat
 
 /** İşletme kurma sihirbazı: 1 tür → 2 il → 3 il ekonomisi + maliyet + isim → onay. */
 export function BuyWizard({ s, close, act, startCity }: { s: GameState; close: () => void; act: (r: E.Result, e?: React.MouseEvent, fx?: string) => boolean; startCity?: number }) {
+  const [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const [type, setType] = useState<string | null>(null);
   const [city, setCity] = useState<number | null>(startCity ?? null);
   const [q, setQ] = useState(""), [name, setName] = useState(""), [grp, setGrp] = useState(""), [sq, setSq] = useState("");
@@ -173,7 +175,7 @@ export function BuyWizard({ s, close, act, startCity }: { s: GameState; close: (
           <span>İlde rekabet</span><span>{cmap.get(`${city}:${type}`) ?? 0} aynı tür şuben var{(cmap.get(`${city}:${type}`) ?? 0) > 0 ? " (müşteri paylaşımı kârı biraz düşürür)" : ""}</span>
         </div>
         {s.money < p.setup + (s.businesses.length === 0 ? 0 : p.hire) && <div className="warn">⚠ Nakdin yetersiz; personel alamayıp zarar etmemek için işe alma parasını da bırak.</div>}
-        {s.money < p.setup && K.unlockStatus(s).open && (() => { const short = Math.max(1000, Math.ceil((p.setup - s.money) / 100) * 100), q = K.quoteLoan(s, "isletme", short, 12); return (
+        {!online() && s.money < p.setup && K.unlockStatus(s).open && (() => { const short = Math.max(1000, Math.ceil((p.setup - s.money) / 100) * 100), q = K.quoteLoan(s, "isletme", short, 12); return (
           <div className="note"><b>Nakdin {tl(p.setup - s.money)} eksik.</b> Seçenekler: para biriktir, daha ucuz işletme seç{q.ok ? " ya da işletme kredisi kullan (zorunlu değil):" : "."}
             {q.ok && <><div className="items"><div className="item"><span>Kredi (12 ay)</span><b>{tl(q.principal)}</b></div><div className="item"><span>Toplam geri ödeme</span><b>{tl(q.total)}</b></div><div className="item"><span>Aylık taksit (otomatik)</span><b>{tl(q.inst)}</b></div></div>
               <ConfirmBtn cls="btn full" label="Krediyle kur" ask={`${tl(q.principal)} kredi çekilip işletme kurulsun mu? 12 ayda ${tl(q.total)} otomatik ödenir.`} onYes={(e) => { if (act(K.buyOnCredit(s, sec.id, city, name), e)) close(); }} /></>}
@@ -181,7 +183,9 @@ export function BuyWizard({ s, close, act, startCity }: { s: GameState; close: (
         <div style={{ height: 8 }} /><input className="txt" placeholder={`Şube adı (varsayılan: ${E.branchName(s, sec.id, city)})`} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
         <div style={{ height: 10 }} />
         <div className="row"><button className="btn ghost" onClick={() => setCity(null)}>Geri</button>
-          <button className="btn gold sp" onClick={(e) => { if (act(E.buyBusiness(s, sec.id, city, name), e, `-${tl(p.setup)}`)) close(); }}>Onayla ve kur · {tl(p.setup)}</button></div>
+          {online() ? <button className="btn gold sp" disabled={busy} onClick={async () => { setBusy(true); setErr(""); try { const q: any = await api(`/v1/lease/quote?sector=${sec.id}&city=${city}&tier=1&zone=standart`); if (!q.ok) throw new Error(q.reasons?.[0] ?? "Kiralanamaz"); await api("/v1/lease/sign", "POST", { key: "ls-" + Math.random().toString(36).slice(2, 14), sector: sec.id, city, tier: 1, zone: "standart", name: name || undefined, accept_total: Math.round(q.total * 100) }); close(); } catch (e: any) { setErr(e.message ?? "Hata"); setBusy(false); } }}>Kirala (depozito + ilk kira + kurulum)</button>
+            : <button className="btn gold sp" onClick={(e) => { if (act(E.buyBusiness(s, sec.id, city, name), e, `-${tl(p.setup)}`)) close(); }}>Onayla ve kur · {tl(p.setup)}</button>}</div>
+        {online() ? <small style={{ display: "block", color: "var(--mut)" }}>Sunucu bağlıyken işletmeler satın alınmaz, kiralanır: kira her 30 oyun gününde (30 gerçek dk = 1 gün) tahsil edilir; depozito kapatınca iade edilir. {err && <b className="neg">{err}</b>}</small> : <small style={{ display: "block", color: "var(--mut)" }}>Yerel (çevrimdışı) mod: kira sözleşmesi sunucu ister; burada eski doğrudan kurulum açıktır.</small>}
       </>)}
     </div></div>
   );

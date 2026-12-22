@@ -1,4 +1,5 @@
 // Aşama 2: sunucu otoriteli oyun durumu. Motor (mobile-app/src/engine) istemciyle AYNI koddur; istemci yalnız emir gönderir.
+import { CONFIG } from "../../mobile-app/src/engine/data";
 import * as ES from "../../mobile-app/src/engine/estate";
 import * as FA from "../../mobile-app/src/engine/factory";
 import * as BY from "../../mobile-app/src/engine/bayi";
@@ -21,8 +22,10 @@ import { cwEvents } from "./clanwar.js";
 type R = { ok: true; s: GameState; msg?: string } | { ok: false; error: string };
 const str = z.string().min(1).max(64), num = z.number().finite();
 /** İzinli komutlar: tür → [argüman şeması, uygulayıcı]. İstemci bunun dışında hiçbir şey yaptıramaz. */
+/** Aşama 9: ticari mekân satın alınmaz, kiralanır. Eski doğrudan satın alma komutları sunucuda kapalıdır; işletme yalnız /v1/lease/sign ile (depozito + kira + kurulum) açılır. */
+const LEASE_ONLY: R = { ok: false, error: "İşletmeler satın alınamaz, kiralanır: Harita → işletme seç → Kirala" };
 export const COMMANDS: Record<string, [z.ZodTypeAny, (s: GameState, a: any, now: number) => R]> = {
-  buy: [z.object({ typeId: str, city: z.number().int(), name: z.string().max(40).optional() }), (s, a) => E.buyBusiness(s, a.typeId, a.city, a.name)],
+  buy: [z.object({ typeId: str, city: z.number().int(), name: z.string().max(40).optional() }), () => LEASE_ONLY],
   upgrade: [z.object({ uid: str }), (s, a) => E.upgrade(s, a.uid)],
   upgradeEquip: [z.object({ uid: str }), (s, a) => E.upgradeEquip(s, a.uid)],
   upgradeStar: [z.object({ uid: str }), (s, a) => E.upgradeStar(s, a.uid)],
@@ -47,7 +50,7 @@ export const COMMANDS: Record<string, [z.ZodTypeAny, (s: GameState, a: any, now:
   luxSell: [z.object({ id: str }), (s, a) => L.luxSell(s, a.id)],
   rename: [z.object({ name: z.string().min(2).max(20) }), (s, a) => E.renamePlayer(s, a.name)],
   loan: [z.object({ type: str, amount: num.positive(), months: z.number().int().min(1).max(120) }), (s, a) => K.takeLoan(s, a.type, a.amount, a.months) as R],
-  loanBuy: [z.object({ typeId: str, city: z.number().int(), name: z.string().max(40).optional() }), (s, a) => K.buyOnCredit(s, a.typeId, a.city, a.name) as R],
+  loanBuy: [z.object({ typeId: str, city: z.number().int(), name: z.string().max(40).optional() }), () => LEASE_ONLY],
   payEarly: [z.object({ id: z.number().int(), amount: z.union([num.positive(), z.literal("full")]), mode: z.enum(["installment", "term"]).optional() }), (s, a) => K.payEarly(s, a.id, a.amount, a.mode) as R],
   restructure: [z.object({ id: z.number().int(), months: z.number().int().min(1).max(120) }), (s, a) => K.restructure(s, a.id, a.months) as R],
   deposit: [z.object({ amount: num.positive(), days: z.number().int().min(0).max(365) }), (s, a) => K.openDeposit(s, a.amount, a.days) as R],
@@ -130,7 +133,7 @@ export function advanceTo(s: GameState, nowMs: number): GameState {
   const elapsed = (nowMs - s.lastReal) / 1000;
   if (!(elapsed > 0)) return s;
   const cap = Math.min(s.offlineCapHours, ECON.offlineCapHours) * 3600;
-  const n = E.tick(s, Math.min(elapsed, cap)); n.lastReal = nowMs;
+  const n = E.tick(s, Math.min(elapsed, cap)); if (elapsed > cap) ES.costCatchUp(n, elapsed - cap, CONFIG.dayRealSec); n.lastReal = nowMs;
   const d = (n.core ?? 0) - (s.core ?? 0);                       // Aşama 12: baz net kâr, İŞLEM ZAMANININ UTC gününe yazılır (haftalık sıralama kaynağı)
   const day = new Date(nowMs).toISOString().slice(0, 10), cd: Record<string, number> = { ...(s.coreD ?? {}) };
   if (d !== 0) cd[day] = Math.round(((cd[day] ?? 0) + d) * 100) / 100;

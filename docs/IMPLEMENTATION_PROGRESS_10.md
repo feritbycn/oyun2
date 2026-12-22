@@ -9,6 +9,6 @@
 | 6 | Finans ve bildirim merkezi | DEVAM EDİYOR (UI+sunucu+test hazır; push bağlı DEĞİL) |
 | 7 | Klan garajı ve varlıkları | DEVAM EDİYOR (sunucu+panel+testler; cihazda denenmedi) |
 | 8 | Ev/araç eksikleri | DEVAM EDİYOR (kısmi; bkz. ASAMA10_08.md) |
-| 9 | Ekonomi hızı | BEKLİYOR |
+| 9 | Ekonomi hızı | DEVAM EDİYOR (hedef karşılanmadı; bkz. ASAMA10_09.md) |
 | 10 | Test, rapor, teslim | BEKLİYOR |
 Tamamlanan: 0/10 (hiçbir aşama, tüm ölçütler karşılanmadan TAMAMLANDI işaretlenmez).

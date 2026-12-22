@@ -19,7 +19,7 @@ const fresh = (cash = 1e6) => { const s = E.newGame("T", clock); s.money = cash;
 
 import * as ES from "../../mobile-app/src/engine/estate";
 
-const withAssets = (cash: number) => { let s: any = fresh(1e12); const ok = (r: any) => { expect(r.ok, r.error).toBe(true); return r.s; }; s = ok(ES.buyHome(s, "H04", 34, "std", false)); s = ok(ES.buyCars(s, "arvena", 3, 1)); s.money = cash; const e = s.est; for (const x of [...e.homes, ...e.cars]) x.yp = s.day - 300; e.day = Math.floor(s.day) - 1; return s; };
+const withAssets = (cash: number) => { let s: any = fresh(1e12); const ok = (r: any) => { expect(r.ok, r.error).toBe(true); return r.s; }; s = ok(ES.buyHome(s, "H04", 34, "std", false)); s = ok(ES.buyCars(s, "arvena", 3, 1)); s.money = cash; const e = s.est; for (const x of [...e.homes, ...e.cars]) x.yp = s.day - 350; e.day = Math.floor(s.day) - 1; return s; };
 describe("G5: yıllık giderler sunucu otoritesi", () => {
   it("yıl dönümünde yıllık gider tek kez tahsil edilir (tekrar okuma çift tahsilat yapmaz); ödeme geçmişi kalıcı", async () => {
     const u = await user(); await imp(u.token, withAssets(5e8)); const s0 = await st(u.token);
@@ -31,5 +31,11 @@ describe("G5: yıllık giderler sunucu otoritesi", () => {
     clock += 8 * 3600_000; const s1 = await st(u.token); expect(s1.state.est.arrears).toBeGreaterThan(0); expect(s1.state.est.owed.length).toBeGreaterThan(0); expect(s1.state.money).toBeGreaterThanOrEqual(5000);
     expect((await cmd(u.token, "g5-buy-0001", "buyCar", { fam: "arvena", tier: 1 })).statusCode).toBe(422);
     expect((await cmd(u.token, "g5-pay-0001", "payEstateArrears")).statusCode).toBe(422);            // serbest nakit yok (pf kilitli)
+  });
+  it("Aşama 9: 8 sa gelir sınırı aşılsa da zorunlu gider takvimi geçen süre boyunca (en çok 30 gerçek gün) işlenir; tekrar okuma çift tahsilat yapmaz", async () => {
+    const u = await user(); await imp(u.token, withAssets(5e8)); const d0 = (await st(u.token)).state.day;
+    clock += 12 * 86400_000; const s1 = await st(u.token); const d1 = s1.state.day - d0;
+    expect(d1).toBeGreaterThan(8 * 3600 / 1800 + 100); expect(d1).toBeLessThanOrEqual(8 * 3600 / 1800 + 12 * 86400 / 1800 + 1);
+    expect(s1.state.est.log.filter((r: any) => r.per === "aylık").length).toBeGreaterThan(0); const p1 = s1.state.est.paid; const s2 = await st(u.token); expect(s2.state.est.paid).toBe(p1);
   });
 });

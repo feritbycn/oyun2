@@ -15,6 +15,7 @@ async function user() { const g = (await app.inject({ method: "POST", url: "/v1/
 const imp = (token: string, save: any) => app.inject({ method: "POST", url: "/v1/game/import", headers: H(token), payload: { save } });
 const cmd = (token: string, key: string, type: string, args: any = {}) => app.inject({ method: "POST", url: "/v1/game/cmd", headers: H(token), payload: { key, type, args } });
 const st = async (token: string) => (await app.inject({ method: "GET", url: "/v1/game/state", headers: H(token) })).json();
+const withBiz = (cash: number) => { const s = fresh(1e6); const r: any = E.buyBusiness(s, "cay", 34); s.money = cash; return r.s ? Object.assign(r.s, { money: cash }) : s; };
 const fresh = (cash = 1e6) => { const s = E.newGame("T", clock); s.money = cash; s.xp = 1e6; return s; };
 
 describe("sunucu otoriteli oyun (Aşama 2)", () => {
@@ -33,25 +34,23 @@ describe("sunucu otoriteli oyun (Aşama 2)", () => {
     expect((await cmd(u.token, "key-aaaaaaaa2", "loan", { type: "isletme", amount: -5, months: 12 })).statusCode).toBe(400);
     expect(Number((await st(u.token)).money)).toBe(10_000);
   });
-  it("işletme alma sunucuda uygulanır, parayı düşer, deftere yazılır", async () => {
-    const u = await user(); await imp(u.token, fresh(100_000));
-    const r = await cmd(u.token, "key-buy-0001", "buy", { typeId: "cay", city: 34 }); expect(r.statusCode).toBe(200);
-    const j = r.json(); expect(j.state.businesses.length).toBe(1); expect(Number(j.money)).toBeLessThan(100_000);
-    const l = (await app.inject({ method: "GET", url: "/v1/game/ledger", headers: H(u.token) })).json().rows; expect(l[0].cmd).toBe("buy"); expect(Number(l[0].money_before)).toBeGreaterThan(Number(l[0].money_after));
+  it("Aşama 9: doğrudan işletme satın alma sunucuda kapalı (kira zorunlu); para ve defter değişmez", async () => {
+    const u = await user(); await imp(u.token, fresh(100_000)); for (const [k, ty] of [["key-buy-0001", "buy"], ["key-buy-0002", "loanBuy"]] as const) { const r = await cmd(u.token, k, ty, { typeId: "cay", city: 34 }); expect(r.statusCode).toBe(422); expect(r.json().error).toMatch(/kiralan/); }
+    const s = await st(u.token); expect(s.state.businesses.length).toBe(0); expect(Number(s.money)).toBe(100_000);
+    const l = (await app.inject({ method: "GET", url: "/v1/game/ledger", headers: H(u.token) })).json().rows; expect(l.some((x: any) => x.cmd === "buy")).toBe(false);
   });
   it("aynı işlem anahtarı tekrarlanınca tek sonuç döner, ikinci işletme açılmaz", async () => {
-    const u = await user(); await imp(u.token, fresh(1e6));
-    const a = (await cmd(u.token, "key-idem-0001", "buy", { typeId: "cay", city: 34 })).json(), b = (await cmd(u.token, "key-idem-0001", "buy", { typeId: "cay", city: 34 })).json();
-    expect(b.version).toBe(a.version); expect((await st(u.token)).state.businesses.length).toBe(1);
+    const u = await user(); await imp(u.token, withBiz(1e6)); const uid = (await st(u.token)).state.businesses[0].uid, n0 = (await st(u.token)).state.businesses[0].staff;
+    const a = (await cmd(u.token, "key-idem-0001", "hire", { uid })).json(), b = (await cmd(u.token, "key-idem-0001", "hire", { uid })).json();
+    expect(b.version).toBe(a.version); expect((await st(u.token)).state.businesses[0].staff).toBe(n0 + 1);
   });
   it("eşzamanlı alımlar negatif bakiye üretmez", async () => {
-    const u = await user(); const s = fresh(12_000); await imp(u.token, s);
-    const res = await Promise.all(Array.from({ length: 12 }, (_, i) => cmd(u.token, `key-race-${i}-xxxx`, "buy", { typeId: "cay", city: 1 + i })));
-    const j = await st(u.token); expect(Number(j.money)).toBeGreaterThanOrEqual(0); expect(res.filter((r) => r.statusCode === 200).length).toBe(j.state.businesses.length);
-    expect(j.state.businesses.length).toBeLessThan(12);
+    const u = await user(); const s = withBiz(3_000); await imp(u.token, s); const uid = (await st(u.token)).state.businesses[0].uid, n0 = (await st(u.token)).state.businesses[0].staff;
+    const res = await Promise.all(Array.from({ length: 12 }, (_, i) => cmd(u.token, `key-race-${i}-xxxx`, "hire", { uid })));
+    const j = await st(u.token); expect(Number(j.money)).toBeGreaterThanOrEqual(0); expect(res.filter((r) => r.statusCode === 200).length).toBe(j.state.businesses[0].staff - n0);
   });
   it("çevrimdışı kazanç sunucu saatiyle, 8 saat sınırlı; saat gerisi kazanç yok", async () => {
-    const u = await user(); await imp(u.token, fresh(1e6)); await cmd(u.token, "key-off-00001", "buy", { typeId: "cay", city: 34 });
+    const u = await user(); await imp(u.token, withBiz(1e6));
     await cmd(u.token, "key-off-00002", "hire", { uid: (await st(u.token)).state.businesses[0].uid });
     const m0 = Number((await st(u.token)).money);
     clock += 30 * 24 * 3600 * 1000; const m1 = Number((await st(u.token)).money);   // 30 gün kapalı
@@ -84,12 +83,9 @@ describe("sunucu otoriteli oyun (Aşama 2)", () => {
 
 describe("istemci–sunucu tutarlılığı", () => {
   it("aynı emir dizisi yerel motorda ve sunucuda aynı parayı üretir", async () => {
-    const u = await user(); const s0 = fresh(2e6); await imp(u.token, s0);
+    const u = await user(); const s0 = withBiz(2e6); await imp(u.token, s0);
     let local = (await st(u.token)).state as any;                     // sunucunun içe aktardığı başlangıç
-    const buy = await cmd(u.token, "key-eq-000001", "buy", { typeId: "cay", city: 34 }); const sb = buy.json();
-    const lb = E.buyBusiness(local, "cay", 34); expect(lb.ok).toBe(true); local = (lb as any).s;
-    expect(Number(sb.money)).toBeCloseTo(local.money, 1);
-    const uidb = sb.state.businesses[0].uid;
+    const sb = { state: { businesses: [null] } } as any; void local; const uidb = (await st(u.token)).state.businesses[0].uid;
     const h = (await cmd(u.token, "key-eq-000002", "hire", { uid: uidb })).json(); const lh = E.hire(local, uidb); local = (lh as any).s;
     expect(Number(h.money)).toBeCloseTo(local.money, 1); expect(h.state.xp).toBeCloseTo(local.xp, 5);
   });

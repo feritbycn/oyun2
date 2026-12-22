@@ -75,7 +75,7 @@ describe("20 aşama · Aşama 5: kefil", () => {
     const o = (await offer(b, g, 5000, 1500)).json(); await post(g.token, `/v1/guarantee/${o.id}/accept`, { key: "gacc-key-0004" });
     // borçlu: parası yok, taksit vadesi geldi ve ödenemedi → gecikmiş borç oluşur
     await db.query("update game_state set state = jsonb_set(jsonb_set(jsonb_set(state,'{money}','0'),'{pf}','0'),'{businesses,0,staff}','0') where user_id=$1", [b.id]);
-    clock += 31 * 300_000; await sweepGuarantees(db, clock); const s1 = await st(b.id); const od = s1.bank.loans[0].overdue; expect(od).toBeGreaterThan(0);
+    clock += 8 * 3600_000; await sweepGuarantees(db, clock); clock += 8 * 3600_000; await sweepGuarantees(db, clock); const s1 = await st(b.id); const od = s1.bank.loans[0].overdue; expect(od).toBeGreaterThan(0);
     const gm0 = (await st(g.id)).money; expect((await db.query<any>("select late_since_ms from guarantees where id=$1", [o.id])).rows[0].late_since_ms).not.toBeNull();
     clock += 71 * 3600_000; await sweepGuarantees(db, clock); expect((await st(g.id)).money).toBeCloseTo(gm0, 0);       // 72 saat dolmadı: kefil ödemedi
     clock += 2 * 3600_000; await sweepGuarantees(db, clock); const g1 = await st(g.id), b1 = await st(b.id), row = (await db.query<any>("select * from guarantees where id=$1", [o.id])).rows[0];

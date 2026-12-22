@@ -83,7 +83,8 @@ describe("otomatik taksit tahsilatı", () => {
   });
   it("çevrimdışıyken de taksitler işlenir (işletmesiz bile)", () => {
     let s = ok(K.takeLoan(rich(1_000_000), "isletme", 12_000, 12)); s.businesses = []; s.lastReal = T0;
-    const r = E.applyOffline(s, T0 + 8 * 3600 * 1000); expect(r.s.bank!.loans[0].paidN).toBeGreaterThanOrEqual(3); expect(r.report?.loanPaid).toBeGreaterThan(0);
+    const r1 = E.applyOffline(s, T0 + 8 * 3600 * 1000), r = E.applyOffline(r1.s, T0 + 16 * 3600 * 1000);   // V2: 8 sa = 16 oyun günü; iki kapanış = 32 gün
+    expect(r.s.bank!.loans[0].paidN).toBeGreaterThanOrEqual(1); expect((r1.report?.loanPaid ?? 0) + (r.report?.loanPaid ?? 0)).toBeGreaterThan(0);
   });
   it("saat geri alınınca ilerleme/tahsilat geriye gitmez", () => {
     let s = ok(K.takeLoan(rich(), "isletme", 12_000, 12)); const r = E.applyOffline(s, s.lastReal - 3 * 3600 * 1000);

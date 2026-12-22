@@ -92,6 +92,7 @@ export interface GameState {
   xpd?: { d: number; n: number };
   seen?: { sec: string[]; city: number[]; first?: boolean };
   q?: import("./xp").QuestState;
+  tv?: number;                 // zaman profili (2 = TIME_V2: 30 gerçek dk = 1 gün; yoksa V1)
   ev?: number;                 // ekonomi sürümü (2 = dengelenmiş)
   econNote?: string;            // personel piyasası yenileme sayacı                // genel merkez ili (plaka)
 }

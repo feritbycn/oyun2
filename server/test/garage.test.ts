@@ -24,11 +24,11 @@ describe("G1: garaj sunucu otoritesi", () => {
     const a = await Promise.all([cmd(u.token, "gar-up-00001", "upgradeGarage"), cmd(u.token, "gar-up-00001", "upgradeGarage"), cmd(u.token, "gar-up-00001", "upgradeGarage")]); expect(a.every((r) => r.statusCode === 200)).toBe(true);
     const s1 = await st(u.token); expect(m0 - s1.money).toBeCloseTo(250_000, 0); expect(s1.state.est.gar.up.lvl).toBe(2);
     expect((await cmd(u.token, "gar-up-00002", "upgradeGarage")).statusCode).toBe(422);                    // sürerken ikinci yükseltme yok
-    clock += 3 * 300_000 + 5000; const s2 = await st(u.token); expect(s2.state.est.gar.lvl).toBe(2); expect(s2.state.est.gar.up).toBeUndefined();
+    clock += 3 * 1_800_000 + 5000; const s2 = await st(u.token); expect(s2.state.est.gar.lvl).toBe(2); expect(s2.state.est.gar.up).toBeUndefined();
   });
   it("istemci sahte kapasite gönderemez: argümansız komut; garaj dolu araç alımı reddedilir; genişletmeden sonra alınır", async () => {
     const u = await user(); await imp(u.token, fresh(5e7)); expect((await cmd(u.token, "gar-buy-0001", "buyCar", { fam: "arvena", tier: 1 })).statusCode).toBe(200);
     expect((await cmd(u.token, "gar-buy-0002", "buyCar", { fam: "arvena", tier: 1 })).statusCode).toBe(422);
-    await cmd(u.token, "gar-up-10001", "upgradeGarage"); clock += 3 * 300_000 + 5000; expect((await cmd(u.token, "gar-buy-0003", "buyCar", { fam: "arvena", tier: 1 })).statusCode).toBe(200);
+    await cmd(u.token, "gar-up-10001", "upgradeGarage"); clock += 3 * 1_800_000 + 5000; expect((await cmd(u.token, "gar-buy-0003", "buyCar", { fam: "arvena", tier: 1 })).statusCode).toBe(200);
   });
 });

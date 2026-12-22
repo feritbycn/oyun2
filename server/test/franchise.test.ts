@@ -24,7 +24,7 @@ const fresh = (cash = 1e8) => {
 };
 async function setup(name: string, cash = 1e8) {
   const u = await user(); await db.query("update users set username=$2 where id=$1", [u.id, name]); await imp(u.token, fresh(cash));
-  await cmd(u.token, `k-${name}-buy-1`, "buy", { typeId: "cay", city: 34 }); return u;
+  return u;
 }
 describe("Aşama 8: marka kaydı", () => {
   it("marka kurulur, kod/ad benzersiz; ikinci oyuncu aynı adı alamaz; uygunsuz ad reddedilir", async () => {

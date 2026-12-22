@@ -90,7 +90,7 @@ export const LEAGUES: LeagueDef[] = [
 export const CONFIG = {
   startCash: 10_000,
   startDiamonds: 50,
-  dayRealSec: 300,           // 5 gerçek dakika = 1 oyun günü (yönetim panelinden ayarlanabilir)
+  dayRealSec: 1800,          // TIME_V2 (Aşama 9): 30 gerçek dakika = 1 oyun günü; 30 gün = 1 ay; 360 gün = 1 yıl. Eski profil V1 = 300 sn (calendar.ts, geçiş: migrateTime)
   payCycleDays: 30,          // maaş döngüsü
   workerSalary: 4_000,       // aylık (Aşama 1: genel işçi; Aşama 2'de yıldızlı personel sistemi)
   workerHire: 1_500,

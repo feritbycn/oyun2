@@ -235,6 +235,12 @@ function logRow(e: EState, r: Omit<LogRow, "n">) { e.lseq = (e.lseq ?? 0) + 1; (
 export function monthlyCost(s: GameState): number { const e = est(s); return e.homes.reduce((a, h) => a + homeCosts(h, s.day).m, 0) + e.cars.reduce((a, c) => a + carCosts(c, s.day).m, 0) + garageUpkeep(e).total; }
 
 /** Günlük adım: biten yükseltmeler uygulanır, araç durumu aşınır; her 30 günde bir aylık gider nakitten ödenir, ödenemeyen kısım borç (arrears) olur ve net servetten düşer. Gün başına bir kez (idempotent). */
+/** Aşama 9: çevrimdışı GELİR sınırı (8 sa) ile ZORUNLU GİDER takvimi ayrıdır. Gelir sınırın ötesinde birikmez; ama ev/araç/garaj giderleri (aylık+yıllık) geçen gerçek süre boyunca (en çok 30 gerçek gün) işlenir, nakit yetmezse borca yazılır ve ödeme geçmişi korunur. Gün sayacı yalnız bu gider takvimi için ilerler; işletme geliri/maaşı eklenmez. */
+export const COST_CATCHUP_MAX_SEC = 30 * 86400;
+export function costCatchUp(n: GameState, extraSec: number, dayRealSec: number): number {
+  const e = (n as any).est as EState | undefined; if (!e || (!e.homes.length && !e.cars.length && !e.arrears && !e.gar) || !(extraSec > 0)) return 0;
+  const dt = Math.min(extraSec, COST_CATCHUP_MAX_SEC) / dayRealSec; estateStep(n, dt); n.day += dt; return dt;
+}
 export function estateStep(s: GameState, dt: number): number {
   const e = (s as any).est as EState | undefined; if (!e || (!e.homes.length && !e.cars.length && !e.arrears && !e.gar)) return 0; if (e.gar?.up && e.gar.up.until <= s.day + dt) { if (e.gar.up.pack) e.gar.packs += 1; else if (e.gar.up.lvl) e.gar.lvl = e.gar.up.lvl; delete e.gar.up; }
   const end = Math.floor(s.day + dt) - 1, last = e.day ?? Math.floor(s.day) - 1; if (end <= last) return 0; const days = Math.min(end - last, 400); e.day = end; let paid = 0;
