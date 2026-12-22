@@ -37,10 +37,14 @@ export function homePrice(model: string, loc: string, pool: boolean, city: numbe
   let poolM = 1; if (pool) { if (m.pool) return fail("Bu modelde havuz zaten dahil"); const a = POOL_ADD[model]; if (!a) return fail("Bu modele havuz eklenemez"); poolM = 1 + a; }
   return { ok: true, price: Math.round(m.price * locM * poolM), locM, poolM };
 }
-export interface Home { id: number; model: string; city: number; loc: string; pool: boolean; lvl: number; since: number; paid: number; invest: number; up?: { to: number; until: number }; arrears?: number }
+export interface Home { id: number; model: string; city: number; loc: string; pool: boolean; lvl: number; since: number; paid: number; invest: number; up?: { to: number; until: number }; arrears?: number; yp?: number }
 export const UPG = [0.08, 0.16, 0.28, 0.45], UPG_DAYS = [3, 7, 14, 30], LVL_NAMES = ["Temel", "İç dekor", "Peyzaj + güvenlik", "Akıllı ev", "Terasa/garaj ve premium"], UPG_VALUE = 0.6, UPG_UPKEEP = 0.1;
 export interface Gar { lvl: number; packs: number; up?: { lvl?: number; pack?: boolean; until: number } }
-export interface EState { homes: Home[]; cars: Car[]; seq: number; res?: number; lastSale?: number; day?: number; arrears: number; paid: number; gar?: Gar; favCar?: number; favHome?: number }
+export interface EState { homes: Home[]; cars: Car[]; seq: number; res?: number; lastSale?: number; day?: number; arrears: number; paid: number; gar?: Gar; favCar?: number; favHome?: number; owed?: Owed[]; log?: LogRow[]; lseq?: number; ym?: number }
+/** Gider borcu kaydı (FIFO ödenir). */
+export interface Owed { a: number; d: number; what: string }
+/** Ödeme geçmişi: her tahsilat/borç satırı kalıcıdır (sınırlı: son 400). st: ödendi | borç. */
+export interface LogRow { n: number; d: number; k: "home" | "car" | "garage"; ref: number; what: string; a: number; st: "ödendi" | "borç"; per: "aylık" | "yıllık"; c?: string; b?: number; af?: number }
 export const est = (s: GameState): EState => ((s as any).est as EState) ?? { homes: [], cars: [], seq: 0, arrears: 0, paid: 0 };
 const mut = (n: GameState): EState => ((n as any).est = (n as any).est ?? { homes: [], cars: [], seq: 0, arrears: 0, paid: 0 });
 export const homeOf = (e: EState, id: number) => e.homes.find((h) => h.id === id);
@@ -70,7 +74,7 @@ export const FAM_MAP: Record<string, Fam> = Object.fromEntries(FAMS.map((f) => [
 export const TIER_M = [1, 1.5, 2.4, 4], TIER_NAMES = ["Temel", "Plus", "Pro", "Amiral gemisi"];
 export const carPrice = (fam: string, tier: number) => Math.round(FAM_MAP[fam].base * TIER_M[tier - 1]);
 export const carImg = (fam: string, tier: number) => `assets/cars/${fam}_${tier}.png`;
-export interface Car { id: number; fam: string; tier: number; since: number; paid: number; cond: number; home?: number }
+export interface Car { id: number; fam: string; tier: number; since: number; paid: number; cond: number; home?: number; yp?: number }
 /** Bağımsız garaj/otopark (Aşama 1/10): ev satın almadan genişletilir; evlerden gelen kapasiteye EKLENİR. Üst sınır yok: 6. seviyeden sonra sınırsız ek paket. */
 export interface GarLvl { lvl: number; name: string; cap: number; price: number; days: number }
 export const GARAGES: GarLvl[] = [
@@ -107,7 +111,7 @@ export const serviceCost = (c: Car) => Math.round(c.paid * 0.005 * (100 - c.cond
 // ---------- komutlar ----------
 export function buyHome(s: GameState, model: string, city: number, loc: string, pool: boolean): R {
   const p = homePrice(model, loc, pool, city); if (!p.ok) return fail(p.error); if (e0(s).arrears > 0) return fail("Önce ev/araç giderleri borcunu öde"); if (p.price > spendable(s)) return fail(spendable(s) < p.price && freeCash(s) >= p.price ? "Kredi borcun var: kredi parası ev/araç alımında kullanılamaz" : "Yetersiz serbest nakit");
-  const n = structuredClone(s), e = mut(n); e.seq += 1; e.homes.push({ id: e.seq, model, city, loc, pool, lvl: 1, since: n.day, paid: p.price, invest: 0 }); if (e.res === undefined) e.res = e.seq;
+  const n = structuredClone(s), e = mut(n); e.seq += 1; e.homes.push({ id: e.seq, model, city, loc, pool, lvl: 1, since: n.day, paid: p.price, invest: 0, yp: n.day }); if (e.res === undefined) e.res = e.seq;
   n.money = money(n.money - p.price); return { ok: true, s: n, msg: `${HOME_MAP[model].name} satın alındı` };
 }
 const e0 = (s: GameState) => est(s);
@@ -120,7 +124,7 @@ export function upgradeHome(s: GameState, id: number): R {
 export function sellHome(s: GameState, id: number): R {
   const e = est(s), h0 = homeOf(e, id); if (!h0) return fail("Ev bulunamadı"); if (h0.up) return fail("Yükseltme sürerken satılamaz"); if (s.day - h0.since < MIN_HOLD) return fail(`En az ${MIN_HOLD} gün elde tutulmalı`);
   if (e.lastSale !== undefined && s.day - e.lastSale < SALE_COOLDOWN) return fail("Satış bekleme süresi dolmadı"); const need = e.cars.length > garageCap({ ...e, homes: e.homes.filter((h) => h.id !== id) }) ? true : false; if (need) return fail("Satınca garaj kapasitesi araçlara yetmez: önce araç sat");
-  const n = structuredClone(s), en = mut(n), v = homeResale(h0), fee = Math.min(v * SELL_FEE, 5_000_000), net = money(v - fee); en.homes = en.homes.filter((h) => h.id !== id); if (en.res === id) en.res = en.homes[0]?.id; if (en.favHome === id) delete en.favHome; en.lastSale = n.day; n.money = money(n.money + net);
+  const n = structuredClone(s), en = mut(n), net = saleNet(h0, "home", s.day).net; en.homes = en.homes.filter((h) => h.id !== id); if (en.res === id) en.res = en.homes[0]?.id; if (en.favHome === id) delete en.favHome; en.lastSale = n.day; n.money = money(n.money + net);
   return { ok: true, s: n, msg: `Ev satıldı: ${net.toLocaleString("tr-TR")} TL (tahmini değerin altında, harç dahil)` };
 }
 /** Garaj genişletme: bir sonraki seviye/paket. Ev gerekmez. Borç varken yapılamaz; kredi/teminat fonları kullanılamaz; yükseltme süresi boyunca kapasite eski kalır. */
@@ -132,7 +136,7 @@ export function upgradeGarage(s: GameState): R {
 export function buyCar(s: GameState, fam: string, tier: number): R {
   const f = FAM_MAP[fam]; if (!f || !(tier >= 1 && tier <= 4)) return fail("Model bulunamadı"); const e = est(s); if (e.arrears > 0) return fail("Önce ev/araç giderleri borcunu öde"); if (e.cars.length >= garageCap(e)) return fail(`Garaj dolu (${garageCap(e)} araç): garajı genişlet`);
   const p = carPrice(fam, tier); if (p > spendable(s)) return fail(freeCash(s) >= p ? "Kredi borcun var: kredi parası ev/araç alımında kullanılamaz" : "Yetersiz serbest nakit");
-  const n = structuredClone(s), en = mut(n); en.seq += 1; en.cars.push({ id: en.seq, fam, tier, since: n.day, paid: p, cond: 100 }); n.money = money(n.money - p); return { ok: true, s: n, msg: `${f.models[tier - 1]} garaja girdi` };
+  const n = structuredClone(s), en = mut(n); en.seq += 1; en.cars.push({ id: en.seq, fam, tier, since: n.day, paid: p, cond: 100, yp: n.day }); n.money = money(n.money - p); return { ok: true, s: n, msg: `${f.models[tier - 1]} garaja girdi` };
 }
 export const BULK_MAX = 100;
 /** Toplu alım (aynı model, N adet). Hepsi ya da hiçbiri: garaj yeri, serbest nakit ve borç kontrolü toplam üzerinden yapılır; her araç ayrı kimlik/alım tarihi/durum kaydı alır. Tekrar alım prestij/sıralama puanı vermez (prestij benzersiz modele göre sayılır). */
@@ -141,7 +145,7 @@ export function buyCars(s: GameState, fam: string, tier: number, qty: number): R
   const e = est(s); if (e.arrears > 0) return fail("Önce ev/araç/garaj giderleri borcunu öde"); const free = garageCap(e) - e.cars.length;
   if (qty > free) return fail(free <= 0 ? `Garaj dolu (${garageCap(e)} araç): garajı genişlet` : `Garajda ${free} boş yer var, ${qty} araç sığmaz: garajı genişlet veya adedi azalt`);
   const p = carPrice(fam, tier), total = money(p * qty); if (total > spendable(s)) return fail(freeCash(s) >= total ? "Kredi borcun var: kredi parası ev/araç alımında kullanılamaz" : "Yetersiz serbest nakit");
-  const n = structuredClone(s), en = mut(n); for (let i = 0; i < qty; i++) { en.seq += 1; en.cars.push({ id: en.seq, fam, tier, since: n.day, paid: p, cond: 100 }); } n.money = money(n.money - total);
+  const n = structuredClone(s), en = mut(n); for (let i = 0; i < qty; i++) { en.seq += 1; en.cars.push({ id: en.seq, fam, tier, since: n.day, paid: p, cond: 100, yp: n.day }); } n.money = money(n.money - total);
   return { ok: true, s: n, msg: `${qty} × ${f.models[tier - 1]} garaja girdi (${total.toLocaleString("tr-TR")} TL)` };
 }
 /** Profil vitrininde gösterilecek favori araç (id=0 → kaldır). Yalnız kendi aracın olabilir. */
@@ -169,18 +173,60 @@ export function serviceCar(s: GameState, id: number): R { const c = est(s).cars.
 export function upgradeCar(s: GameState, id: number): R {
   const e = est(s), c = e.cars.find((x) => x.id === id); if (!c) return fail("Araç bulunamadı"); if (c.tier >= 4) return fail("En üst kademe"); if (e.arrears > 0) return fail("Önce giderleri öde");
   const np = carPrice(c.fam, c.tier + 1), cost = Math.round(Math.max(0, np - carValue(c, s.day)) + np * 0.03); if (cost > spendable(s)) return fail("Yetersiz serbest nakit (kredi parası kullanılamaz)");
-  const n = structuredClone(s), en = mut(n); en.seq += 1; en.cars = en.cars.filter((x) => x.id !== id); en.cars.push({ id: en.seq, fam: c.fam, tier: c.tier + 1, since: n.day, paid: np, cond: 100 }); if (en.favCar === id) en.favCar = en.seq; n.money = money(n.money - cost);
+  const n = structuredClone(s), en = mut(n); en.seq += 1; en.cars = en.cars.filter((x) => x.id !== id); en.cars.push({ id: en.seq, fam: c.fam, tier: c.tier + 1, since: n.day, paid: np, cond: 100, yp: c.yp ?? c.since }); if (en.favCar === id) en.favCar = en.seq; n.money = money(n.money - cost);
   return { ok: true, s: n, msg: `${FAM_MAP[c.fam].models[c.tier]} modeline geçildi (${cost.toLocaleString("tr-TR")} TL)` };
 }
 export function sellCar(s: GameState, id: number): R {
   const e = est(s), c = e.cars.find((x) => x.id === id); if (!c) return fail("Araç bulunamadı"); if (s.day - c.since < MIN_HOLD) return fail(`En az ${MIN_HOLD} gün elde tutulmalı`); if (e.lastSale !== undefined && s.day - e.lastSale < SALE_COOLDOWN) return fail("Satış bekleme süresi dolmadı");
-  const n = structuredClone(s), en = mut(n), v = carResale(c, n.day), fee = Math.min(v * SELL_FEE, 2_000_000), net = money(v - fee); en.cars = en.cars.filter((x) => x.id !== id); if (en.favCar === id) delete en.favCar; en.lastSale = n.day; n.money = money(n.money + net);
+  const n = structuredClone(s), en = mut(n), net = saleNet(c, "car", n.day).net; en.cars = en.cars.filter((x) => x.id !== id); if (en.favCar === id) delete en.favCar; en.lastSale = n.day; n.money = money(n.money + net);
   return { ok: true, s: n, msg: `Araç satıldı: ${net.toLocaleString("tr-TR")} TL` };
 }
-export const payArrears = (s: GameState): R => { const e = est(s); if (e.arrears <= 0) return fail("Borç yok"); const p = Math.min(e.arrears, freeCash(s)); if (p <= 0) return fail("Yetersiz serbest nakit"); const n = structuredClone(s); mut(n).arrears = money(e.arrears - p); n.money = money(n.money - p); return { ok: true, s: n, msg: `${p.toLocaleString("tr-TR")} TL ödendi` }; };
+export const payArrears = (s: GameState): R => {
+  const e = est(s); if (e.arrears <= 0) return fail("Borç yok"); const p = Math.min(e.arrears, freeCash(s)); if (p <= 0) return fail("Yetersiz serbest nakit (kredi/teminat parası kullanılamaz)");
+  const n = structuredClone(s), en = mut(n); en.arrears = money(e.arrears - p); n.money = money(n.money - p); let left = p; const ow = en.owed ?? [];
+  while (left > 0.004 && ow.length) { const o = ow[0]; const k = Math.min(o.a, left); o.a = money(o.a - k); left = money(left - k); if (o.a <= 0.004) ow.shift(); } if (en.arrears <= 0.004) { en.arrears = 0; en.owed = []; } else en.owed = ow; en.paid = money(en.paid + p);
+  logRow(en, { d: Math.floor(n.day), k: "home", ref: 0, what: "Gider borcu ödemesi", a: money(p), st: "ödendi", per: "aylık", c: "debt_pay", b: money(s.money), af: money(n.money) });
+  return { ok: true, s: n, msg: `${p.toLocaleString("tr-TR")} TL ödendi` };
+};
+
+
+// ---------- Aşama 5/10: aylık / yıllık zorunlu giderler ----------
+export const YEAR = 360, INFLATION = 0.03, LOG_MAX = 400;
+/** Gider enflasyonu: her tam oyun yılında %3 (aylık ve yıllık kalemlerin hepsine uygulanır). */
+export const inflation = (day: number) => Math.pow(1 + INFLATION, Math.floor(Math.max(0, day) / YEAR));
+export interface CostLine { k: string; label: string; a: number }
+export interface Costs { monthly: CostLine[]; yearly: CostLine[]; m: number; y: number; annual: number }
+const line = (k: string, label: string, a: number): CostLine => ({ k, label, a: Math.round(a) });
+const pack = (monthly: CostLine[], yearly: CostLine[]): Costs => { const m = monthly.reduce((a, x) => a + x.a, 0), y = yearly.reduce((a, x) => a + x.a, 0); return { monthly, yearly, m, y, annual: m * 12 + y }; };
+/** Ev: yıllık = emlak vergisi + konut sigortası; aylık = aidat, temizlik, elektrik/su/doğalgaz, bakım, güvenlik, havuz/bahçe. Değer, seviye, model (büyüklük/konum) ve enflasyonla artar; lüks pahalıdır. Eski toplam (aylık eşdeğer) korunur: ay×12 = yıl. */
+export function homeCosts(h: Home, day: number): Costs {
+  const u = homeUpkeep(h) * inflation(day), mt = u * 0.22;
+  return pack([line("dues", "Aidat", u * 0.18), line("clean", "Temizlik", u * 0.12), line("energy", "Elektrik / su / doğalgaz", u * 0.12), line("maint", "Bakım", mt * 0.6), line("sec", "Güvenlik", mt * 0.25), line("garden", h.pool ? "Havuz bakımı" : "Bahçe / ortak alan", mt * 0.15)],
+    [line("tax", "Emlak vergisi", u * 0.22 * 12), line("insure", "Konut sigortası", u * 0.14 * 12)]);
+}
+/** Araç: yıllık = trafik sigortası + kasko + taşıt vergisi; aylık = bakım + garaj/otopark payı. */
+export function carCosts(c: Car, day: number): Costs {
+  const b = carUpkeep(c, day), f = inflation(day);
+  return pack([line("maint", "Bakım", b.maint * f), line("garage", "Garaj / otopark payı", b.garage * f)], [line("traffic", "Trafik sigortası", b.insure * 0.4 * 12 * f), line("kasko", "Kasko", b.insure * 0.6 * 12 * f), line("tax", "Taşıt vergisi (MTV)", b.tax * 12 * f)]);
+}
+/** Satışta birikmiş (henüz tahsil edilmemiş) yıllık gider: satıcı, elde tuttuğu süre için öder; böylece al-sat ile yıllık gider kaçırılamaz. */
+export function accruedYearly(x: Home | Car, kind: "home" | "car", day: number): number { const c = kind === "home" ? homeCosts(x as Home, day) : carCosts(x as Car, day), yp = x.yp ?? x.since; return Math.round(c.y * Math.min(1, Math.max(0, (day - yp) / YEAR))); }
+/** Satış önizlemesi ve sunucu sonucu AYNI fonksiyondan gelir: net = tahmini satış değeri − harç − birikmiş yıllık gider. */
+export function saleNet(x: Home | Car, kind: "home" | "car", day: number) { const v = kind === "home" ? homeResale(x as Home) : carResale(x as Car, day), fee = Math.min(v * SELL_FEE, kind === "home" ? 5_000_000 : 2_000_000), acc = accruedYearly(x, kind, day); return { value: v, fee: money(fee), accrued: acc, net: money(Math.max(0, v - fee - acc)) }; }
+export function yearlyCost(s: GameState): number { const e = est(s); return e.homes.reduce((a, h) => a + homeCosts(h, s.day).y, 0) + e.cars.reduce((a, c) => a + carCosts(c, s.day).y, 0); }
+export interface Due { day: number; kind: "aylık" | "yıllık"; what: string; ref: number; a: number }
+/** Ödeme takvimi (önümüzdeki `horizon` oyun günü): aylık gider her 30. günde, yıllık kalemler her varlığın yıl dönümünde. */
+export function dueCalendar(s: GameState, horizon = 360): Due[] {
+  const e = est(s), out: Due[] = [], d0 = Math.floor(s.day), mTot = e.homes.reduce((a, h) => a + homeCosts(h, s.day).m, 0) + e.cars.reduce((a, c) => a + carCosts(c, s.day).m, 0) + garageUpkeep(e).total;
+  if (e.homes.length || e.cars.length || e.gar) for (let m = (Math.floor(d0 / MONTH) + 1) * MONTH; m <= d0 + horizon; m += MONTH) out.push({ day: m, kind: "aylık", what: "Aylık ev/araç/garaj giderleri", ref: 0, a: mTot });
+  const yr = (x: Home | Car, kind: "home" | "car") => { const c = kind === "home" ? homeCosts(x as Home, s.day) : carCosts(x as Car, s.day); const nm = kind === "home" ? HOME_MAP[(x as Home).model].name : FAM_MAP[(x as Car).fam].models[(x as Car).tier - 1]; for (let d = (x.yp ?? d0) + YEAR; d <= d0 + horizon; d += YEAR) if (d >= d0) out.push({ day: d, kind: "yıllık", what: `${nm}: ${c.yearly.map((l) => l.label.toLowerCase()).join(", ")}`, ref: x.id, a: c.y }); };
+  e.homes.forEach((h) => yr(h, "home")); e.cars.forEach((c) => yr(c, "car")); return out.sort((a, b) => a.day - b.day);
+}
+function addDebt(e: EState, a: number, d: number, what: string) { if (a <= 0) return; (e.owed = e.owed ?? []).push({ a: money(a), d, what }); }
+function logRow(e: EState, r: Omit<LogRow, "n">) { e.lseq = (e.lseq ?? 0) + 1; (e.log = e.log ?? []).push({ n: e.lseq, ...r }); if (e.log.length > LOG_MAX) e.log.splice(0, e.log.length - LOG_MAX); }
 
 /** Önizleme: alımdan sonra toplam aylık gider ve kalan nakit (arayüz onayı). */
-export function monthlyCost(s: GameState): number { const e = est(s); return e.homes.reduce((a, h) => a + homeUpkeep(h), 0) + e.cars.reduce((a, c) => a + carUpkeep(c, s.day).total, 0) + garageUpkeep(e).total; }
+export function monthlyCost(s: GameState): number { const e = est(s); return e.homes.reduce((a, h) => a + homeCosts(h, s.day).m, 0) + e.cars.reduce((a, c) => a + carCosts(c, s.day).m, 0) + garageUpkeep(e).total; }
 
 /** Günlük adım: biten yükseltmeler uygulanır, araç durumu aşınır; her 30 günde bir aylık gider nakitten ödenir, ödenemeyen kısım borç (arrears) olur ve net servetten düşer. Gün başına bir kez (idempotent). */
 export function estateStep(s: GameState, dt: number): number {
@@ -188,7 +234,15 @@ export function estateStep(s: GameState, dt: number): number {
   const end = Math.floor(s.day + dt) - 1, last = e.day ?? Math.floor(s.day) - 1; if (end <= last) return 0; const days = Math.min(end - last, 400); e.day = end; let paid = 0;
   for (const h of e.homes) if (h.up && h.up.until <= s.day + dt) { h.lvl = h.up.to; delete h.up; }
   for (const c of e.cars) c.cond = Math.max(10, c.cond - COND_LOSS * days / MONTH);
-  const m0 = Math.floor(last / MONTH), m1 = Math.floor(end / MONTH), months = Math.max(0, m1 - m0);
-  if (months > 0) { const due = money((e.homes.reduce((a, h) => a + homeUpkeep(h), 0) + e.cars.reduce((a, c) => a + carUpkeep(c, s.day).total, 0) + garageUpkeep(e).total) * Math.min(months, 12)), pay = Math.min(due, Math.max(0, s.money)); s.money = money(s.money - pay); paid = pay; e.paid = money(e.paid + pay); if (due > pay) e.arrears = money(e.arrears + due - pay); }
+  const m0 = Math.floor(last / MONTH), m1 = Math.floor(end / MONTH), months = Math.max(0, m1 - m0), pay = (what: string, a: number, k: LogRow["k"], ref: number, per: LogRow["per"], c = "") => {
+    if (a <= 0) return; const b0 = s.money, got = Math.min(a, freeCash(s)); s.money = money(s.money - got); paid += got; e.paid = money(e.paid + got);
+    if (got > 0) logRow(e, { d: end, k, ref, what, a: money(got), st: "ödendi", per, c, b: money(b0), af: money(s.money) }); if (a - got > 0.004) { const rest = money(a - got); e.arrears = money(e.arrears + rest); addDebt(e, rest, end, what); logRow(e, { d: end, k, ref, what, a: rest, st: "borç", per, c, b: money(s.money), af: money(s.money) }); }
+  };
+  // Eski kayıtlar: yıllık kalemler daha önce aylık eşdeğer olarak ödendi → yıl dönümü bugünden başlar (çift tahsilat/kayıp yok).
+  for (const x of e.homes) if (x.yp === undefined) x.yp = Math.max(x.since, Math.min(Math.floor(s.day), end));
+  for (const x of e.cars) if (x.yp === undefined) x.yp = Math.max(x.since, Math.min(Math.floor(s.day), end));
+  if (months > 0) { const mm = Math.min(months, 12); for (const h of e.homes) pay(`${HOME_MAP[h.model].name}: aylık giderler`, homeCosts(h, end).m * mm, "home", h.id, "aylık", "home_monthly"); for (const c of e.cars) pay(`${FAM_MAP[c.fam].models[c.tier - 1]}: aylık giderler`, carCosts(c, end).m * mm, "car", c.id, "aylık", "car_monthly"); const gu = garageUpkeep(e).total * mm; pay("Garaj işletme giderleri", gu, "garage", 0, "aylık", "garage"); }
+  for (const h of e.homes) { let n = 0; while ((h.yp as number) + YEAR <= end && n++ < 5) { h.yp = (h.yp as number) + YEAR; const c = homeCosts(h, h.yp); for (const l of c.yearly) pay(`${HOME_MAP[h.model].name}: ${l.label}`, l.a, "home", h.id, "yıllık", `home_${l.k}`); } }
+  for (const c of e.cars) { let n = 0; while ((c.yp as number) + YEAR <= end && n++ < 5) { c.yp = (c.yp as number) + YEAR; const k = carCosts(c, c.yp); for (const l of k.yearly) pay(`${FAM_MAP[c.fam].models[c.tier - 1]}: ${l.label}`, l.a, "car", c.id, "yıllık", `car_${l.k}`); } }
   return paid;
 }

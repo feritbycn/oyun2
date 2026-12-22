@@ -198,7 +198,7 @@ function logDay(s: GameState, day: number, patch: Partial<{ income: number; sala
   if (!e || e.day !== day) {
     e = { day, income: 0, salary: 0, opex: 0, collected: 0 };
     s.ledger.push(e);
-    if (s.ledger.length > 120) s.ledger.shift();
+    if (s.ledger.length > 400) s.ledger.shift();
   }
   e.income += patch.income ?? 0; e.salary += patch.salary ?? 0; e.opex += patch.opex ?? 0; e.collected += patch.collected ?? 0; if (patch.bal) e.bal = (e.bal ?? 0) + patch.bal;
 }

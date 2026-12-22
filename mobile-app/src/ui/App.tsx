@@ -35,7 +35,8 @@ import { EstateSheet } from "./estate_ui";
 import { today } from "../engine/today";
 import { PrivacyCard } from "./player_profile";
 import { ProfileHome, type ProfileTarget } from "./profile_home";
-import { NotifCenter } from "./notif_ui";
+import { FinanceSheet } from "./finance_ui";
+import { NotifCenter, NotifSheet, useUnread, screenOf } from "./notif_ui";
 const BrandSheet = lazy(() => import("./brandui").then((m) => ({ default: m.BrandSheet })));
 const LifeSheet = lazy(() => import("./lifeui").then((m) => ({ default: m.LifeSheet })));
 const Chat2Sheet = lazy(() => import("./chat2").then((m) => ({ default: m.Chat2Sheet })));
@@ -45,7 +46,7 @@ const MarketSheet = lazy(() => import("./marketui").then((m) => ({ default: m.Ma
 const TradeSheet = lazy(() => import("./tradeui").then((m) => ({ default: m.TradeSheet })));
 import { BuildingArt, LeagueBadge, SceneArt, Stars } from "./art";
 
-type Sheet = null | { k: "cw" } | { k: "weekly" } | { k: "chat2" } | { k: "life"; tab?: "ev" | "borsa" | "emlak" | "luks" | "rozet" } | { k: "estate" } | { k: "pazar" } | { k: "brand" } | { k: "chain"; uid: string } | { k: "contracts" } | { k: "trade"; uid: string } | { k: "bank"; amount?: number } | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "city"; id: number };
+type Sheet = null | { k: "cw" } | { k: "weekly" } | { k: "chat2" } | { k: "life"; tab?: "ev" | "borsa" | "emlak" | "luks" | "rozet" } | { k: "estate" } | { k: "pazar" } | { k: "brand" } | { k: "chain"; uid: string } | { k: "contracts" } | { k: "trade"; uid: string } | { k: "bank"; amount?: number } | { k: "shop" } | { k: "profile" } | { k: "hire"; uid: string } | { k: "detail"; uid: string } | { k: "market"; city?: number } | { k: "settings" } | { k: "finance" } | { k: "notif" } | { k: "city"; id: number };
 type Fx = { id: number; x: number; y: number; text: string };
 const NAVKEY: Record<string, any> = { home: "home", work: "work", map: "map", clan: "clan", profile: "profile" };
 const SEGKEY: Record<string, any> = { home: "home", biz: "companies", staff: "staff", map: "map", tasks: "tasks", rank: "ranking", clan: "clan", social: "chat", profile: "profile" };
@@ -71,7 +72,13 @@ export default function App() {
   const [, bump] = useState(0); useEffect(() => { initLocale(); bump((x) => x + 1); return subscribe(() => bump((x) => x + 1)); }, []);
   const [wmap, setWmap] = useState(false);
   const [tut, setTut] = useState(() => { try { return localStorage.getItem(TUTORIAL_KEY) ? -1 : 0; } catch { return -1; } });
-  const [sheet, setSheet] = useState<Sheet>(null);
+  const [sheet, setSheet] = useState<Sheet>(null), [nbump, setNbump] = useState(0);
+  const unread = useUnread(s, nbump);
+  /** Bildirim derin bağlantısı: ilgili ekranı açar. */
+  const openScreen = (sc: string) => {
+    const tabs: Record<string, Tab> = { staff: "staff", rent: "biz", stock: "biz", production: "biz", orders: "biz", reviews: "biz", labor: "staff", clan: "clan", clanecon: "clan", rank: "rank", sponsor: "home", friends: "social", home: "home" };
+    if (sc === "estate" || sc === "garage") setSheet({ k: "estate" }); else if (sc === "finance") setSheet({ k: "finance" }); else if (sc === "bank" || sc === "guarantee") setSheet({ k: "bank" }); else setTab(tabs[sc] ?? "home");
+  };
   const [report, setReport] = useState<OfflineReport | null>(null);
   const [toast, setToast] = useState<{ t: string; err?: boolean } | null>(null);
   const [fx, setFx] = useState<Fx[]>([]);
@@ -177,6 +184,7 @@ export default function App() {
             <div className="chip-top date" title={`Oyunda geçen: ${Math.floor(s.day)} gün`}>📅 {gameDate(s.day).replace(/ \d{4}$/, "")} · <b>{tr("day")} {Math.floor(s.day) + 1}</b><div className="lvbar"><i style={{ width: `${(s.day % 1) * 100}%` }} /></div></div>
             <span className="sp" />
             <button className="iconbtn" onClick={() => setTab("tasks")} aria-label="Görevler" style={{ position: "relative" }}>📋{(E.claimableCount(s) > 0 || (daily.d && !daily.d.claimed)) && <i style={{ position: "absolute", top: 4, right: 4, width: 9, height: 9, borderRadius: 9, background: "var(--red)" }} />}</button>
+            <button className="iconbtn" onClick={() => setSheet({ k: "notif" })} aria-label={`Bildirimler${unread ? `, ${unread} okunmamış` : ""}`} style={{ position: "relative" }}>🔔{unread > 0 && <b style={{ position: "absolute", top: 0, right: 0, minWidth: 16, height: 16, borderRadius: 8, background: "var(--red)", color: "#fff", fontSize: 10, display: "grid", placeItems: "center", padding: "0 3px" }}>{unread > 99 ? "99+" : unread}</b>}</button>
             <button className="iconbtn" onClick={() => setSheet({ k: "bank" })} aria-label="Banka"><Icon n="bank" size={20} /></button>
             <button className="iconbtn" onClick={() => setSheet({ k: "shop" })} aria-label="Mağaza"><Icon n="shop" size={20} /></button>
             <button className="iconbtn" onClick={() => setSheet({ k: "settings" })} aria-label="Ayarlar"><Icon n="gear" size={20} /></button>
@@ -219,6 +227,8 @@ export default function App() {
       {sheet?.k === "market" && <BuyWizard s={s} close={() => setSheet(null)} act={act} startCity={sheet.city} />}
       {sheet?.k === "city" && <CityDetail s={s} id={sheet.id} close={() => setSheet(null)} act={act} newBiz={(city) => setSheet({ k: "market", city })} openBiz={(uid) => setSheet({ k: "detail", uid })} />}
       {detail && <Detail s={s} b={detail} close={() => setSheet(null)} act={act} setSheet={setSheet} />}
+      {sheet?.k === "finance" && <FinanceSheet s={s} close={() => setSheet(null)} goEstate={() => setSheet({ k: "estate" })} goBank={() => setSheet({ k: "bank" })} />}
+      {sheet?.k === "notif" && <NotifSheet s={s} close={() => setSheet(null)} go={openScreen} changed={() => setNbump((x) => x + 1)} />}
       {sheet?.k === "settings" && <Settings s={s} setS={setS} close={() => setSheet(null)} say={say} />}
       {report && <Offline s={s} r={report} close={() => setReport(null)} onDouble={() => { const d = E.doubleOffline(s, report); if (d.ok) { setS(d.s.s); setReport(d.s.r); say("Demo ödülü verildi"); } else say(d.error, true); }} />}
       {toast && <div className={`toast ${toast.err ? "err" : ""}`}>{toast.t}</div>}
@@ -467,8 +477,8 @@ function ProfileTab({ s, setSheet, setTab }: { s: GameState; setSheet: (x: Sheet
   const go = (k: ProfileTarget) => {
     if (k === "biz") setTab("biz"); else if (k === "garage" || k === "homes") setSheet({ k: "estate" });
     else if (k === "estate") setSheet({ k: "life", tab: "emlak" }); else if (k === "invest") setSheet({ k: "life", tab: "borsa" }); else if (k === "collection") setSheet({ k: "life", tab: "luks" }); else if (k === "ach") setSheet({ k: "life", tab: "rozet" });
-    else if (k === "finance" || k === "bank") setSheet({ k: "bank" }); else if (k === "shop") setSheet({ k: "shop" }); else if (k === "settings") setSheet({ k: "settings" });
-    else if (k === "notif") document.getElementById("notif-center")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    else if (k === "finance") setSheet({ k: "finance" }); else if (k === "bank") setSheet({ k: "bank" }); else if (k === "shop") setSheet({ k: "shop" }); else if (k === "settings") setSheet({ k: "settings" });
+    else if (k === "notif") setSheet({ k: "notif" });
   };
   return (<>
     <ProfileHome s={s} go={go} />
